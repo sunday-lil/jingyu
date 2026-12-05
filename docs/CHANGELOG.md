@@ -1,7 +1,11 @@
 # 静屿 · 更新日志（CHANGELOG）
 
-> 全部版本变更记录（v2.2.2 → v2.6.5），按版本倒序排列。
+> 全部版本变更记录（v2.2.2 → v2.6.6），按版本倒序排列。
 > 各版本部署须知见 [DEPLOYMENT.md](DEPLOYMENT.md)；决策背景与踩坑见 [HANDOFF.md](HANDOFF.md)。
+
+---
+
+> 🪟 **2026-12-05 v2.6.6 Windows 停止服务编码修复**：中文 Windows 下 `python start.py stop` 执行 `taskkill /F /PID ... /T` 时，`taskkill` 输出是 GBK（cp936），原代码用 `subprocess.run(..., text=True)` 强制 UTF-8 解码，读线程抛 `UnicodeDecodeError`，`result.stdout` 变成 `None`，随后 `stdout + stderr` 抛 `TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'`。现改为捕获 bytes，用 `locale.getpreferredencoding(False)` 解码（失败回退 UTF-8），并用 `returncode` 判断成功/失败，不再依赖英文 `SUCCESS` 字符串。**自测**：Windows Python 3.15 下 `python start.py restart` → `python start.py stop` 无 traceback，PID 文件清理，`status` 显示未运行。版本号 2.6.6。
 
 ---
 

@@ -3,7 +3,7 @@
 > 写给接手这个项目的下一个 AI（Cursor / Copilot / Devin / 任何 Agent）。
 > 本文 = 项目元信息 + 关键决策 + 踩坑清单；完整文档地图见 [README.md](README.md)。
 
-> **当前版本：v2.6.5（2026-11-23）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
+> **当前版本：v2.6.6（2026-12-05）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
 
 ---
 
@@ -13,7 +13,7 @@
 **类型**：治愈系身心疗愈 Web 应用
 **性质**：非商业 / 纯治愈 / 隐私边界清晰 / 轻运营
 **代码体量**：约 3 000 行 Python（FastAPI 纯 API 后端 + SPA fallback）+ Vue 3 SPA 工程化前端（`frontend/`，约 3 000 行 `.vue`/`.js`）
-**当前阶段**：v2.6.5（2026-11-23）——在 v2.6.4 功能基础上做安全/并发专项：修复 SPA fallback 任意文件读取、并发扣资源、昵称/八段锦打卡竞态、子路由导航高亮、听曲徽章去重与每日上限假提示。v2.6.2 完成全量后端 bug/性能修复，v2.6.3 完成首页 Hero 响应式修复与 Playwright 回归。更早的版本细节统一见 [CHANGELOG.md](CHANGELOG.md)，本文不再重复。当前状态与已知问题见 [PROJECT_STATE.md](PROJECT_STATE.md)。
+**当前阶段**：v2.6.6（2026-12-05）——在 v2.6.5 安全/并发修复基础上，修复中文 Windows `python start.py stop` 的 `taskkill` 输出编码崩溃；同时保留 SPA 路径边界、并发扣资源、竞态、子路由导航、听曲徽章去重与每日上限提示等修复。v2.6.2 完成全量后端 bug/性能修复，v2.6.3 完成首页 Hero 响应式修复与 Playwright 回归。更早的版本细节统一见 [CHANGELOG.md](CHANGELOG.md)，本文不再重复。当前状态与已知问题见 [PROJECT_STATE.md](PROJECT_STATE.md)。
 
 ---
 
@@ -232,7 +232,7 @@ webwrold/
 
 ## 4. 实现阶段（摘要）
 
-> 逐版本细节（v2.2.2 → v2.6.5）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
+> 逐版本细节（v2.2.2 → v2.6.6）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
 
 | 阶段 | 主要内容 | 代码落点 |
 |---|---|---|
@@ -251,6 +251,7 @@ webwrold/
 | v2.6.3（11-08） | 首页 Hero 三列/裁切修复 + 3D 指针穿透 + 平板短导航 + `🏝️` 图标 + SEO 去树洞 | [HomeView.vue](../frontend/src/views/HomeView.vue) / [AppLayout.vue](../frontend/src/components/AppLayout.vue) / [index.html](../frontend/index.html) |
 | v2.6.4（11-08） | 22 首曲目标签重写 + 宫卡对齐 + 时光胶囊（树+埋胶囊动画）+ 身心调理独立板块 + Hero 文案压缩 + 忘记密码恢复码 | [seed.py](../app/seed.py) / [CapsuleView.vue](../frontend/src/views/diary/CapsuleView.vue) / [auth.py](../app/routers/auth.py) |
 | v2.6.5（11-23） | SPA fallback 任意文件读取修复 + 并发扣资源 + 昵称/打卡竞态 + 子路由导航 + 听曲徽章去重 | [main.py](../app/main.py) / [energy_service.py](../app/services/energy_service.py) / [profile.py](../app/routers/profile.py) / [AppLayout.vue](../frontend/src/components/AppLayout.vue) |
+| v2.6.6（12-05） | 中文 Windows `start.py stop` 的 taskkill GBK 解码崩溃修复（不再 `None + str` TypeError） | [start.py](../start.py) |
 
 **当前代码规模**：Python 约 3k 行；Vue/JS 约 3k 行；12 张表；约 62 个 API 端点（含后台 13 个）。
 
@@ -963,6 +964,19 @@ onBeforeUnmount(() => {
 - [therapy_service.py](../app/services/therapy_service.py) 八段锦唯一约束冲突捕获 → 400。
 - 新增涉及余额/唯一键的写操作时，不要只做「先 SELECT 再 UPDATE」，要把余额条件写进 UPDATE 或捕获唯一约束。
 
+### 6.30 中文 Windows `taskkill` 输出导致 stop 崩溃（2026-12-05 v2.6.6 加）
+
+**症状**：`python start.py stop` 在 Windows PowerShell 5.1 下打印 `[STOP] 停止 FastAPI 进程 ...` 后抛：
+
+```
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb3 ...
+TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'
+```
+
+**根因**：[start.py](../start.py) 的 `_kill_pid` 用 `subprocess.run(..., text=True)` 捕获 `taskkill` 输出；中文 Windows 的 `taskkill` 输出是 GBK/cp936，Python 的读线程强制 UTF-8 解码失败，`result.stdout` 变成 `None`，后续 `result.stdout + result.stderr` 直接 TypeError。进程其实可能已经被杀，但脚本以 traceback 结束。
+
+**修复**（v2.6.6）：`capture_output=True` 但不加 `text=True`，用 `_decode_console_output` 按 `locale.getpreferredencoding(False)` 解码（失败回退 UTF-8、`errors="replace"`）；成功判断改用 `result.returncode`，不再依赖英文 `SUCCESS` 字符串。**铁律**：捕获 Windows 本地化命令输出时不要硬编码 UTF-8。
+
 ---
 
 ## 7. 改动指南
@@ -1323,5 +1337,5 @@ git commit -m "chore(deps): bump bcrypt to 4.2"
 
 ---
 
-> 最后更新：2026-11-23（v2.6.5：修复 SPA fallback 任意文件读取、并发扣资源/唯一键竞态、子路由导航与徽章去重；复核构建与浏览器回归）。
-> 代码版本：v2.6.5（2026-11-23）。
+> 最后更新：2026-12-05（v2.6.6：修复中文 Windows `start.py stop` 的 taskkill GBK 解码崩溃；复核 stop/status）。
+> 代码版本：v2.6.6（2026-12-05）。

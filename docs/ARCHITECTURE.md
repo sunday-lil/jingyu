@@ -4,7 +4,7 @@
 
 > 🔒 **改了本文件涉及的代码，必须同步更新**：[HANDOFF §12](HANDOFF.md) / [AGENTS.md](../AGENTS.md) / [DEVELOPMENT §1.8](DEVELOPMENT.md) 列出的对应文档。改代码不改文档 = 改了一半。
 
-> **当前版本：v2.6.5（2026-11-23）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文件只解释当前架构与取舍。
+> **当前版本：v2.6.6（2026-12-05）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文件只解释当前架构与取舍。
 
 ---
 
@@ -673,6 +673,7 @@ moodCounts computed（从 checkins 统计本月各心情出现次数）
 - `python start.py`：`static/dist/index.html` 不存在时自动 `npm install + npm run build`，然后 FastAPI 单进程启动。
 - 用户始终访问 :5000；Vite 不运行，服务器不需要 Node.js 运行时（仅首次构建需要）。
 - 前端改动后必须重新构建（`python start.py build` 或 `cd frontend && npm run build`），否则仍返回旧 dist。
+- 停止：`python start.py stop` 读取 `run/*.pid`，Windows 下走 `taskkill /F /PID ... /T`；v2.6.6 起按本地代码页解码 taskkill 输出，避免中文 Windows 的 GBK 输出导致 stop 崩溃（详见 [HANDOFF §6.30](HANDOFF.md)）。
 
 ### 1.2.2 开发模式（`--dev`）
 

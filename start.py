@@ -57,6 +57,7 @@
 from __future__ import annotations
 
 import argparse
+import locale
 import os
 import signal
 import subprocess
@@ -168,15 +169,35 @@ def stop_process(graceful_timeout: float = 8.0) -> bool:
     return True
 
 
+def _decode_console_output(data: bytes | str | None) -> str:
+    """解码 Windows 控制台命令输出（taskkill 常为 GBK，不是 UTF-8）。"""
+    if data is None:
+        return ""
+    if isinstance(data, str):
+        return data
+    encoding = locale.getpreferredencoding(False) or "utf-8"
+    try:
+        return data.decode(encoding, errors="replace")
+    except LookupError:
+        return data.decode("utf-8", errors="replace")
+
+
 def _kill_pid(pid: int, graceful_timeout: float = 8.0) -> None:
     """杀掉指定 PID（跨平台）。"""
     if sys.platform == "win32":
+        # 不要用 text=True：中文 Windows 的 taskkill 输出是 GBK，
+        # 强制 UTF-8 解码会让 subprocess 读线程抛 UnicodeDecodeError，
+        # result.stdout 变成 None，后续 stdout + stderr 直接 TypeError。
         result = subprocess.run(
             ["taskkill", "/F", "/PID", str(pid), "/T"],
-            check=False, capture_output=True, text=True,
+            check=False, capture_output=True,
         )
-        if "SUCCESS" not in (result.stdout + result.stderr):
-            print(f"   [WARN] taskkill 输出: {(result.stdout + result.stderr).strip()}")
+        output = (
+            _decode_console_output(result.stdout)
+            + _decode_console_output(result.stderr)
+        ).strip()
+        if result.returncode != 0:
+            print(f"   [WARN] taskkill 返回 {result.returncode}: {output}")
     else:
         try:
             os.kill(pid, signal.SIGTERM)

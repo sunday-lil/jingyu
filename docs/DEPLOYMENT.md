@@ -4,7 +4,7 @@
 
 > 🔒 **改了本文件涉及的部署配置（端口 / Nginx / systemd / HTTPS / 反代 / 前端构建），必须同步更新**：[README §1](../README.md) / [HANDOFF §1](HANDOFF.md) / [AGENTS.md](../AGENTS.md)。详见 [HANDOFF §12](HANDOFF.md) 文档自动同步铁律。
 
-> **当前版本：v2.6.5（2026-11-23）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留当前部署步骤。
+> **当前版本：v2.6.6（2026-12-05）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留当前部署步骤。
 >
 > **部署三件事**：① 拉代码 ② 配置 `.env` ③ `python start.py`（默认生产模式；`static/dist/index.html` 不存在会自动 `npm install + npm run build`）。
 >
@@ -182,6 +182,8 @@ git clone <your-repo-url> healing
 **为什么用自定义命令**：
 - 宝塔默认用 `gunicorn`，但本项目**没有** gunicorn 依赖
 - 我们用自研的 [start.py](../start.py)，自带 PID / 日志 / 重启
+
+> **Windows Server 备注**：`python start.py stop` 会用 `taskkill /F /PID ... /T` 停止进程。中文 Windows 的 `taskkill` 输出是 GBK，v2.6.6 起已按本地代码页解码，不再因 UTF-8 解码失败抛 traceback；旧版本如遇 `NoneType` / `UnicodeDecodeError`，先手动 `taskkill /F /PID <PID> /T`，再更新 [start.py](../start.py)。
 
 ### 1.4 配置 .env
 
