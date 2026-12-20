@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onBeforeUnmount, onMounted } from 'vue'
+import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import AmbientBackground from '@/components/AmbientBackground.vue'
@@ -16,15 +16,24 @@ const mobileMenuOpen = ref(false)
 // v2.3：通知未读数（登录后定时拉取）
 const unreadCount = ref(0)
 let notifTimer = null
+let unreadSeq = 0
 const fetchUnread = async () => {
-  if (!userStore.isLoggedIn) return
+  const uid = userStore.userId
+  if (!uid) { unreadCount.value = 0; return }
+  const seq = ++unreadSeq
   try {
     const res = await api.get('/notifications/unread')
-    unreadCount.value = res?.unread || 0
+    if (seq === unreadSeq && userStore.userId === uid) unreadCount.value = res?.unread || 0
   } catch {
-    // 静默
+    if (seq === unreadSeq && userStore.userId === uid) unreadCount.value = 0
   }
 }
+// 账号切换时先清掉旧账号的未读数，再加载新账号；旧请求返回也不能覆盖。
+watch(() => userStore.userId, (uid) => {
+  unreadSeq += 1
+  unreadCount.value = 0
+  if (uid) fetchUnread()
+})
 onMounted(() => {
   fetchUnread()
   notifTimer = setInterval(fetchUnread, 60_000)  // 每分钟拉一次
@@ -77,7 +86,6 @@ const tabbarMore = computed(() => [
 ])
 
 // 路由变化时关闭抽屉
-import { watch } from 'vue'
 watch(() => route.fullPath, () => {
   mobileMenuOpen.value = false
 })

@@ -94,6 +94,8 @@ def test_pick_badge_requires_distinct_picked_bottles(client, monkeypatch):
             for _ in range(10):
                 r = p.get("/api/diary/pick/random")
                 assert r.status_code == 200, r.text
+                # GET 只读；客户端展示后显式确认才计数。
+                assert p.post(f"/api/diary/{r.json()['id']}/picked").status_code == 200
         finally:
             s.close()
         s = SessionLocal()

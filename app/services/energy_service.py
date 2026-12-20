@@ -23,10 +23,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.user import User
-from app.models.energy import EnergyRecord, RewardClaim
+from app.models.energy import EnergyRecord, RewardClaim, MusicListenReward
 from app.models.garden import ShopItem, GardenItem
 from app.models.diary import DiaryPick
-from app.utils.timeutil import day_bounds_utc_naive
+from app.utils import timeutil
 from app.utils.constants import (
     ENERGY_LABELS,
     DAILY_ENERGY_LIMITS,
@@ -42,7 +42,7 @@ from app.utils.constants import (
 
 def today_grant_total(db: Session, user_id: int, source: str) -> int:
     """上海自然日内某种来源的累计获得量（仅正数 amount）。"""
-    start, end = day_bounds_utc_naive()
+    start, end = timeutil.day_bounds_utc_naive()
     total = (
         db.query(func.coalesce(func.sum(EnergyRecord.amount), 0))
         .filter(
@@ -55,6 +55,35 @@ def today_grant_total(db: Session, user_id: int, source: str) -> int:
         .scalar()
     )
     return int(total or 0)
+
+
+def claim_music_window(db: Session, user: User, music_id: int, now, cutoff) -> bool:
+    """原子占用同曲 24h 奖励窗口；并发插入由唯一键只放行一个。"""
+    row = (
+        db.query(MusicListenReward)
+        .filter(MusicListenReward.user_id == user.id, MusicListenReward.music_id == music_id)
+        .first()
+    )
+    if row is not None:
+        if row.last_granted_at > cutoff:
+            return False
+        updated = (
+            db.query(MusicListenReward)
+            .filter(
+                MusicListenReward.user_id == user.id,
+                MusicListenReward.music_id == music_id,
+                MusicListenReward.last_granted_at <= cutoff,
+            )
+            .update({MusicListenReward.last_granted_at: now}, synchronize_session=False)
+        )
+        return bool(updated)
+    try:
+        with db.begin_nested():
+            db.add(MusicListenReward(user_id=user.id, music_id=music_id, last_granted_at=now))
+            db.flush()
+        return True
+    except IntegrityError:
+        return False
 
 
 def claim_once(db: Session, user: User, kind: str, claim_key: str) -> bool:
@@ -121,12 +150,14 @@ def grant_energy(
         source=source,
         note=note,
         music_id=music_id,
+        created_at=timeutil.now_utc_naive(),
     )
     db.add(record)
     # 用显式 UPDATE 累加，避免在长调用链里对 user 对象的赋值
     # 不会同步到 DB（边界 case：用户对象可能从上一请求的 session 残留）。
     db.query(User).filter(User.id == user.id).update(
-        {User.total_energy: User.total_energy + amount}
+        {User.total_energy: User.total_energy + amount,
+         User.resource_version: User.resource_version + 1}
     )
     db.flush()
     return record
@@ -171,7 +202,7 @@ def exchange_item(db: Session, user: User, item_id: int) -> GardenItem:
             updated = (
                 db.query(User)
                 .filter(User.id == user.id, User.leaves >= cost)
-                .update({User.leaves: User.leaves - cost})
+                .update({User.leaves: User.leaves - cost, User.resource_version: User.resource_version + 1})
             )
             if not updated:
                 raise HTTPException(status_code=400, detail="落叶不足")
@@ -180,7 +211,7 @@ def exchange_item(db: Session, user: User, item_id: int) -> GardenItem:
             updated = (
                 db.query(User)
                 .filter(User.id == user.id, User.total_energy >= cost)
-                .update({User.total_energy: User.total_energy - cost})
+                .update({User.total_energy: User.total_energy - cost, User.resource_version: User.resource_version + 1})
             )
             if not updated:
                 raise HTTPException(status_code=400, detail="露水不足")
@@ -189,6 +220,7 @@ def exchange_item(db: Session, user: User, item_id: int) -> GardenItem:
                 amount=-cost,
                 source="exchange",
                 note=f"兑换 {item.name}",
+                created_at=timeutil.now_utc_naive(),
             ))
 
     # 写入持有
@@ -210,7 +242,7 @@ def _exchange_flower_seed(db: Session, user: User, item: ShopItem) -> GardenItem
         updated = (
             db.query(User)
             .filter(User.id == user.id, User.leaves >= cost)
-            .update({User.leaves: User.leaves - cost})
+            .update({User.leaves: User.leaves - cost, User.resource_version: User.resource_version + 1})
         )
         if not updated:
             raise HTTPException(status_code=400, detail="落叶不足")
@@ -362,7 +394,8 @@ def check_achievements(db: Session, user: User) -> dict:
                 })
         if new_leaves_total > 0:
             db.query(User).filter(User.id == user.id).update(
-                {User.leaves: User.leaves + new_leaves_total}
+                {User.leaves: User.leaves + new_leaves_total,
+                 User.resource_version: User.resource_version + 1}
             )
             db.flush()
 

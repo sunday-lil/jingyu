@@ -25,6 +25,7 @@ class AuthOut(BaseModel):
     avatar: str = "🙂"
     total_energy: int
     leaves: int = 0
+    resource_version: int = 0
     is_admin: bool = False
     created_at: str
     # 只在新注册 / 老用户首次登录且尚未生成时返回一次；平时为 None

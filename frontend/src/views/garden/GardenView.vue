@@ -150,7 +150,7 @@ const waterFlower = async (flower) => {
     }
     // 更新露水余额
     if (typeof res?.new_total_energy === 'number') {
-      userStore.updateEnergy(res.new_total_energy)
+      userStore.updateEnergy(res.new_total_energy, res.resource_version)
     }
     // 提示
     const stageInfo = STAGE_INFO[res.stage]
@@ -180,7 +180,7 @@ const collectLeaves = async (flower) => {
     flowers.value = flowers.value.filter(f => f.id !== flower.id)
     // 更新落叶数
     if (typeof res?.new_leaves === 'number') {
-      userStore.updateResources({ leaves: res.new_leaves })
+      userStore.updateResources({ leaves: res.new_leaves, resource_version: res.resource_version })
     }
     showToast(`🍂 拾起一朵枯花，获得 ${res.gained_leaves} 片落叶`)
   } catch (e) {

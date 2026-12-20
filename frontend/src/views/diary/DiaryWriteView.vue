@@ -68,23 +68,35 @@ const handleSubmit = async () => {
     return
   }
   submitting.value = true
+  const snapshot = content.value.trim()
+  const snapshotMode = publishChoice.value
+  const submittedOp = operationId
   try {
     const res = await api.post('/diary', {
-      content: content.value.trim(),
+      content: snapshot,
       is_public: isPublic,
-      operation_id: operationId,
+      operation_id: submittedOp,
     })
+    if (res?.is_public !== undefined && res.is_public !== isPublic) {
+      throw new Error('保存结果与所选可见性不一致，请刷新核对')
+    }
     // 后端返回 { id, created_at, granted_energy, new_total_energy, new_leaves, leaves_balance, new_badges }
     if (typeof res?.new_total_energy === 'number') {
-      userStore.updateEnergy(res.new_total_energy)
+      userStore.updateEnergy(res.new_total_energy, res.resource_version)
     }
     // v2.4.2：更新落叶余额
     if (typeof res?.leaves_balance === 'number') {
-      userStore.updateResources({ leaves: res.leaves_balance })
+      userStore.updateResources({ leaves: res.leaves_balance, resource_version: res.resource_version })
     }
-    // v2.4.2：徽章解锁 toast（写满 30 篇 → 日记达人）
-    draftStore.clear()
+    // 只有当前编辑内容仍等于本次提交快照时才能清草稿/跳转；
+    // 请求期间用户继续输入的新内容必须留在原编辑器里。
+    const unchanged = content.value.trim() === snapshot && publishChoice.value === snapshotMode
     operationId = newOperationId()
+    if (!unchanged) {
+      showToast('上一份已保存，当前修改仍保留，请再保存一次')
+      return
+    }
+    draftStore.clear()
     if (Array.isArray(res?.new_badges) && res.new_badges.length > 0) {
       const badgeTexts = res.new_badges.map(b => `${b.image} 解锁徽章「${b.name}」· 赠 ${res.new_leaves} 落叶`)
       showToast(badgeTexts.join('  '))
@@ -100,7 +112,12 @@ const handleSubmit = async () => {
       else router.push('/diary')
     }, 700)
   } catch (e) {
-    showToast(e.message || '提交失败，请稍后再试')
+    if (e.status === 409) {
+      operationId = newOperationId()
+      showToast('上一份已保存，当前修改还未保存；再点一次将作为新日记保存')
+    } else {
+      showToast(e.message || '提交失败，请稍后再试')
+    }
   } finally {
     submitting.value = false
   }
@@ -174,6 +191,7 @@ onBeforeUnmount(() => {
               type="radio"
               v-model="publishChoice"
               value="private"
+              :disabled="submitting"
               class="publish-option__radio"
             >
             <span class="publish-option__icon">🔒</span>
@@ -190,6 +208,7 @@ onBeforeUnmount(() => {
               type="radio"
               v-model="publishChoice"
               value="bottle"
+              :disabled="submitting"
               class="publish-option__radio"
             >
             <span class="publish-option__icon">🍾</span>
@@ -206,6 +225,7 @@ onBeforeUnmount(() => {
               type="radio"
               v-model="publishChoice"
               value="capsule"
+              :disabled="submitting"
               class="publish-option__radio"
             >
             <span class="publish-option__icon">🌳</span>

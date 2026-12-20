@@ -22,6 +22,7 @@ from app.models.therapy import BaduanjinCheckin, TherapyInterest
 from app.models.user import User
 from app.services.energy_service import grant_energy
 from app.services.music_service import is_playable_music
+from app.utils import timeutil
 
 
 logger = logging.getLogger("qi.therapy")
@@ -359,7 +360,7 @@ def recommend(db: Session, problem: str, tags: Optional[list[str]] = None) -> di
 # ─────────────────────────────────────────────────────────────
 
 def checkin_baduanjin(db: Session, user: User, move_key: str = "general") -> dict:
-    today = date.today()
+    today = timeutil.today_local()
     existing = (
         db.query(BaduanjinCheckin)
         .filter(
@@ -371,7 +372,7 @@ def checkin_baduanjin(db: Session, user: User, move_key: str = "general") -> dic
     if existing is not None:
         raise HTTPException(status_code=400, detail="今天已经跟练过啦，明天再来活动一下")
 
-    record = BaduanjinCheckin(user_id=user.id, check_date=today, move_key=move_key or "general")
+    record = BaduanjinCheckin(user_id=user.id, check_date=today, move_key=move_key or "general", created_at=timeutil.now_utc_naive())
     db.add(record)
     try:
         db.flush()
@@ -387,17 +388,18 @@ def checkin_baduanjin(db: Session, user: User, move_key: str = "general") -> dic
         db.rollback()
         raise HTTPException(status_code=400, detail="今日露水已达上限，明天再来跟练吧")
     db.commit()
-    new_total = db.query(User.total_energy).filter(User.id == user.id).scalar()
+    new_total, version = db.query(User.total_energy, User.resource_version).filter(User.id == user.id).one()
     return {
         "success": True,
         "checkin": record.to_dict(),
         "new_total_energy": new_total or 0,
+        "resource_version": version or 0,
         "granted_energy": 1,
     }
 
 
 def baduanjin_status(db: Session, user: User) -> dict:
-    today = date.today()
+    today = timeutil.today_local()
     existing = (
         db.query(BaduanjinCheckin)
         .filter(

@@ -310,11 +310,11 @@ const doCheckin = async () => {
     })
     // 更新露水
     if (typeof res?.new_total_energy === 'number') {
-      userStore.updateEnergy(res.new_total_energy)
+      userStore.updateEnergy(res.new_total_energy, res.resource_version)
     }
     // v2.4.2：更新落叶余额 + 徽章解锁 toast
     if (typeof res?.leaves_balance === 'number') {
-      userStore.updateResources({ leaves: res.leaves_balance })
+      userStore.updateResources({ leaves: res.leaves_balance, resource_version: res.resource_version })
     }
     if (Array.isArray(res?.new_badges) && res.new_badges.length > 0) {
       const badgeTexts = res.new_badges.map(b => `${b.image} 解锁徽章「${b.name}」· 赠 ${res.new_leaves} 落叶`)

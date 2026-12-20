@@ -30,13 +30,14 @@ const page = ref(1)
 const PAGE_SIZE = 20
 
 // 拉取日记列表（明文）
-const fetchDiaries = async (reset = true) => {
-  if (reset) { loading.value = true; page.value = 1; errorMsg.value = '' }
+const fetchDiaries = async (reset = true, targetPage = 1) => {
+  if (reset) { loading.value = true; errorMsg.value = '' }
   try {
-    const res = await api.get('/diary/mine', { params: { page: page.value, per_page: PAGE_SIZE } })
+    const res = await api.get('/diary/mine', { params: { page: targetPage, per_page: PAGE_SIZE } })
     const items = res?.items || []
     diaries.value = reset ? items : [...diaries.value, ...items.filter(x => !diaries.value.some(y => y.id === x.id))]
     total.value = res?.total ?? diaries.value.length
+    page.value = targetPage
     await nextTick()
     if (document.querySelector('.diary-item')) {
       gsap.from('.diary-item', { y: 24, duration: 0.7, stagger: 0.1, ease: 'power3.out', clearProps: 'transform' })
@@ -52,8 +53,7 @@ const fetchDiaries = async (reset = true) => {
 const loadMore = async () => {
   if (loadingMore.value || diaries.value.length >= total.value) return
   loadingMore.value = true; loadMoreError.value = ''
-  page.value += 1
-  await fetchDiaries(false)
+  await fetchDiaries(false, page.value + 1)
 }
 
 // 详情弹窗（明文，无需解密）
@@ -101,7 +101,7 @@ const deleteDiary = async (id) => {
     diaries.value = diaries.value.filter(d => d.id !== id)
     total.value = Math.max(0, total.value - 1)
     closeDetail()
-    if (diaries.value.length === 0 && page.value > 1) { page.value -= 1; await fetchDiaries(false) }
+    if (diaries.value.length === 0 && page.value > 1) { await fetchDiaries(false, page.value - 1) }
   } catch (e) {
     alert(e.message || '删除失败')
   }

@@ -27,6 +27,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     encryption_salt: Mapped[str] = mapped_column(String(64), nullable=False)
     total_energy: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    resource_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     leaves: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     avatar: Mapped[str] = mapped_column(String(255), default="🙂", nullable=False)
@@ -67,6 +68,7 @@ class User(Base):
             "avatar": self.avatar or "🙂",
             "total_energy": self.total_energy,
             "leaves": self.leaves,
+            "resource_version": self.resource_version or 0,
             "is_admin": self.is_admin,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }

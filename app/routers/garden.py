@@ -89,9 +89,10 @@ def water(
     f = water_flower(db, user, flower_id)
     db.commit()
     # 重新查最新的露水余额
-    new_total = db.query(User.total_energy).filter(User.id == user.id).scalar()
+    new_total, version = db.query(User.total_energy, User.resource_version).filter(User.id == user.id).one()
     result = f.to_dict()
     result["new_total_energy"] = new_total or 0
+    result["resource_version"] = version or 0
     return result
 
 
@@ -104,9 +105,10 @@ def collect_leaves(
     """拾取枯萎的花朵 → 转化为落叶。"""
     gained = collect_wilted_leaves(db, user, flower_id)
     db.commit()
-    new_leaves = db.query(User.leaves).filter(User.id == user.id).scalar()
+    new_leaves, version = db.query(User.leaves, User.resource_version).filter(User.id == user.id).one()
     return {
         "success": True,
         "gained_leaves": gained,
         "new_leaves": new_leaves or 0,
+        "resource_version": version or 0,
     }

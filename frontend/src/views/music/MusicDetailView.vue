@@ -113,16 +113,26 @@ const playIndex = (idx) => {
 }
 
 // 播放/暂停切换
-const togglePlay = () => {
+const togglePlay = async () => {
   const audio = audioEl.value
   if (!audio || !currentMusic.value) return
   if (audio.paused) {
-    audio.play()
-    isPlaying.value = true
+    try {
+      await audio.play()
+      isPlaying.value = true
+    } catch {
+      isPlaying.value = false
+      showToast('这首曲目暂时无法播放，请换一首试试')
+    }
   } else {
     audio.pause()
     isPlaying.value = false
   }
+}
+
+const onAudioError = () => {
+  isPlaying.value = false
+  showToast('音频加载失败，请检查网络或换一首试试')
 }
 
 // 上一首 / 下一首（循环）
@@ -198,11 +208,11 @@ const reportListenComplete = async () => {
     if (res?.granted) {
       // 更新露水余额
       if (typeof res.new_total_energy === 'number') {
-        userStore.updateEnergy(res.new_total_energy)
+        userStore.updateEnergy(res.new_total_energy, res.resource_version)
       }
       // 更新落叶余额
       if (typeof res.leaves_balance === 'number') {
-        userStore.updateResources({ leaves: res.leaves_balance })
+        userStore.updateResources({ leaves: res.leaves_balance, resource_version: res.resource_version })
       }
       // v2.4.2：徽章解锁 toast（听满 10 首 → 琴音知音）
       if (Array.isArray(res.new_badges) && res.new_badges.length > 0) {
@@ -349,6 +359,7 @@ onBeforeUnmount(() => {
       @ended="onEnded"
       @play="isPlaying = true"
       @pause="isPlaying = false"
+      @error="onAudioError"
     ></audio>
 
     <!-- toast 轻提示 -->

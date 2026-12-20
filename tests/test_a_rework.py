@@ -1,0 +1,191 @@
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+import uuid
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.database import SessionLocal, engine
+from app.models.diary import DiaryPick
+from app.models.energy import EnergyRecord
+from app.models.garden import UserFlower
+from app.models.user import User
+from app.config import settings
+from app.models.music import Music
+from app.utils import timeutil
+def new_client():
+    return TestClient(app)
+
+def register(client, nickname, password="test-pass-123456"):
+    r = client.post("/api/auth/register", json={"nickname": nickname, "password": password})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _user(name):
+    c = new_client()
+    with c:
+        data = register(c, name)
+    return c, data["id"]
+
+
+def _client():
+    return TestClient(app)
+
+
+def _balance(uid):
+    s = SessionLocal()
+    try:
+        u = s.get(User, uid)
+        return u.total_energy, u.leaves, u.resource_version
+    finally:
+        s.close()
+
+
+def test_diary_operation_conflict_and_trim_before_limit(client):
+    nick = "rw_op_" + uuid.uuid4().hex[:8]
+    d = register(client, nick)
+    op = "rw-" + uuid.uuid4().hex
+    r1 = client.post("/api/diary", json={"content": "  " + ("甲" * 4998) + "  ", "operation_id": op})
+    assert r1.status_code == 201 and isinstance(r1.json()["id"], int)
+    # 同号同内容可以重放；同号异内容/异可见性必须 409。
+    assert client.post("/api/diary", json={"content": "甲" * 4998, "operation_id": op}).status_code == 201
+    assert client.post("/api/diary", json={"content": "另一篇", "operation_id": op}).status_code == 409
+    assert client.post("/api/diary", json={"content": "甲" * 4998, "is_public": True, "operation_id": op}).status_code == 409
+    s = SessionLocal()
+    try:
+        assert s.query(EnergyRecord).filter_by(user_id=d["id"], source="write_diary").count() == 1
+    finally:
+        s.close()
+
+
+def test_pick_get_is_read_only_and_confirm_is_idempotent():
+    author, aid = _user("rw_a_" + uuid.uuid4().hex[:6])
+    picker, pid = _user("rw_p_" + uuid.uuid4().hex[:6])
+    with author, picker:
+        did = author.post("/api/diary", json={"content": "合成公开", "is_public": True}).json()["id"]
+        with patch("app.services.diary_service.random.choice", side_effect=lambda rows: next(d for d in rows if d.id == did)):
+            r = picker.get("/api/diary/pick/random")
+        assert r.status_code == 200 and r.json()["id"] == did
+        s = SessionLocal()
+        try:
+            assert s.query(DiaryPick).filter_by(user_id=pid).count() == 0
+        finally:
+            s.close()
+        assert picker.post(f"/api/diary/{did}/picked").status_code == 200
+        assert picker.post(f"/api/diary/{did}/picked").status_code == 200
+        s = SessionLocal()
+        try:
+            assert s.query(DiaryPick).filter_by(user_id=pid, diary_id=did).count() == 1
+        finally:
+            s.close()
+
+
+def test_music_rolling_window_uses_same_injected_clock():
+    c = _client()
+    with c:
+        name = "rw_music_" + uuid.uuid4().hex[:6]
+        uid = c.post("/api/auth/register", json={"nickname": name, "password": "test-pass-123456"}).json()["id"]
+        s = SessionLocal()
+        try:
+            m = s.query(Music).first()
+            # 临时测试静态目录中准备一个可播放尺寸文件。
+            rel = m.audio_url.removeprefix("/static/")
+            path = settings.static_dir / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"x" * 12000)
+            mid = m.id
+        finally:
+            s.close()
+        base = datetime(2026, 12, 20, 10, 0, 0)
+        def call(now):
+            with patch("app.routers.music.timeutil.now_utc_naive", return_value=now):
+                return c.post("/api/music/listen-complete", json={"music_id": mid, "progress": 0.9}).json()["granted"]
+        assert call(base) is True
+        assert call(base + timedelta(seconds=86399)) is False
+        assert call(base + timedelta(seconds=86400)) is True
+        assert call(base + timedelta(seconds=86401)) is False
+
+
+def test_music_concurrent_window_grants_once():
+    c = _client()
+    with c:
+        name = "rw_race_" + uuid.uuid4().hex[:6]
+        uid = c.post("/api/auth/register", json={"nickname": name, "password": "test-pass-123456"}).json()["id"]
+    # 用同一账号的两个独立客户端和屏障卡在发奖前。
+    c1, c2 = _client(), _client()
+    with c1, c2:
+        # 登录到两个独立会话
+        for x in (c1, c2):
+            assert x.post("/api/auth/login", json={"nickname": name, "password": "test-pass-123456"}).status_code == 200
+        s = SessionLocal()
+        try:
+            m = s.query(Music).first()
+            p = settings.static_dir / m.audio_url.removeprefix("/static/")
+            p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b"x" * 12000)
+            mid = m.id
+        finally:
+            s.close()
+        def one(client):
+            return client.post("/api/music/listen-complete", json={"music_id": mid, "progress": 0.9}).json()["granted"]
+        with ThreadPoolExecutor(2) as pool:
+            flags = list(pool.map(one, [c1, c2]))
+        assert flags.count(True) == 1
+        s = SessionLocal()
+        try:
+            assert s.query(EnergyRecord).filter_by(user_id=uid, music_id=mid, source="listen_music").count() == 1
+        finally:
+            s.close()
+
+
+def test_water_has_ledger_and_therapy_cross_day_resets():
+    c = _client()
+    with c:
+        name = "rw_water_" + uuid.uuid4().hex[:6]
+        uid = c.post("/api/auth/register", json={"nickname": name, "password": "test-pass-123456"}).json()["id"]
+        s = SessionLocal()
+        try:
+            u = s.get(User, uid); u.total_energy = 2
+            f = UserFlower(user_id=uid, flower_type="合成", stage="seed", watered_count=0)
+            s.add(f); s.commit(); fid = f.id
+        finally:
+            s.close()
+        assert c.post(f"/api/garden/flowers/{fid}/water").status_code == 200
+        assert c.post(f"/api/garden/flowers/{fid}/water").status_code == 200
+        s = SessionLocal()
+        try:
+            assert s.query(EnergyRecord).filter_by(user_id=uid, source="water").count() == 2
+            assert s.get(User, uid).total_energy == 0
+        finally:
+            s.close()
+        # 跟练跨上海自然日：第二次必须重新可用。
+        today = timeutil.today_local(); end = timeutil.day_bounds_utc_naive(today)[1]
+        with patch("app.services.therapy_service.timeutil.now_utc_naive", return_value=end - timedelta(seconds=1)) as now:
+            assert c.post("/api/therapy/baduanjin/checkin", json={"move_key": "general"}).status_code == 200
+            now.return_value = end
+            assert c.post("/api/therapy/baduanjin/checkin", json={"move_key": "general"}).status_code == 200
+
+
+def test_pid_identity_checks_real_creation_time():
+    import start, os, json, tempfile
+    from pathlib import Path
+    meta = Path(tempfile.mkdtemp()) / "pid.json"
+    start._write_pid_meta(meta, os.getpid())
+    assert start._pid_identity_ok(os.getpid(), meta) is True
+    data = json.loads(meta.read_text())
+    data["creation_time"] = "1"
+    meta.write_text(json.dumps(data))
+    assert start._pid_identity_ok(os.getpid(), meta) is False
+
+
+def test_test_fixture_rejects_explicit_non_temp_database(tmp_path):
+    import os, subprocess, sys
+    outside = tmp_path / "outside.db"
+    outside.write_bytes(b"sentinel")
+    env = dict(os.environ, QI_DATABASE_URL="sqlite:///" + outside.as_posix())
+    r = subprocess.run([sys.executable, "-c", "import runpy;runpy.run_path('tests/conftest.py')"], env=env, capture_output=True)
+    assert r.returncode != 0
+    assert outside.read_bytes() == b"sentinel"

@@ -10,11 +10,12 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models.user import User
+from app.models.energy import EnergyRecord
 from app.models.garden import (
     UserFlower, STAGE_SEED, STAGE_SPROUT, STAGE_BUD, STAGE_BLOOM,
     STAGE_WILTED, STAGE_ORDER, WATER_TO_NEXT_STAGE, WILT_DAYS_AFTER_BLOOM,
 )
-from app.utils.timeutil import now_utc_naive
+from app.utils import timeutil
 
 LEAVES_FROM_WILTED_FLOWER = 2
 
@@ -23,14 +24,14 @@ def _should_wilt(flower: UserFlower, now: datetime | None = None) -> bool:
     if flower.stage != STAGE_BLOOM or flower.bloom_at is None:
         return False
     base_time = flower.last_watered_at or flower.bloom_at
-    return (now or now_utc_naive()) - base_time > timedelta(days=WILT_DAYS_AFTER_BLOOM)
+    return (now or timeutil.now_utc_naive()) - base_time > timedelta(days=WILT_DAYS_AFTER_BLOOM)
 
 
 def _display_wilt(flower: UserFlower) -> UserFlower:
     """只改变内存中的展示状态，不把 GET 当成写接口。"""
     if _should_wilt(flower):
         flower.stage = STAGE_WILTED
-        flower.wilted_at = flower.wilted_at or now_utc_naive()
+        flower.wilted_at = flower.wilted_at or timeutil.now_utc_naive()
     return flower
 
 
@@ -50,7 +51,7 @@ def water_flower(db: Session, user: User, flower_id: int) -> UserFlower:
         flower = db.get(UserFlower, flower_id)
         if flower is None or flower.user_id != uid:
             raise HTTPException(status_code=404, detail="这朵花不在你的岛上")
-        now = now_utc_naive()
+        now = timeutil.now_utc_naive()
         if flower.stage == STAGE_WILTED or _should_wilt(flower, now):
             raise HTTPException(status_code=400, detail="花已枯萎，无法再浇水。可以拾取它化作落叶")
 
@@ -84,11 +85,16 @@ def water_flower(db: Session, user: User, flower_id: int) -> UserFlower:
         paid = (
             db.query(User)
             .filter(User.id == uid, User.total_energy >= 1)
-            .update({User.total_energy: User.total_energy - 1}, synchronize_session=False)
+            .update({User.total_energy: User.total_energy - 1,
+                     User.resource_version: User.resource_version + 1}, synchronize_session=False)
         )
         if not paid:
             db.rollback()
             raise HTTPException(status_code=400, detail="露水不足，先去听一曲古琴或写篇日记吧")
+        db.add(EnergyRecord(
+            user_id=uid, amount=-1, source="water", note="浇花",
+            created_at=now,
+        ))
         db.flush()
         db.expire_all()
         return db.get(UserFlower, flower_id)
@@ -115,7 +121,8 @@ def collect_wilted_leaves(db: Session, user: User, flower_id: int) -> int:
         db.rollback()
         raise HTTPException(status_code=409, detail="这朵花已经被拾取过了")
     db.query(User).filter(User.id == user.id).update(
-        {User.leaves: User.leaves + LEAVES_FROM_WILTED_FLOWER}, synchronize_session=False
+        {User.leaves: User.leaves + LEAVES_FROM_WILTED_FLOWER,
+         User.resource_version: User.resource_version + 1}, synchronize_session=False
     )
     db.flush()
     return LEAVES_FROM_WILTED_FLOWER

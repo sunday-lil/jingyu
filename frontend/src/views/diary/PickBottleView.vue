@@ -42,7 +42,7 @@ const pickBottle = async () => {
       !window.confirm('换一个瓶子会放弃这段还没送出的鼓励，确定换吗？')) return
   const seq = ++requestSeq
   picking.value = true; errorMsg.value = ''; bottle.value = null
-  aiEncouragement.value = ''; encourageText.value = ''
+  aiEncouragement.value = ''; encourageText.value = ''; aiLoading.value = false
   try {
     const res = await api.get('/diary/pick/random')
     if (seq !== requestSeq) return
@@ -52,12 +52,29 @@ const pickBottle = async () => {
       return
     }
     bottle.value = data
+    // 正文先展示，再由客户端确认已拾取（GET 只读）。
+    confirmPicked(data, seq)
     // A03: 不给外部 AI 自动传正文；先给本地通用提示，用户可以主动请求一次不含正文的建议。
     if (!data.encouragement_count) aiEncouragement.value = LOCAL_ADVICE
   } catch (e) {
     if (seq === requestSeq) errorMsg.value = e.message || '拾瓶失败，请再试一次'
   } finally {
     if (seq === requestSeq) picking.value = false
+  }
+}
+
+const confirmPicked = async (data, seq) => {
+  try {
+    const res = await api.post(`/diary/${data.id}/picked`)
+    if (seq !== requestSeq || bottle.value?.id !== data.id) return
+    if (typeof res?.leaves_balance === 'number') userStore.updateResources({ leaves: res.leaves_balance, resource_version: res.resource_version })
+    if (Array.isArray(res?.new_badges) && res.new_badges.length) {
+      showToast(res.new_badges.map(b => `${b.image} 解锁徽章「${b.name}」`).join('  '))
+    }
+  } catch (e) {
+    if (seq === requestSeq && e.status === 404) {
+      bottle.value = null; errorMsg.value = '这只瓶子已经被收回，换一只吧'
+    }
   }
 }
 
@@ -82,14 +99,15 @@ const sendEncourage = async () => {
   if (!bottle.value || encourageSubmitting.value) return
   const text = encourageText.value.trim()
   if (!text) { showToast('写一句鼓励再送出吧'); return }
+  if ([...text].length > 200) { showToast(`鼓励最多 200 字，请精简 ${[...text].length - 200} 个字`); return }
   const seq = requestSeq
   const targetId = bottle.value.id
   encourageSubmitting.value = true
   try {
     const res = await api.post(`/diary/${targetId}/encourage`, { content: text })
     if (seq !== requestSeq || bottle.value?.id !== targetId) return
-    if (typeof res?.new_total_energy === 'number') userStore.updateEnergy(res.new_total_energy)
-    if (typeof res?.leaves_balance === 'number') userStore.updateResources({ leaves: res.leaves_balance })
+    if (typeof res?.new_total_energy === 'number') userStore.updateEnergy(res.new_total_energy, res.resource_version)
+    if (typeof res?.leaves_balance === 'number') userStore.updateResources({ leaves: res.leaves_balance, resource_version: res.resource_version })
     if (Array.isArray(res?.new_badges) && res.new_badges.length > 0) {
       showToast(res.new_badges.map(b => `${b.image} 解锁徽章「${b.name}」· 赠 ${res.new_leaves} 落叶`).join('  '))
     } else if (res?.granted_energy === 0) {
@@ -100,7 +118,10 @@ const sendEncourage = async () => {
     encourageText.value = ''
     bottle.value = { ...bottle.value, encouragement_count: (bottle.value.encouragement_count || 0) + 1 }
   } catch (e) {
-    if (seq === requestSeq) showToast(e.message || '发送失败，内容已保留，可重试')
+    if (seq === requestSeq) {
+      if (e.status === 404) { bottle.value = null; errorMsg.value = '这只瓶子已经被收回，换一只吧' }
+      showToast(e.message || '发送失败，内容已保留，可重试')
+    }
   } finally {
     if (seq === requestSeq) encourageSubmitting.value = false
   }
@@ -186,7 +207,6 @@ onBeforeUnmount(() => {
             type="text"
             placeholder="一句温柔的话…"
             :disabled="encourageSubmitting"
-            maxlength="200"
           >
           <button
             class="btn btn--primary encourage-form__btn"

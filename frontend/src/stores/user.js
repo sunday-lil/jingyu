@@ -5,6 +5,7 @@ export const useUserStore = defineStore('user', {
   state: () => ({
     // 后端用 cookie session，前端只缓存 user 对象（避免每次都调 /me）
     user: JSON.parse(localStorage.getItem('qi_user') || 'null'),
+    resourceVersion: 0,
   }),
 
   getters: {
@@ -23,6 +24,7 @@ export const useUserStore = defineStore('user', {
       const data = await api.post('/auth/login', { nickname, password })
       const { recovery_code: recoveryCode = null, ...user } = data || {}
       this.user = user
+      this.resourceVersion = user.resource_version || 0
       localStorage.setItem('qi_user', JSON.stringify(user))
       return { user, recoveryCode }
     },
@@ -32,6 +34,7 @@ export const useUserStore = defineStore('user', {
       const data = await api.post('/auth/register', { nickname, password })
       const { recovery_code: recoveryCode = null, ...user } = data || {}
       this.user = user
+      this.resourceVersion = user.resource_version || 0
       localStorage.setItem('qi_user', JSON.stringify(user))
       return { user, recoveryCode }
     },
@@ -42,6 +45,7 @@ export const useUserStore = defineStore('user', {
       try {
         const user = await api.get('/auth/me')
         this.user = user
+        this.resourceVersion = user.resource_version || 0
         localStorage.setItem('qi_user', JSON.stringify(user))
         return user
       } catch {
@@ -50,17 +54,26 @@ export const useUserStore = defineStore('user', {
       }
     },
 
-    // 更新本地能量显示
-    updateEnergy(newTotal) {
-      if (this.user) {
-        this.user.total_energy = newTotal
-        localStorage.setItem('qi_user', JSON.stringify(this.user))
+    // 更新本地能量显示；旧版本号的晚到响应不能覆盖新余额。
+    updateEnergy(newTotal, resourceVersion = null) {
+      if (!this.user) return
+      if (typeof resourceVersion === 'number') {
+        if (this.resourceVersion && resourceVersion < this.resourceVersion) return
+        this.resourceVersion = resourceVersion
+        this.user.resource_version = resourceVersion
       }
+      this.user.total_energy = newTotal
+      localStorage.setItem('qi_user', JSON.stringify(this.user))
     },
 
     // 更新本地资源（露水 + 落叶）
-    updateResources({ total_energy, leaves } = {}) {
+    updateResources({ total_energy, leaves, resource_version: resourceVersion } = {}) {
       if (!this.user) return
+      if (typeof resourceVersion === 'number') {
+        if (this.resourceVersion && resourceVersion < this.resourceVersion) return
+        this.resourceVersion = resourceVersion
+        this.user.resource_version = resourceVersion
+      }
       if (typeof total_energy === 'number') this.user.total_energy = total_energy
       if (typeof leaves === 'number') this.user.leaves = leaves
       localStorage.setItem('qi_user', JSON.stringify(this.user))
@@ -90,6 +103,7 @@ export const useUserStore = defineStore('user', {
 
     clearLocal() {
       this.user = null
+      this.resourceVersion = 0
       localStorage.removeItem('qi_user')
     },
   },

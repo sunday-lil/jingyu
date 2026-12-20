@@ -5,7 +5,7 @@ v2.6.4：is_public=False 统一进入「时光胶囊」，入口在日记海岸�
 """
 
 from typing import Optional
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class DiaryCreateIn(BaseModel):
@@ -14,6 +14,13 @@ class DiaryCreateIn(BaseModel):
     mood_type: Optional[str] = Field(None, max_length=20)
     is_public: bool = Field(False, description="True=放入漂流瓶（公开）；False=埋进时光胶囊（仅自己可见）")
     operation_id: Optional[str] = Field(None, max_length=80, description="客户端幂等操作号")
+
+    @model_validator(mode="before")
+    @classmethod
+    def strip_content_before_length_check(cls, data):
+        if isinstance(data, dict) and isinstance(data.get("content"), str):
+            data = {**data, "content": data["content"].strip()}
+        return data
 
     @field_validator("content")
     @classmethod
@@ -46,6 +53,13 @@ class DiaryPublicOut(BaseModel):
 
 class EncouragementIn(BaseModel):
     content: str = Field(..., min_length=1, max_length=200)
+
+    @model_validator(mode="before")
+    @classmethod
+    def strip_content_before_length_check(cls, data):
+        if isinstance(data, dict) and isinstance(data.get("content"), str):
+            data = {**data, "content": data["content"].strip()}
+        return data
 
     @field_validator("content")
     @classmethod

@@ -81,6 +81,9 @@ def _migrate_legacy_columns() -> None:
                 "ALTER TABLE users ADD COLUMN leaves INTEGER DEFAULT 0 NOT NULL"
             ))
             logger.info("[MIGRATE] users.leaves 已添加（落叶资源，v2.3）")
+        if "resource_version" not in cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN resource_version INTEGER DEFAULT 0 NOT NULL"))
+            logger.info("[MIGRATE] users.resource_version 已添加（v2.6.7）")
         if "avatar" not in cols:
             conn.execute(text(
                 "ALTER TABLE users ADD COLUMN avatar VARCHAR(16) DEFAULT '🙂' NOT NULL"

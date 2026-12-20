@@ -13,8 +13,8 @@ from app.models.energy import EnergyRecord
 from app.models.music import Music
 from app.models.user import User
 from app.schemas.music import MusicOut, ListenCompleteIn
-from app.services.energy_service import grant_energy, check_achievements
-from app.utils.timeutil import now_utc_naive
+from app.services.energy_service import grant_energy, check_achievements, claim_music_window
+from app.utils import timeutil
 from app.services.music_service import is_playable_music
 
 
@@ -94,19 +94,22 @@ def listen_complete(
     if not is_playable_music(music):
         raise HTTPException(status_code=400, detail="这首曲目音频暂未上线")
 
-    # 同一首歌 24h 内重复调用不重复发放（UTC naive，与数据库列一致）
-    cutoff = now_utc_naive() - timedelta(hours=24)
+    # 同一首歌 24h 内重复调用不重复发放；先兼容旧流水，再原子占用滚动窗口。
+    now = timeutil.now_utc_naive()
+    cutoff = now - timedelta(hours=24)
     existing = (
         db.query(EnergyRecord)
         .filter(
             EnergyRecord.user_id == user.id,
             EnergyRecord.music_id == body.music_id,
             EnergyRecord.source == "listen_music",
-            EnergyRecord.created_at >= cutoff,
+            EnergyRecord.created_at > cutoff,
         )
         .first()
     )
     if existing is not None:
+        return {"granted": False, "reason": "这首 24 小时内已经听过了"}
+    if not claim_music_window(db, user, body.music_id, now, cutoff):
         return {"granted": False, "reason": "这首 24 小时内已经听过了"}
 
     record = grant_energy(

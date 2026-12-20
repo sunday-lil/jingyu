@@ -9,7 +9,7 @@ const route = useRoute()
 const notes = ref([])
 const total = ref(0)
 const page = ref(1)
-const PAGE_SIZE = 50
+const PAGE_SIZE = 20
 const loading = ref(true)
 const loadingMore = ref(false)
 const loadMoreError = ref('')
@@ -52,13 +52,14 @@ const playBuriedAnimation = () => new Promise((resolve) => {
     .call(() => showToast('胶囊已埋进树下 🌳'))
 })
 
-const fetchNotes = async (reset = true) => {
-  if (reset) { loading.value = true; page.value = 1; errorMsg.value = '' }
+const fetchNotes = async (reset = true, targetPage = 1) => {
+  if (reset) { loading.value = true; errorMsg.value = '' }
   try {
-    const res = await api.get('/diary/capsule', { params: { page: page.value, per_page: PAGE_SIZE } })
+    const res = await api.get('/diary/capsule', { params: { page: targetPage, per_page: PAGE_SIZE } })
     const items = res?.items || []
     notes.value = reset ? items : [...notes.value, ...items.filter(x => !notes.value.some(y => y.id === x.id))]
     total.value = res?.total ?? notes.value.length
+    page.value = targetPage
     await nextTick()
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       loading.value = false
@@ -85,8 +86,7 @@ const fetchNotes = async (reset = true) => {
 const loadMore = async () => {
   if (loadingMore.value || notes.value.length >= total.value) return
   loadingMore.value = true; loadMoreError.value = ''
-  page.value += 1
-  await fetchNotes(false)
+  await fetchNotes(false, page.value + 1)
 }
 
 const goWrite = () => router.push('/diary/write?mode=capsule')

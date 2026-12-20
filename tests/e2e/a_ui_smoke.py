@@ -18,7 +18,7 @@ try:
         except Exception: time.sleep(.3)
     else: raise RuntimeError('server not ready')
     with sync_playwright() as pw:
-        b=pw.chromium.launch(channel='msedge',headless=True)
+        b=pw.chromium.launch(channel=os.getenv('PLAYWRIGHT_CHANNEL', 'msedge' if sys.platform=='win32' else None),headless=True)
         c=b.new_context(viewport={'width':1440,'height':1000},locale='zh-CN'); pg=c.new_page(); errs=[]
         pg.on('pageerror',lambda e: errs.append(str(e)))
         nick='ui_'+uuid.uuid4().hex[:8]

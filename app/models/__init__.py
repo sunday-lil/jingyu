@@ -4,7 +4,7 @@ from app.models.user import User
 from app.models.diary import Diary, DiaryPick
 from app.models.mood import MoodCheckin
 from app.models.music import Music
-from app.models.energy import EnergyRecord, RewardClaim
+from app.models.energy import EnergyRecord, RewardClaim, MusicListenReward
 from app.models.garden import ShopItem, GardenItem, UserFlower
 from app.models.encouragement import Encouragement
 from app.models.notification import Notification
@@ -18,6 +18,7 @@ __all__ = [
     "Music",
     "EnergyRecord",
     "RewardClaim",
+    "MusicListenReward",
     "ShopItem",
     "GardenItem",
     "UserFlower",

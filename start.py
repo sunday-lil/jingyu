@@ -102,17 +102,71 @@ def ensure_dirs() -> None:
     LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def _process_identity(pid: int) -> dict | None:
+    """读取真实进程创建时间与可执行路径（用于防 PID 复用）。"""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class FILETIME(ctypes.Structure):
+            _fields_ = [("lo", wintypes.DWORD), ("hi", wintypes.DWORD)]
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.GetProcessTimes.argtypes = [wintypes.HANDLE, ctypes.POINTER(FILETIME),
+                                         ctypes.POINTER(FILETIME), ctypes.POINTER(FILETIME),
+                                         ctypes.POINTER(FILETIME)]
+        k32.GetProcessTimes.restype = wintypes.BOOL
+        k32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD,
+                                                     wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+        k32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+        handle = k32.OpenProcess(0x1000, False, int(pid))
+        if not handle:
+            return None
+        try:
+            c, e, k, u = FILETIME(), FILETIME(), FILETIME(), FILETIME()
+            if not k32.GetProcessTimes(handle, ctypes.byref(c), ctypes.byref(e),
+                                       ctypes.byref(k), ctypes.byref(u)):
+                return None
+            buf = ctypes.create_unicode_buffer(32768)
+            size = wintypes.DWORD(len(buf))
+            exe = buf.value if k32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)) else ""
+            return {"creation_time": str((c.hi << 32) | c.lo), "executable": exe}
+        finally:
+            k32.CloseHandle(handle)
+    try:
+        fields = Path(f"/proc/{pid}/stat").read_text().split()
+        exe = os.readlink(f"/proc/{pid}/exe")
+        return {"creation_time": fields[21], "executable": exe}
+    except (OSError, IndexError):
+        return None
+
+
 def _write_pid_meta(meta_path: Path, pid: int) -> None:
-    meta_path.write_text(
-        json.dumps({"pid": pid, "started_at": int(time.time())}), encoding="utf-8"
-    )
+    identity = _process_identity(pid) or {}
+    meta_path.write_text(json.dumps({
+        "pid": pid, "started_at": int(time.time()),
+        "creation_time": identity.get("creation_time"),
+        "executable": identity.get("executable") or "",
+    }, ensure_ascii=False), encoding="utf-8")
 
 
 def _pid_identity_ok(pid: int, meta_path: Path) -> bool:
-    """只有本项目启动时写入的身份元数据匹配才允许终止该 PID。"""
+    """必须同时匹配 PID、OS 创建时间和可执行路径，缺一不可。"""
     try:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        return int(meta.get("pid")) == pid and _pid_alive(pid)
+        if int(meta.get("pid")) != pid or not _pid_alive(pid):
+            return False
+        expected_creation = str(meta.get("creation_time") or "")
+        if not expected_creation:
+            return False
+        current = _process_identity(pid)
+        if not current or str(current.get("creation_time") or "") != expected_creation:
+            return False
+        expected_exe = os.path.normcase(str(meta.get("executable") or ""))
+        current_exe = os.path.normcase(str(current.get("executable") or ""))
+        return bool(expected_exe) and expected_exe == current_exe
     except (OSError, ValueError, TypeError, json.JSONDecodeError):
         return False
 

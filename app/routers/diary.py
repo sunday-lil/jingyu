@@ -23,6 +23,7 @@ from app.services.diary_service import (
     list_my_diaries,
     get_diary_detail,
     pick_random_bottle,
+    mark_bottle_picked,
     leave_encouragement,
     list_diary_encouragements,
     encouragement_counts,
@@ -53,13 +54,19 @@ def create_my_diary(
             .first()
         )
 
+    def _replay_or_conflict(existing):
+        if (existing.content != body.content or existing.is_public != body.is_public
+                or (existing.mood_type or None) != (body.mood_type or None)):
+            raise HTTPException(status_code=409, detail="这个操作号已用于另一份日记，请重新提交当前修改")
+        total, leaves, version = db.query(User.total_energy, User.leaves, User.resource_version).filter(User.id == user.id).one()
+        return {"id": existing.id, "created_at": existing.created_at.isoformat() if existing.created_at else None,
+                "is_public": bool(existing.is_public),
+                "granted_energy": 0, "new_total_energy": total or 0, "new_leaves": 0,
+                "leaves_balance": leaves or 0, "resource_version": version or 0,
+                "new_badges": [], "idempotent_replay": True}
     existing = _existing_by_op()
     if existing is not None:
-        total = db.query(User.total_energy).filter(User.id == user.id).scalar()
-        return {"id": existing.id, "created_at": existing.created_at.isoformat() if existing.created_at else None,
-                "granted_energy": 0, "new_total_energy": total, "new_leaves": 0,
-                "leaves_balance": db.query(User.leaves).filter(User.id == user.id).scalar() or 0,
-                "new_badges": [], "idempotent_replay": True}
+        return _replay_or_conflict(existing)
     try:
         diary = create_diary(
             db, user, content=body.content, mood_type=body.mood_type,
@@ -74,12 +81,8 @@ def create_my_diary(
         existing = _existing_by_op()
         if existing is None:
             raise
-        total = db.query(User.total_energy).filter(User.id == user.id).scalar()
-        return {"id": existing.id, "created_at": existing.created_at.isoformat() if existing.created_at else None,
-                "granted_energy": 0, "new_total_energy": total, "new_leaves": 0,
-                "leaves_balance": db.query(User.leaves).filter(User.id == user.id).scalar() or 0,
-                "new_badges": [], "idempotent_replay": True}
-    new_total = db.query(User.total_energy).filter(User.id == user.id).scalar()
+        return _replay_or_conflict(existing)
+    new_total, version = db.query(User.total_energy, User.resource_version).filter(User.id == user.id).one()
 
     return {
         "id": diary.id,
@@ -89,6 +92,8 @@ def create_my_diary(
         "new_leaves": achievement.get("new_leaves", 0),
         "leaves_balance": achievement.get("leaves_balance", 0),
         "new_badges": achievement.get("new_badges", []),
+        "is_public": bool(diary.is_public),
+        "resource_version": version or 0,
         "idempotent_replay": False,
     }
 
@@ -185,14 +190,27 @@ def pick_random(
     result = pick_random_bottle(db, user)
     if result is None:
         raise HTTPException(status_code=404, detail="海面上暂时没有瓶子")
+    return result
+
+
+@router.post("/{diary_id}/picked")
+def confirm_bottle_picked(
+    diary_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """正文展示后确认已拾取；GET 只读，不在这里发徽章奖励。"""
+    mark_bottle_picked(db, user, diary_id)
     achievement = check_achievements(db, user)
     db.commit()
-    result.update({
+    total, leaves, version = db.query(User.total_energy, User.leaves, User.resource_version).filter(User.id == user.id).one()
+    return {
+        "success": True, "new_total_energy": total or 0,
         "new_leaves": achievement.get("new_leaves", 0),
         "leaves_balance": achievement.get("leaves_balance", 0),
+        "resource_version": version or 0,
         "new_badges": achievement.get("new_badges", []),
-    })
-    return result
+    }
 
 
 @router.delete("/{diary_id}", status_code=204)
@@ -222,13 +240,14 @@ def encourage(
     # v2.4.2：拾满 10 个漂流瓶 → 拾瓶旅人徽章（encourage 计数即拾瓶计数）
     achievement = check_achievements(db, user)
     db.commit()
-    new_total = db.query(User.total_energy).filter(User.id == user.id).scalar()
+    new_total, version = db.query(User.total_energy, User.resource_version).filter(User.id == user.id).one()
     return {
         "id": enc.id,
         "content": enc.content,
         "created_at": enc.created_at.isoformat(),
         "granted_energy": 1 if energy_record else 0,
         "new_total_energy": new_total,
+        "resource_version": version or 0,
         # v2.4.2：附加资源变动信息
         "new_leaves": achievement.get("new_leaves", 0),
         "leaves_balance": achievement.get("leaves_balance", 0),

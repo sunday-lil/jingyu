@@ -101,9 +101,9 @@ const onTimeUpdate = async () => {
       progress: 0.95,
     })
     if (res?.granted && typeof res.new_total_energy === 'number') {
-      userStore.updateEnergy(res.new_total_energy)
+      userStore.updateEnergy(res.new_total_energy, res.resource_version)
       if (typeof res.leaves_balance === 'number') {
-        userStore.updateResources({ leaves: res.leaves_balance })
+        userStore.updateResources({ leaves: res.leaves_balance, resource_version: res.resource_version })
       }
       showToast('听完一曲，+1 露水 🌿')
     } else if (res?.reason) {
@@ -126,7 +126,7 @@ const checkinBaduanjin = async () => {
     const res = await api.post('/therapy/baduanjin/checkin', { move_key: 'general' })
     baduanjinDone.value = true
     if (typeof res?.new_total_energy === 'number') {
-      userStore.updateEnergy(res.new_total_energy)
+      userStore.updateEnergy(res.new_total_energy, res.resource_version)
     }
     showToast('今日跟练打卡完成，+1 露水 🌿')
   } catch (e) {

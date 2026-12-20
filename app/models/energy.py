@@ -62,3 +62,20 @@ class RewardClaim(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "kind", "claim_key", name="uq_reward_claim_key"),
     )
+
+
+class MusicListenReward(Base):
+    """同用户同曲的滚动 24 小时奖励窗口（并发安全的唯一键）。"""
+
+    __tablename__ = "music_listen_rewards"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    music_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    last_granted_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "music_id", name="uq_music_listen_reward"),
+    )

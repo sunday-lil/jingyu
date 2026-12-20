@@ -21,6 +21,7 @@ from app.models.user import User
 from app.models.diary import Diary, DiaryPick
 from app.models.encouragement import Encouragement
 from app.models.notification import Notification
+from app.utils import timeutil
 
 
 # ─────────────────────────────────────────────────────────────
@@ -47,6 +48,7 @@ def create_diary(
         mood_type=mood_type,
         is_public=is_public,
         operation_id=operation_id,
+        created_at=timeutil.now_utc_naive(),
         send_to_ai_hole=False,  # 遗留列，固定 False
     )
     db.add(diary)
@@ -72,7 +74,7 @@ def list_my_diaries(
         q = q.filter(Diary.is_public == is_public)
     total = q.count()
     diaries = (
-        q.order_by(Diary.created_at.desc())
+        q.order_by(Diary.created_at.desc(), Diary.id.desc())
         .limit(per_page)
         .offset((page - 1) * per_page)
         .all()
@@ -103,26 +105,13 @@ def pick_random_bottle(
     candidates = (
         db.query(Diary)
         .filter(Diary.is_public == True, Diary.user_id != current_user.id)  # noqa: E712
-        .order_by(Diary.created_at.desc())
+        .order_by(Diary.created_at.desc(), Diary.id.desc())
         .limit(50)
         .all()
     )
     if not candidates:
         return None
     chosen = random.choice(candidates)
-    # 记录「拾取过这个瓶子」，用于拾瓶旅人徽章（与留言奖励解耦）。
-    already = (
-        db.query(DiaryPick.id)
-        .filter(DiaryPick.user_id == current_user.id, DiaryPick.diary_id == chosen.id)
-        .first()
-    )
-    if already is None:
-        try:
-            with db.begin_nested():
-                db.add(DiaryPick(user_id=current_user.id, diary_id=chosen.id))
-                db.flush()
-        except IntegrityError:
-            pass
     enc_count = (
         db.query(func.count(Encouragement.id))
         .filter(Encouragement.diary_id == chosen.id)
@@ -135,6 +124,27 @@ def pick_random_bottle(
         "created_at": chosen.created_at.isoformat() if chosen.created_at else None,
         "encouragement_count": int(enc_count or 0),
     }
+
+
+def mark_bottle_picked(db: Session, current_user: User, diary_id: int) -> bool:
+    """由客户端在正文实际展示后确认拾取；只记录不同瓶子，幂等。"""
+    diary = db.get(Diary, diary_id)
+    if diary is None or not diary.is_public or diary.user_id == current_user.id:
+        raise HTTPException(status_code=404, detail="漂流瓶不存在或已被收回")
+    already = (
+        db.query(DiaryPick.id)
+        .filter(DiaryPick.user_id == current_user.id, DiaryPick.diary_id == diary_id)
+        .first()
+    )
+    if already is not None:
+        return False
+    try:
+        with db.begin_nested():
+            db.add(DiaryPick(user_id=current_user.id, diary_id=diary_id))
+            db.flush()
+        return True
+    except IntegrityError:
+        return False
 
 
 # ─────────────────────────────────────────────────────────────
@@ -158,6 +168,7 @@ def leave_encouragement(
         to_user_id=diary.user_id,
         diary_id=diary_id,
         content=content[:200],
+        created_at=timeutil.now_utc_naive(),
     )
     db.add(enc)
     db.flush()
@@ -167,6 +178,7 @@ def leave_encouragement(
         type="encouragement",
         content=f"💛 你的漂流瓶收到了一条匿名鼓励：「{content[:30]}{'…' if len(content) > 30 else ''}」",
         related_id=diary_id,
+        created_at=timeutil.now_utc_naive(),
     )
     db.add(notif)
     db.flush()

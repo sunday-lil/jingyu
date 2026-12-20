@@ -3,7 +3,7 @@
 > 写给接手这个项目的下一个 AI（Cursor / Copilot / Devin / 任何 Agent）。
 > 本文 = 项目元信息 + 关键决策 + 踩坑清单；完整文档地图见 [README.md](README.md)。
 
-> **当前版本：v2.6.7（2026-12-20）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
+> **当前版本：v2.6.8（2026-12-20）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
 
 ---
 
@@ -13,7 +13,7 @@
 **类型**：治愈系身心疗愈 Web 应用
 **性质**：非商业 / 纯治愈 / 隐私边界清晰 / 轻运营
 **代码体量**：约 3 000 行 Python（FastAPI 纯 API 后端 + SPA fallback）+ Vue 3 SPA 工程化前端（`frontend/`，约 3 000 行 `.vue`/`.js`）
-**当前阶段**：v2.6.7（2026-12-20）——A 阶段止损：默认私密日记、公开二次确认、401 内存草稿、拾瓶异步隔离/不自动外发正文、上海自然日与奖励幂等、花田乐观锁、音频可播放性、Windows 停服安全；B 阶段尚未开始。
+**当前阶段**：v2.6.8（2026-12-20）——A 阶段止损：默认私密日记、公开二次确认、401 内存草稿、拾瓶异步隔离/不自动外发正文、上海自然日与奖励幂等、花田乐观锁、音频可播放性、Windows 停服安全；B 阶段尚未开始。
 
 ---
 
@@ -130,7 +130,7 @@ webwrold/
 │   ├── security.py           ← session 签名 + cookie 读写
 │   ├── seed.py               ← 5 音曲目 + 商店物品 + 首个管理员 种子
 │   │
-│   ├── models/               ← 一张表一个文件（14 张表）
+│   ├── models/               ← 一张表一个文件（15 张表）
 │   │   ├── user.py           ← 含 is_admin / avatar / leaves
 │   │   ├── diary.py          ← 明文 content + 遗留 content_encrypted
 │   │   ├── mood.py / music.py / energy.py
@@ -232,7 +232,7 @@ webwrold/
 
 ## 4. 实现阶段（摘要）
 
-> 逐版本细节（v2.2.2 → v2.6.7）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
+> 逐版本细节（v2.2.2 → v2.6.8）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
 
 | 阶段 | 主要内容 | 代码落点 |
 |---|---|---|
@@ -253,8 +253,9 @@ webwrold/
 | v2.6.5（11-23） | SPA fallback 任意文件读取修复 + 并发扣资源 + 昵称/打卡竞态 + 子路由导航 + 听曲徽章去重 | [main.py](../app/main.py) / [energy_service.py](../app/services/energy_service.py) / [profile.py](../app/routers/profile.py) / [AppLayout.vue](../frontend/src/components/AppLayout.vue) |
 | v2.6.6（12-05） | 中文 Windows `start.py stop` 的 taskkill GBK 解码崩溃修复（不再 `None + str` TypeError） | [start.py](../start.py) |
 | v2.6.7（12-20） | A 阶段止损：默认私密/二次确认、401 草稿、拾瓶隔离、奖励幂等、花田锁、可播放标记、停服安全 | [diary.py](../app/routers/diary.py) / [PickBottleView.vue](../frontend/src/views/diary/PickBottleView.vue) / [start.py](../start.py) |
+| v2.6.8（12-20） | 第一次独立验收返工：J05/J07/R03/R04/R08/G01/O03/Q02 等 19 项针对性修复 | [diary.py](../app/routers/diary.py) / [AppLayout.vue](../frontend/src/components/AppLayout.vue) / [energy_service.py](../app/services/energy_service.py) / [start.py](../start.py) |
 
-**当前代码规模**：Python 约 3k 行；Vue/JS 约 3k 行；14 张表；约 62 个 API 端点（含后台 13 个）。
+**当前代码规模**：Python 约 3k 行；Vue/JS 约 3k 行；15 张表；约 62 个 API 端点（含后台 13 个）。
 
 ---
 
@@ -1349,4 +1350,4 @@ git commit -m "chore(deps): bump bcrypt to 4.2"
 ---
 
 > 最后更新：2026-12-20（v2.6.7：A 阶段止损与交互修复；独立验收待完成，B 阶段暂缓）。
-> 代码版本：v2.6.7（2026-12-20）。
+> 代码版本：v2.6.8（2026-12-20）。

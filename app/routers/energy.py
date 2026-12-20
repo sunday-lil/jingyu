@@ -79,11 +79,12 @@ def exchange(
     achievement = check_achievements(db, user)
     db.commit()
     # expire_on_commit=False，user 字段仍是旧值，必须重新查 DB
-    row = db.query(User.total_energy, User.leaves).filter(User.id == user.id).one()
+    row = db.query(User.total_energy, User.leaves, User.resource_version).filter(User.id == user.id).one()
     return ExchangeOut(
         success=True,
         new_total_energy=row[0] or 0,
         new_leaves=row[1] or 0,
+        resource_version=row[2] or 0,
         garden_item=gi.to_dict(),
         badge_new_leaves=achievement.get("new_leaves", 0),
         badge_leaves_balance=achievement.get("leaves_balance", 0),

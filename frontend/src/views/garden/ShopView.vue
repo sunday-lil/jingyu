@@ -125,6 +125,7 @@ const exchange = async (item) => {
       userStore.updateResources({
         total_energy: res.new_total_energy,
         leaves: leavesBalance,
+        resource_version: res.resource_version,
       })
       // v2.4.2：徽章解锁 toast（种满 10 朵花 → 花间客）
       if (Array.isArray(res.new_badges) && res.new_badges.length > 0) {

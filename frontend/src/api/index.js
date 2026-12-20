@@ -15,7 +15,8 @@ api.interceptors.response.use(
   (response) => response.data,
   (error) => {
     const status = error.response?.status
-    const message = error.response?.data?.detail || error.response?.data?.error || '海风停了一下'
+    const detail = error.response?.data?.detail || error.response?.data?.error
+    const message = Array.isArray(detail) ? (detail[0]?.msg || '输入内容不符合要求') : (detail || '海风停了一下')
 
     // 401 → 清登录态；交给 SPA 路由原地跳转，不整页重载（A02 保留内存草稿）
     if (status === 401) {
@@ -31,7 +32,9 @@ api.interceptors.response.use(
       console.error('[API]', message)
     }
 
-    return Promise.reject(new Error(message))
+    const wrapped = new Error(message)
+    wrapped.status = status
+    return Promise.reject(wrapped)
   }
 )
 

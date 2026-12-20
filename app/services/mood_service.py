@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.models.mood import MoodCheckin
 from app.models.user import User
 from app.utils.constants import MOOD_INFO
-from app.utils.timeutil import today_local
+from app.utils import timeutil
 
 
 # ─────────────────────────────────────────────────────────────
@@ -40,8 +40,8 @@ def add_checkin(
     if mood_emoji not in MOOD_INFO:
         raise HTTPException(status_code=400, detail="心情代码不认识")
 
-    target = check_date or today_local()
-    if target != today_local():
+    target = check_date or timeutil.today_local()
+    if target != timeutil.today_local():
         raise HTTPException(status_code=400, detail="只能记录今天的心情哦")
 
     record = MoodCheckin(
@@ -49,6 +49,7 @@ def add_checkin(
         check_date=target,
         mood_emoji=mood_emoji,
         note=note,
+        created_at=timeutil.now_utc_naive(),
     )
     db.add(record)
     db.flush()
@@ -61,7 +62,7 @@ def get_today_moods(db: Session, user_id: int) -> list[MoodCheckin]:
         db.query(MoodCheckin)
         .filter(
             MoodCheckin.user_id == user_id,
-            MoodCheckin.check_date == today_local(),
+            MoodCheckin.check_date == timeutil.today_local(),
         )
         .order_by(MoodCheckin.created_at.asc())
         .all()
@@ -103,7 +104,7 @@ def get_recent_trend(db: Session, user_id: int, days: int = 30) -> list[dict]:
       例如：一天记录了「生气(1)」和「开心(4)」，平均分 = (1+4)/2 = 2.5，柱子中等偏低
     - 柱子越高代表那天整体心情越好，越低代表越低落
     """
-    today = today_local()
+    today = timeutil.today_local()
     start = today - timedelta(days=days - 1)
 
     records = (
@@ -169,7 +170,7 @@ def get_recent_trend(db: Session, user_id: int, days: int = 30) -> list[dict]:
 
 def get_streak_info(db: Session, user_id: int) -> tuple[int, date | None]:
     """返回 (当前连续天数, 本轮连续段的起始自然日)。"""
-    today = today_local()
+    today = timeutil.today_local()
     rows = (
         db.query(MoodCheckin.check_date)
         .filter(MoodCheckin.user_id == user_id)

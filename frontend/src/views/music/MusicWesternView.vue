@@ -20,6 +20,7 @@ const YIN_INFO = {
 const musics = ref([])
 const loading = ref(false)
 const errorMsg = ref('')
+const hasPlayable = computed(() => musics.value.some(m => m.playable !== false))
 
 // 播放器状态
 const audioEl = ref(null)
@@ -117,16 +118,26 @@ const playIndex = (idx) => {
   })
 }
 
-const togglePlay = () => {
+const togglePlay = async () => {
   const audio = audioEl.value
   if (!audio || !currentMusic.value) return
   if (audio.paused) {
-    audio.play()
-    isPlaying.value = true
+    try {
+      await audio.play()
+      isPlaying.value = true
+    } catch {
+      isPlaying.value = false
+      showToast('这首曲目暂时无法播放，请换一首试试')
+    }
   } else {
     audio.pause()
     isPlaying.value = false
   }
+}
+
+const onAudioError = () => {
+  isPlaying.value = false
+  showToast('音频加载失败，请检查网络或换一首试试')
 }
 
 const findPlayable = (step) => {
@@ -254,6 +265,7 @@ onBeforeUnmount(() => {
           <h1 class="western-header__title">西洋曲谱</h1>
           <p class="western-header__desc">用古琴演绎西洋旋律 · 中西合璧</p>
           <p class="western-header__note">部分曲目音频仍在接入中，已标为「音频准备中」的曲目暂不可播放。</p>
+          <router-link v-if="!loading && !hasPlayable" class="btn btn--ghost" to="/music/gong">去听已上线的古琴曲</router-link>
           <div class="western-header__meta">
             <span>共 {{ musics.length }} 首改编曲目</span>
           </div>
@@ -355,6 +367,7 @@ onBeforeUnmount(() => {
       @ended="onEnded"
       @play="isPlaying = true"
       @pause="isPlaying = false"
+      @error="onAudioError"
     ></audio>
 
     <!-- toast -->

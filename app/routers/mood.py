@@ -20,7 +20,7 @@ from app.services.mood_service import (
     get_today_moods,
 )
 from app.services.energy_service import grant_energy, check_achievements, claim_once
-from app.utils.timeutil import today_local
+from app.utils import timeutil
 from app.utils.constants import MOOD_INFO
 
 
@@ -60,8 +60,7 @@ def checkin(
     granted, achievement = _settle_checkin(db, user)
     db.commit()
     # expire_on_commit=False：重新查 DB 取最新余额
-    new_total = db.query(User.total_energy).filter(User.id == user.id).scalar()
-
+    new_total, leaves_balance, version = db.query(User.total_energy, User.leaves, User.resource_version).filter(User.id == user.id).one()
     out = MoodCheckinOut(
         id=record.id,
         check_date=record.check_date.isoformat(),
@@ -75,7 +74,11 @@ def checkin(
     out_dict["granted_energy"] = granted
     out_dict["new_leaves"] = achievement.get("new_leaves", 0)
     out_dict["leaves_balance"] = achievement.get("leaves_balance", 0)
+    out_dict["resource_version"] = version or 0
     out_dict["new_badges"] = achievement.get("new_badges", [])
+    out_dict["reward"] = {"dew_delta": granted, "leaves_delta": achievement.get("new_leaves", 0),
+                          "dew_balance": new_total or 0, "leaves_balance": achievement.get("leaves_balance", 0) or 0,
+                          "resource_version": version or 0, "new_badges": achievement.get("new_badges", [])}
     return out_dict
 
 
@@ -102,8 +105,7 @@ def batch_checkin(
     granted, achievement = _settle_checkin(db, user)
     db.commit()
     # expire_on_commit=False：重新查 DB 取最新余额
-    new_total = db.query(User.total_energy).filter(User.id == user.id).scalar()
-
+    new_total, leaves_balance, version = db.query(User.total_energy, User.leaves, User.resource_version).filter(User.id == user.id).one()
     return {
         "count": len(records),
         "items": [
@@ -121,7 +123,11 @@ def batch_checkin(
         "granted_energy": granted,
         "new_leaves": achievement.get("new_leaves", 0),
         "leaves_balance": achievement.get("leaves_balance", 0),
+        "resource_version": version or 0,
         "new_badges": achievement.get("new_badges", []),
+        "reward": {"dew_delta": granted, "leaves_delta": achievement.get("new_leaves", 0),
+                   "dew_balance": new_total or 0, "leaves_balance": achievement.get("leaves_balance", 0) or 0,
+                   "resource_version": version or 0, "new_badges": achievement.get("new_badges", [])},
     }
 
 
@@ -165,7 +171,7 @@ def delete_checkin(
         .filter(
             MoodCheckin.id == checkin_id,
             MoodCheckin.user_id == user.id,
-            MoodCheckin.check_date == today_local(),
+            MoodCheckin.check_date == timeutil.today_local(),
         )
         .first()
     )
@@ -184,7 +190,7 @@ def calendar(
     db: Session = Depends(get_db),
 ):
     """某月所有打卡，按日期分组（支持一天多条）。"""
-    today = today_local()
+    today = timeutil.today_local()
     y = year or today.year
     m = month or today.month
     records = get_month_checkins(db, user.id, y, m)

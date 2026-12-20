@@ -21,6 +21,7 @@ class ExchangeOut(BaseModel):
     success: bool
     new_total_energy: int
     new_leaves: int = 0
+    resource_version: int = 0
     garden_item: dict
     # v2.4.2：附加资源变动信息（种满 10 朵花 → 花间客徽章）
     badge_new_leaves: int = 0
