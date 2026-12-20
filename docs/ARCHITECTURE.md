@@ -4,7 +4,7 @@
 
 > 🔒 **改了本文件涉及的代码，必须同步更新**：[HANDOFF §12](HANDOFF.md) / [AGENTS.md](../AGENTS.md) / [DEVELOPMENT §1.8](DEVELOPMENT.md) 列出的对应文档。改代码不改文档 = 改了一半。
 
-> **当前版本：v2.6.6（2026-12-05）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文件只解释当前架构与取舍。
+> **当前版本：v2.6.7（2026-12-20）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文件只解释当前架构与取舍。
 
 ---
 
@@ -1103,6 +1103,13 @@ FastAPI 用 `response_model=*Out` 序列化时，**只保留 schema 显式声明
 - 商品当前是「橱窗 + 预约/外链」，不是商城；购买赠露水等交易闭环未实现。
 - 八段锦当前是跟练打卡 + Bilibili 跟练视频嵌入（16:9 iframe，`frame-src` 放行 `player.bilibili.com`）；**没有**视频上传/审核/防作弊。
 - 视频仅在 `TherapyView` 的八段锦结果卡内展示，不落库；外链可跳转 B 站原视频。
+
+### 7.8.1 A 阶段数据与交互边界（v2.6.7）
+
+- 日记 `operation_id`（用户内唯一）+ `DiaryPick`（用户+瓶子唯一）+ `RewardClaim`（用户+类型+周期唯一）负责幂等；`/api/diary` 的公开默认值仍是 false，前端默认也只选私密。
+- 业务自然日统一 `app/utils/timeutil.py`：UTC 持久化、Asia/Shanghai 自然日；`energy_service.today_grant_total` 用半开区间，音乐 24h 冷却用真实 UTC 时间。
+- 音频可播放性只由 `app/services/music_service.is_playable_music()` 判断；路由、推荐、上一首/下一首、结算使用同一判断。
+- 花田读路径派生枯萎展示，写路径使用 `version` 乐观锁和余额条件 UPDATE；旧库自动加列。
 
 ### 7.9 SPA fallback 文件边界
 

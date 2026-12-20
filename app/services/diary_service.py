@@ -14,10 +14,11 @@ from typing import Optional
 
 from fastapi import HTTPException
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.user import User
-from app.models.diary import Diary
+from app.models.diary import Diary, DiaryPick
 from app.models.encouragement import Encouragement
 from app.models.notification import Notification
 
@@ -32,6 +33,7 @@ def create_diary(
     content: str,
     mood_type: Optional[str] = None,
     is_public: bool = False,
+    operation_id: Optional[str] = None,
 ) -> Diary:
     """写入一条日记（明文）。
 
@@ -44,6 +46,7 @@ def create_diary(
         content_encrypted="",  # 老库 NOT NULL 兼容占位，新代码不使用
         mood_type=mood_type,
         is_public=is_public,
+        operation_id=operation_id,
         send_to_ai_hole=False,  # 遗留列，固定 False
     )
     db.add(diary)
@@ -107,6 +110,19 @@ def pick_random_bottle(
     if not candidates:
         return None
     chosen = random.choice(candidates)
+    # 记录「拾取过这个瓶子」，用于拾瓶旅人徽章（与留言奖励解耦）。
+    already = (
+        db.query(DiaryPick.id)
+        .filter(DiaryPick.user_id == current_user.id, DiaryPick.diary_id == chosen.id)
+        .first()
+    )
+    if already is None:
+        try:
+            with db.begin_nested():
+                db.add(DiaryPick(user_id=current_user.id, diary_id=chosen.id))
+                db.flush()
+        except IntegrityError:
+            pass
     enc_count = (
         db.query(func.count(Encouragement.id))
         .filter(Encouragement.diary_id == chosen.id)

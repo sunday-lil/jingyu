@@ -23,31 +23,37 @@ const formatDate = (str) => {
 const diaries = ref([])
 const total = ref(0)
 const loading = ref(false)
+const loadingMore = ref(false)
+const loadMoreError = ref('')
 const errorMsg = ref('')
+const page = ref(1)
+const PAGE_SIZE = 20
 
 // 拉取日记列表（明文）
-const fetchDiaries = async () => {
-  loading.value = true
-  errorMsg.value = ''
+const fetchDiaries = async (reset = true) => {
+  if (reset) { loading.value = true; page.value = 1; errorMsg.value = '' }
   try {
-    const res = await api.get('/diary/mine', { params: { page: 1, per_page: 50 } })
-    diaries.value = res?.items || []
-    total.value = res?.total || 0
-    // 列表渲染后再播入场动画（onMounted 时数据未到，选择器为空会报 GSAP null target 警告）
+    const res = await api.get('/diary/mine', { params: { page: page.value, per_page: PAGE_SIZE } })
+    const items = res?.items || []
+    diaries.value = reset ? items : [...diaries.value, ...items.filter(x => !diaries.value.some(y => y.id === x.id))]
+    total.value = res?.total ?? diaries.value.length
     await nextTick()
     if (document.querySelector('.diary-item')) {
-      gsap.from('.diary-item', {
-        y: 24,
-        duration: 0.7,
-        stagger: 0.1,
-        ease: 'power3.out',
-      })
+      gsap.from('.diary-item', { y: 24, duration: 0.7, stagger: 0.1, ease: 'power3.out', clearProps: 'transform' })
     }
   } catch (e) {
-    errorMsg.value = e.message || '日记加载失败'
+    if (reset) errorMsg.value = e.message || '日记加载失败'
+    else loadMoreError.value = e.message || '加载失败，请重试'
   } finally {
-    loading.value = false
+    loading.value = false; loadingMore.value = false
   }
+}
+
+const loadMore = async () => {
+  if (loadingMore.value || diaries.value.length >= total.value) return
+  loadingMore.value = true; loadMoreError.value = ''
+  page.value += 1
+  await fetchDiaries(false)
 }
 
 // 详情弹窗（明文，无需解密）
@@ -88,13 +94,14 @@ const closeDetail = () => {
 // 删除日记
 const deleteDiary = async (id) => {
   const isPublic = detailModal.value.diary?.is_public
-  const msg = isPublic ? '确定要把这篇日记放回海里吗？此操作不可恢复。' : '确定要取出这颗时光胶囊吗？此操作不可恢复。'
+  const msg = isPublic ? '确定要永久删除这篇公开日记吗？正文和关联留言将无法恢复。' : '确定要永久删除这篇私密日记吗？正文和关联留言将无法恢复。'
   if (!confirm(msg)) return
   try {
     await api.delete(`/diary/${id}`)
     diaries.value = diaries.value.filter(d => d.id !== id)
     total.value = Math.max(0, total.value - 1)
     closeDetail()
+    if (diaries.value.length === 0 && page.value > 1) { page.value -= 1; await fetchDiaries(false) }
   } catch (e) {
     alert(e.message || '删除失败')
   }
@@ -168,7 +175,7 @@ onBeforeUnmount(() => {
       <div v-else-if="errorMsg" class="timeline__empty">{{ errorMsg }}</div>
       <div v-else-if="diaries.length === 0" class="timeline__empty">
         <div class="empty-emoji">🌊</div>
-        <p>海岸上还没有日记，写一篇让它漂出去吧</p>
+        <p>海岸上还没有日记，写一篇只属于自己的日记吧</p>
       </div>
       <ul v-else class="timeline__list">
         <li
@@ -195,6 +202,13 @@ onBeforeUnmount(() => {
           <div class="diary-item__arrow">→</div>
         </li>
       </ul>
+      <div v-if="diaries.length" class="timeline__pager">
+        <p class="timeline__count">已显示 {{ diaries.length }} / {{ total }} 篇</p>
+        <p v-if="loadMoreError" class="timeline__error">{{ loadMoreError }}</p>
+        <button v-if="diaries.length < total" class="btn btn--ghost" :disabled="loadingMore" @click="loadMore">
+          {{ loadingMore ? '加载中…' : (loadMoreError ? '重试加载更多' : '加载更多') }}
+        </button>
+      </div>
     </section>
 
     <!-- 详情弹窗（明文，无需解密） -->
@@ -208,7 +222,7 @@ onBeforeUnmount(() => {
               <div>
                 <div class="modal-card__date">{{ formatDate(detailModal.diary.created_at) }}</div>
                 <div class="modal-card__tag" :class="detailModal.diary.is_public ? 'modal-card__tag--bottle' : 'modal-card__tag--secret'">
-                  {{ detailModal.diary.is_public ? '放入漂流瓶 · 公开可见' : '埋在树下 · 仅自己可见' }}
+                  {{ detailModal.diary.is_public ? '漂流瓶 · 公开可见' : '私密日记 · 仅自己可见' }}
                 </div>
               </div>
             </div>
@@ -224,7 +238,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div class="modal-actions">
-              <button class="btn btn--ghost modal-delete" @click="deleteDiary(detailModal.diary.id)">{{ detailModal.diary.is_public ? '放回海里' : '取出胶囊' }}</button>
+              <button class="btn btn--ghost modal-delete" @click="deleteDiary(detailModal.diary.id)">永久删除</button>
               <button class="btn btn--primary" @click="closeDetail">合上日记</button>
             </div>
           </template>

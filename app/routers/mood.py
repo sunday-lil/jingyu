@@ -16,13 +16,32 @@ from app.services.mood_service import (
     get_month_checkins,
     get_recent_trend,
     get_current_streak,
+    get_streak_info,
     get_today_moods,
 )
-from app.services.energy_service import grant_energy, check_achievements
+from app.services.energy_service import grant_energy, check_achievements, claim_once
+from app.utils.timeutil import today_local
 from app.utils.constants import MOOD_INFO
 
 
 router = APIRouter(prefix="/api/mood", tags=["mood"])
+
+def _settle_checkin(db: Session, user: User) -> tuple[int, dict]:
+    """单条和批量共用：普通打卡 +1，七天阶段奖每段仅一次。"""
+    granted = 0
+    if grant_energy(db, user, amount=1, source="checkin", note="今日手帐") is not None:
+        granted += 1
+    streak, streak_start = get_streak_info(db, user.id)
+    if streak == 7 and streak_start is not None and claim_once(
+        db, user, "streak_7", streak_start.isoformat()
+    ):
+        if grant_energy(
+            db, user, amount=5, source="streak_7",
+            note="连续 7 天打卡", bypass_limit=True,
+        ) is not None:
+            granted += 5
+    return granted, check_achievements(db, user)
+
 
 
 @router.post("/checkin", response_model=MoodCheckinOut)
@@ -38,16 +57,7 @@ def checkin(
         note=body.note,
         check_date=body.check_date,
     )
-    # 发 +1 养分（每次打卡都发，不再限制每日一次）
-    grant_energy(db, user, amount=1, source="checkin", note="今日手帐")
-    # 7 日连胜额外 +5 阳光
-    streak = get_current_streak(db, user.id)
-    if streak == 7:
-        grant_energy(
-            db, user, amount=5, source="streak_7",
-            note="连续 7 天打卡", bypass_limit=True
-        )
-    achievement = check_achievements(db, user)
+    granted, achievement = _settle_checkin(db, user)
     db.commit()
     # expire_on_commit=False：重新查 DB 取最新余额
     new_total = db.query(User.total_energy).filter(User.id == user.id).scalar()
@@ -62,6 +72,7 @@ def checkin(
     # v2.4.2：附加资源变动信息（前端用于 toast + 更新余额）
     out_dict = out.model_dump()
     out_dict["new_total_energy"] = new_total
+    out_dict["granted_energy"] = granted
     out_dict["new_leaves"] = achievement.get("new_leaves", 0)
     out_dict["leaves_balance"] = achievement.get("leaves_balance", 0)
     out_dict["new_badges"] = achievement.get("new_badges", [])
@@ -88,16 +99,7 @@ def batch_checkin(
         )
         records.append(record)
 
-    # 发 +1 养分（每次批量打卡只发一次）
-    grant_energy(db, user, amount=1, source="checkin", note="今日手帐")
-    # 7 日连胜额外 +5 阳光
-    streak = get_current_streak(db, user.id)
-    if streak == 7:
-        grant_energy(
-            db, user, amount=5, source="streak_7",
-            note="连续 7 天打卡", bypass_limit=True
-        )
-    achievement = check_achievements(db, user)
+    granted, achievement = _settle_checkin(db, user)
     db.commit()
     # expire_on_commit=False：重新查 DB 取最新余额
     new_total = db.query(User.total_energy).filter(User.id == user.id).scalar()
@@ -116,6 +118,7 @@ def batch_checkin(
         ],
         # v2.4.2：附加资源变动信息（前端用于 toast + 更新余额）
         "new_total_energy": new_total,
+        "granted_energy": granted,
         "new_leaves": achievement.get("new_leaves", 0),
         "leaves_balance": achievement.get("leaves_balance", 0),
         "new_badges": achievement.get("new_badges", []),
@@ -162,7 +165,7 @@ def delete_checkin(
         .filter(
             MoodCheckin.id == checkin_id,
             MoodCheckin.user_id == user.id,
-            MoodCheckin.check_date == date.today(),
+            MoodCheckin.check_date == today_local(),
         )
         .first()
     )
@@ -181,7 +184,7 @@ def calendar(
     db: Session = Depends(get_db),
 ):
     """某月所有打卡，按日期分组（支持一天多条）。"""
-    today = date.today()
+    today = today_local()
     y = year or today.year
     m = month or today.month
     records = get_month_checkins(db, user.id, y, m)

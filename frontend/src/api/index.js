@@ -17,13 +17,13 @@ api.interceptors.response.use(
     const status = error.response?.status
     const message = error.response?.data?.detail || error.response?.data?.error || '海风停了一下'
 
-    // 401 → 清登录态 + 跳登录
+    // 401 → 清登录态；交给 SPA 路由原地跳转，不整页重载（A02 保留内存草稿）
     if (status === 401) {
       const userStore = useUserStore()
       userStore.clearLocal()
-      if (window.location.pathname !== '/login') {
-        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`
-      }
+      window.dispatchEvent(new CustomEvent('jingyu:auth-expired', {
+        detail: { next: window.location.pathname + window.location.search },
+      }))
     }
 
     // 网络错误 / 500

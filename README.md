@@ -6,7 +6,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-sunday--lil%2Fjingyu-181717?logo=github)](https://github.com/sunday-lil/jingyu)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Status](https://img.shields.io/badge/status-v2.6.6-success)]()
+[![Status](https://img.shields.io/badge/status-v2.6.7-success)]()
 
 **English** — Jingyu (静屿, "Quiet Isle") is a non-commercial healing web app: guqin five-tone music, a body-mind therapy recommender (Baduanjin / sachet / bracelet / food), drifting diary bottles, a private island corner, a Russell-circumplex mood calendar, and a garden that grows with your daily check-ins. Built with FastAPI + Vue 3 + Three.js. Self-host in two commands.
 
@@ -45,20 +45,20 @@ python start.py    # 浏览器打开 http://127.0.0.1:5000
 
 首次启动会自动安装前端依赖并构建（需 Python 3.11+ 与 Node.js 18+，首次约几分钟），之后秒开；数据库与种子数据全自动，无需任何配置。
 
-> **2026-12-05 环境验证**：已在 Python 3.15.2 / Node 26.13.1 / npm 11.20.0 下通过 `compileall`、`npm run build`、`start.py restart` / `start.py stop` 与首页/音乐/调理/登录/忘记密码浏览器 smoke；`logs/healing.log` 无 ERROR。环境版本高于最低要求，旧命令仍可直接用。
+> **2026-12-20 环境验证**：已在 Python 3.15.2 / Node 26.13.1 / npm 11.20.0 下通过 `compileall`、`npm run build`、`start.py restart` / `start.py stop` 与首页/音乐/调理/登录/忘记密码浏览器 smoke；`logs/healing.log` 无 ERROR。环境版本高于最低要求，旧命令仍可直接用。
 
 ---
 
 # 以下为开发者参考，普通用户可跳过
 
 > 🤖 **接手项目先读**：[AGENTS.md](AGENTS.md)（工作规则）→ [docs/HANDOFF.md](docs/HANDOFF.md)（交接）→ [docs/README.md](docs/README.md)（文档地图）。
-> 📜 **版本更新历史**：[docs/CHANGELOG.md](docs/CHANGELOG.md)（v2.2.2 → v2.6.6）。
+> 📜 **版本更新历史**：[docs/CHANGELOG.md](docs/CHANGELOG.md)（v2.2.2 → v2.6.7）。
 
 ## 0. 一句话速览
 
 **FastAPI（纯 API 后端）+ Vue 3 SPA + SQLite** 的中文治愈系 Web 应用。七大去处：琴音疗心、身心调理、日记海岸（含时光胶囊）、情绪日历、落叶花坊、屿上花田、我的，另有通知中心 / 秘密后台。前端 Vue 3 `<script setup>` + Vite 5 + Vue Router 4 + Pinia + Tailwind CSS + GSAP + @vueuse/motion + Three.js + axios；后端约 3 000 行 Python。无商业元素、无广告、无内购。
 
-**当前规模**：22 首曲目（16 首真实 + 6 首静音占位）、28 件商店物品、12 张表、17 条业务路由 + 旧书签重定向 + 404、18 个 Vue 视图。
+**当前规模**：22 首曲目（16 首真实 + 6 首静音占位）、28 件商店物品、14 张表、17 条业务路由 + 旧书签重定向 + 404、18 个 Vue 视图。
 
 **AI（可选）**：NVIDIA NIM API（OpenAI 兼容），当前模型 `z-ai/glm-5.3-flash`，3 个场景——漂流瓶鼓励语、情绪日历治愈语、音乐推荐。未配置 `QI_NVIDIA_API_KEY` 时这些端点返回 200 + `available:false` + 友好提示，业务不中断。AI 输出不写数据库。
 
@@ -137,7 +137,7 @@ webwrold/
 │   ├── deps.py                   # current_user / current_admin / db
 │   ├── security.py               # 会话签名 + cookie
 │   ├── seed.py                   # 曲目/商店/管理员种子 + 时长校准
-│   ├── models/                   # 12 张表（user/diary/mood/music/energy/garden/therapy/...）
+│   ├── models/                   # 14 张表（含 diary_picks / reward_claims）
 │   ├── schemas/                  # Pydantic v2 入参/出参
 │   ├── routers/                  # auth/music/diary/mood/energy/garden/ai/therapy/profile/notification/admin
 │   ├── services/                 # energy/diary/mood/flower/therapy/ai
@@ -181,19 +181,22 @@ webwrold/
 - **登录**：用 `nickname`（不是 username），登录/注册直接返回 user 对象；注册/老用户首次登录会一次性返回 `recovery_code`。
 - **忘记密码**：登录页 → `/forgot-password`，用「昵称 + 恢复码 + 新密码」重置。恢复码只在注册或老用户首次登录时显示一次，数据库只存 bcrypt 哈希；重置成功后旧码作废，下次登录补发新码。没有恢复码时由岛主在 `/admin` 用户详情重置。
 - **日记隐私**：v2.3 起 `diaries.content` 为明文；`content_encrypted` / `encryption_salt` 仅兼容老库。后台 API 只返回统计、不返回正文，但数据库无加密。
+- **v2.6.7 A 阶段**：普通写作默认仅自己可见；公开需确认；401 后同账号内存草稿恢复；拾瓶不再自动发送正文给外部 AI；奖励按上海自然日与幂等键结算；静音曲目标记 `playable=false`。详见 [A 阶段自测报告](docs/静屿-A阶段-自测报告.md)。
 
-### 3.3 数据表（12 张）
+### 3.3 数据表（14 张）
 
 | 表 | 关键字段 | 说明 |
 |---|---|---|
 | `users` | id, nickname, password_hash, encryption_salt（遗留）, total_energy（露水）, leaves（落叶）, is_admin, avatar | 用户 |
-| `diaries` | id, user_id, content（明文）, content_encrypted（遗留）, mood_type, is_public | 日记 / 漂流瓶 / 时光胶囊（is_public=False） |
+| `diaries` | id, user_id, content（明文）, content_encrypted（遗留）, mood_type, is_public, operation_id | 日记 / 漂流瓶 / 时光胶囊（is_public=False），operation_id 幂等 |
 | `mood_checkins` | id, user_id, check_date, mood_emoji, note | 心情打卡（一天可多条） |
 | `musics` | id, title, audio_url, cover_image, yin_type, category, duration, tags | 曲目 |
 | `energy_records` | id, user_id, amount, source, note, music_id, created_at | 能量流水 |
+| `reward_claims` | id, user_id, kind, claim_key, created_at | 一次性奖励领取去重（v2.6.7） |
+| `diary_picks` | id, user_id, diary_id, created_at | 用户拾取过的不同公开瓶（v2.6.7） |
 | `shop_items` | id, name, item_type, cost, cost_currency, image, description, trigger | 商店物品（28 件） |
 | `garden_items` | id, user_id, item_id, obtained_at | 用户持有（装扮/徽章） |
-| `user_flowers` | id, user_id, flower_type, stage, watered_count, planted_at, ... | 花朵生命周期 |
+| `user_flowers` | id, user_id, flower_type, stage, watered_count, planted_at, ..., version | 花朵生命周期（version 乐观锁，v2.6.7） |
 | `encouragements` | id, from_user_id, to_user_id, diary_id, content | 匿名鼓励 |
 | `notifications` | id, user_id, type, content, related_id, is_read, created_at | 站内通知 |
 | `baduanjin_checkins` | id, user_id, check_date, move_key, created_at | 八段锦跟练打卡（每天一次） |

@@ -7,7 +7,12 @@ import api from '@/api'
 const router = useRouter()
 const route = useRoute()
 const notes = ref([])
+const total = ref(0)
+const page = ref(1)
+const PAGE_SIZE = 50
 const loading = ref(true)
+const loadingMore = ref(false)
+const loadMoreError = ref('')
 const errorMsg = ref('')
 const toastVisible = ref(false)
 const toastText = ref('')
@@ -47,12 +52,13 @@ const playBuriedAnimation = () => new Promise((resolve) => {
     .call(() => showToast('胶囊已埋进树下 🌳'))
 })
 
-const fetchNotes = async () => {
-  loading.value = true
-  errorMsg.value = ''
+const fetchNotes = async (reset = true) => {
+  if (reset) { loading.value = true; page.value = 1; errorMsg.value = '' }
   try {
-    const res = await api.get('/diary/capsule')
-    notes.value = res?.items || []
+    const res = await api.get('/diary/capsule', { params: { page: page.value, per_page: PAGE_SIZE } })
+    const items = res?.items || []
+    notes.value = reset ? items : [...notes.value, ...items.filter(x => !notes.value.some(y => y.id === x.id))]
+    total.value = res?.total ?? notes.value.length
     await nextTick()
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       loading.value = false
@@ -69,26 +75,35 @@ const fetchNotes = async () => {
       playBuriedAnimation().then(() => router.replace('/diary/capsule'))
     }
   } catch (e) {
-    errorMsg.value = e.message || '胶囊加载失败'
+    if (reset) errorMsg.value = e.message || '胶囊加载失败'
+    else loadMoreError.value = e.message || '加载失败，请重试'
   } finally {
-    loading.value = false
+    loading.value = false; loadingMore.value = false
   }
+}
+
+const loadMore = async () => {
+  if (loadingMore.value || notes.value.length >= total.value) return
+  loadingMore.value = true; loadMoreError.value = ''
+  page.value += 1
+  await fetchNotes(false)
 }
 
 const goWrite = () => router.push('/diary/write?mode=capsule')
 
 const removeNote = async (id) => {
-  if (!confirm('确定要取出这颗时光胶囊吗？取出后不可恢复。')) return
+  if (!confirm('确定要永久删除这篇胶囊吗？正文和关联留言将无法恢复。')) return
   try {
     await api.delete(`/diary/${id}`)
     notes.value = notes.value.filter(n => n.id !== id)
-    showToast('胶囊已取出')
+    total.value = Math.max(0, total.value - 1)
+    showToast('胶囊已永久删除')
   } catch (e) {
-    alert(e.message || '取出失败')
+    alert(e.message || '删除失败')
   }
 }
 
-onMounted(fetchNotes)
+onMounted(() => fetchNotes())
 onBeforeUnmount(() => {
   if (toastTimer) clearTimeout(toastTimer)
   gsap.killTweensOf(['.tree-scene', '.capsule-note', '.capsule-falling', '.tree__canopy'])
@@ -130,7 +145,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="tree-scene__ground"></div>
       <p class="tree-scene__hint">
-        {{ notes.length ? `树下已经埋了 ${notes.length} 颗胶囊` : '树下还没有胶囊' }}
+        {{ total ? `树下已经埋了 ${total} 颗胶囊` : '树下还没有胶囊' }}
       </p>
     </section>
 
@@ -146,10 +161,17 @@ onBeforeUnmount(() => {
         <article v-for="note in notes" :key="note.id" class="capsule-note card">
           <div class="capsule-note__head">
             <span class="capsule-note__date">🌳 {{ formatDate(note.created_at) }}</span>
-            <button class="capsule-note__delete" @click="removeNote(note.id)">取出</button>
+            <button class="capsule-note__delete" @click="removeNote(note.id)">永久删除</button>
           </div>
           <p class="capsule-note__content">{{ note.content }}</p>
         </article>
+      </div>
+      <div v-if="notes.length" class="capsule-pager">
+        <p>已显示 {{ notes.length }} / {{ total }} 篇</p>
+        <p v-if="loadMoreError" class="capsule-pager__error">{{ loadMoreError }}</p>
+        <button v-if="notes.length < total" class="btn btn--ghost" :disabled="loadingMore" @click="loadMore">
+          {{ loadingMore ? '加载中…' : (loadMoreError ? '重试加载更多' : '加载更多') }}
+        </button>
       </div>
     </section>
 

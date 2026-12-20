@@ -1,22 +1,27 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import gsap from 'gsap'
 import api from '@/api'
 import { useUserStore } from '@/stores/user'
+import { useDiaryDraftStore } from '@/stores/diaryDraft'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
+const draftStore = useDiaryDraftStore()
 
 // 日记内容（明文）
 const content = ref('')
 const submitting = ref(false)
+const newOperationId = () => (globalThis.crypto?.randomUUID?.() || `d-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+let operationId = newOperationId()
 
-// 发布选项：默认放入漂流瓶（公开可见）
+// 发布选项：默认仅自己可见（A01）
+// - private: 仅自己可见的普通私密日记
 // - bottle: 放入漂流瓶（公开可见，允许评论）
 // - capsule: 埋进时光胶囊（埋在树下，仅自己可见）
-const publishChoice = ref((route.query.mode === 'capsule' || route.query.mode === 'corner') ? 'capsule' : 'bottle')
+const publishChoice = ref((route.query.mode === 'capsule' || route.query.mode === 'corner') ? 'capsule' : 'private')
 
 // 简易 toast
 const toastVisible = ref(false)
@@ -31,19 +36,43 @@ const showToast = (text, duration = 2200) => {
   }, duration)
 }
 
+// 只在当前 SPA 会话恢复同账号的未提交草稿（A02）；换账号不显示旧稿。
+const restoreDraft = () => {
+  if (draftStore.ownerId && draftStore.ownerId === userStore.userId && draftStore.content) {
+    content.value = draftStore.content
+    publishChoice.value = draftStore.mode || 'private'
+  } else if (draftStore.ownerId !== userStore.userId) {
+    draftStore.clear()
+  }
+}
+
+watch([content, publishChoice], ([text, mode]) => {
+  if (text) draftStore.save(userStore.userId, text, mode)
+  else draftStore.clear()
+})
+
 // 提交日记（明文，无密码加密）
 const handleSubmit = async () => {
   if (!content.value.trim()) {
-    showToast(publishChoice.value === 'bottle' ? '写点什么再让它漂出去吧' : '写点什么再埋进树下吧')
+    showToast(publishChoice.value === 'bottle' ? '写点什么再让它漂出去吧' : (publishChoice.value === 'capsule' ? '写点什么再埋进树下吧' : '写点什么再保存吧'))
+    return
+  }
+  if ([...content.value.trim()].length > 5000) {
+    showToast(`超过 5,000 字，请先精简 ${[...content.value.trim()].length - 5000} 个字`)
     return
   }
   if (submitting.value) return
+  const isPublic = publishChoice.value === 'bottle'
+  const isCapsule = publishChoice.value === 'capsule'
+  if (isPublic && !window.confirm('公开后其他登录用户可能随机读到全文并留言。请移除姓名、联系方式等个人信息。确认公开这篇日记吗？')) {
+    return
+  }
   submitting.value = true
   try {
-    const isPublic = publishChoice.value === 'bottle'
     const res = await api.post('/diary', {
       content: content.value.trim(),
       is_public: isPublic,
+      operation_id: operationId,
     })
     // 后端返回 { id, created_at, granted_energy, new_total_energy, new_leaves, leaves_balance, new_badges }
     if (typeof res?.new_total_energy === 'number') {
@@ -54,14 +83,21 @@ const handleSubmit = async () => {
       userStore.updateResources({ leaves: res.leaves_balance })
     }
     // v2.4.2：徽章解锁 toast（写满 30 篇 → 日记达人）
+    draftStore.clear()
+    operationId = newOperationId()
     if (Array.isArray(res?.new_badges) && res.new_badges.length > 0) {
       const badgeTexts = res.new_badges.map(b => `${b.image} 解锁徽章「${b.name}」· 赠 ${res.new_leaves} 落叶`)
       showToast(badgeTexts.join('  '))
+    } else if (isPublic) {
+      showToast('日记已放入海中 🌊')
+    } else if (isCapsule) {
+      showToast('胶囊已埋进树下 🌳')
     } else {
-      showToast(isPublic ? '日记已放入海中 🌊' : '胶囊已埋进树下 🌳')
+      showToast('已保存，只有你能看到')
     }
     setTimeout(() => {
-      router.push(isPublic ? '/diary' : '/diary/capsule?buried=1')
+      if (isCapsule) router.push('/diary/capsule?buried=1')
+      else router.push('/diary')
     }, 700)
   } catch (e) {
     showToast(e.message || '提交失败，请稍后再试')
@@ -71,6 +107,7 @@ const handleSubmit = async () => {
 }
 
 onMounted(() => {
+  restoreDraft()
   nextTick(() => {
     // 只做位移动画，不设 opacity 初始态（防动画中断后永久不可见）
     gsap.from('.write-header', { y: -20, duration: 0.6, ease: 'power2.out' })
@@ -118,15 +155,33 @@ onBeforeUnmount(() => {
           class="form-input content-area"
           placeholder="此刻心里在想什么…"
           rows="10"
-          maxlength="5000"
         ></textarea>
-        <div class="content-hint">日记将以明文保存（最多 5000 字），可随时回看</div>
+        <div class="content-hint content-hint--row">
+          <span>日记将以明文保存，可随时回看</span>
+          <span :class="{ 'is-over': [...content].length > 5000 }">{{ [...content].length }} / 5000</span>
+        </div>
       </div>
 
       <!-- 发布选项 -->
       <div class="form-group">
         <label class="form-label">放归何处</label>
         <div class="publish-options">
+          <label
+            class="publish-option"
+            :class="{ 'is-active': publishChoice === 'private' }"
+          >
+            <input
+              type="radio"
+              v-model="publishChoice"
+              value="private"
+              class="publish-option__radio"
+            >
+            <span class="publish-option__icon">🔒</span>
+            <span class="publish-option__body">
+              <span class="publish-option__title">仅自己可见</span>
+              <span class="publish-option__desc">保存到你的私密日记，不会出现在漂流瓶</span>
+            </span>
+          </label>
           <label
             class="publish-option"
             :class="{ 'is-active': publishChoice === 'bottle' }"
@@ -164,7 +219,7 @@ onBeforeUnmount(() => {
 
       <!-- 提交 -->
       <button class="btn btn--primary submit-btn" :disabled="submitting" @click="handleSubmit">
-        {{ submitting ? '正在送出…' : (publishChoice === 'bottle' ? '🌊 放入海中' : '🌳 埋进树下') }}
+        {{ submitting ? '正在保存…' : (publishChoice === 'bottle' ? '🌊 放入海中' : (publishChoice === 'capsule' ? '🌳 埋进树下' : '🔒 保存私密日记')) }}
       </button>
     </div>
 

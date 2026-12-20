@@ -1,7 +1,11 @@
 # 静屿 · 更新日志（CHANGELOG）
 
-> 全部版本变更记录（v2.2.2 → v2.6.6），按版本倒序排列。
+> 全部版本变更记录（v2.2.2 → v2.6.7），按版本倒序排列。
 > 各版本部署须知见 [DEPLOYMENT.md](DEPLOYMENT.md)；决策背景与踩坑见 [HANDOFF.md](HANDOFF.md)。
+
+---
+
+> 🛡️ **2026-12-20 v2.6.7 A 阶段止损与交互修复**：① 日记默认改为「仅自己可见」，公开漂流瓶必须二次确认；胶囊不再用「取出」伪装永久删除，真实删除明确告知不可恢复。② 修复 401 后整页跳转丢字/丢 `mode`：改为 SPA 事件 + 同账号内存草稿恢复，登录回跳路径安全校验。③ 拾瓶异步请求按序号隔离，发送中禁止换瓶，失败保留文字；AI 改为用户主动点击且不上送正文，默认本地通用提示。④ 奖励时间统一上海自然日/UTC 存库；第七天奖励持久化去重（同一连续段一次），听曲 24h 和每日额度按 UTC 计算；拾瓶徽章改用独立 `diary_picks` 去重；日记创建支持 `operation_id` 幂等。⑤ 花田读取只派生枯萎不回写，浇水/拾叶使用条件 UPDATE + version 乐观锁。⑥ 曲目 API 返回 `playable`，6 首静音占位在列表/上一首/下一首/推荐/结算统一拒绝；⑦ Windows stop 增加 PID 身份元数据、确认退出、失败保留 PID、restart 失败中止。⑧ 新增独立临时数据库 pytest（13 项通过）与 Playwright Edge smoke（无 console error）；CI 增加后端回归和前端构建。新增表 `reward_claims`、`diary_picks`；迁移列 `user_flowers.version`、`diaries.operation_id`。
 
 ---
 

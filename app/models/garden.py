@@ -131,6 +131,7 @@ class UserFlower(Base):
     last_watered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     bloom_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     wilted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     # 关系
     user: Mapped["User"] = relationship("User", back_populates="user_flowers")  # type: ignore[name-defined]
@@ -149,4 +150,5 @@ class UserFlower(Base):
             "last_watered_at": self.last_watered_at.isoformat() if self.last_watered_at else None,
             "bloom_at": self.bloom_at.isoformat() if self.bloom_at else None,
             "wilted_at": self.wilted_at.isoformat() if self.wilted_at else None,
+            "version": self.version or 0,
         }

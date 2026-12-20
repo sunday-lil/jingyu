@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -14,9 +14,19 @@ from app.models.music import Music
 from app.models.user import User
 from app.schemas.music import MusicOut, ListenCompleteIn
 from app.services.energy_service import grant_energy, check_achievements
+from app.utils.timeutil import now_utc_naive
+from app.services.music_service import is_playable_music
 
 
 router = APIRouter(prefix="/api/music", tags=["music"])
+
+
+def _music_out(m: Music) -> MusicOut:
+    return MusicOut(
+        id=m.id, title=m.title, audio_url=m.audio_url, cover_image=m.cover_image,
+        yin_type=m.yin_type, category=m.category, duration=m.duration,
+        tags=m.tag_list(), playable=is_playable_music(m),
+    )
 
 
 @router.get("", response_model=List[MusicOut])
@@ -35,19 +45,7 @@ def list_music(
     if category:
         q = q.filter(Music.category == category)
     rows = q.order_by(Music.id.asc()).all()
-    return [
-        MusicOut(
-            id=m.id,
-            title=m.title,
-            audio_url=m.audio_url,
-            cover_image=m.cover_image,
-            yin_type=m.yin_type,
-            category=m.category,
-            duration=m.duration,
-            tags=m.tag_list(),
-        )
-        for m in rows
-    ]
+    return [_music_out(m) for m in rows]
 
 
 @router.get("/yin/{yin}")
@@ -65,21 +63,7 @@ def list_music_by_yin(yin: str, db: Session = Depends(get_db)):
         .order_by(Music.id.asc())
         .all()
     )
-    return {
-        "musics": [
-            MusicOut(
-                id=m.id,
-                title=m.title,
-                audio_url=m.audio_url,
-                cover_image=m.cover_image,
-                yin_type=m.yin_type,
-                category=m.category,
-                duration=m.duration,
-                tags=m.tag_list(),
-            )
-            for m in rows
-        ]
-    }
+    return {"musics": [_music_out(m) for m in rows]}
 
 
 @router.get("/{music_id}", response_model=MusicOut)
@@ -87,10 +71,7 @@ def get_music(music_id: int, db: Session = Depends(get_db)):
     m = db.get(Music, music_id)
     if m is None:
         raise HTTPException(status_code=404, detail="这首曲子找不到了")
-    return MusicOut(
-        id=m.id, title=m.title, audio_url=m.audio_url, cover_image=m.cover_image,
-        yin_type=m.yin_type, category=m.category, duration=m.duration, tags=m.tag_list(),
-    )
+    return _music_out(m)
 
 
 @router.post("/listen-complete")
@@ -110,9 +91,11 @@ def listen_complete(
     music = db.get(Music, body.music_id)
     if music is None:
         raise HTTPException(status_code=404, detail="曲子不存在")
+    if not is_playable_music(music):
+        raise HTTPException(status_code=400, detail="这首曲目音频暂未上线")
 
-    # 同一首歌 24h 内重复调用不重复发放
-    cutoff = datetime.now() - timedelta(hours=24)
+    # 同一首歌 24h 内重复调用不重复发放（UTC naive，与数据库列一致）
+    cutoff = now_utc_naive() - timedelta(hours=24)
     existing = (
         db.query(EnergyRecord)
         .filter(

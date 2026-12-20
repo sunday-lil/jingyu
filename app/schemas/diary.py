@@ -5,7 +5,7 @@ v2.6.4：is_public=False 统一进入「时光胶囊」，入口在日记海岸�
 """
 
 from typing import Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class DiaryCreateIn(BaseModel):
@@ -13,6 +13,15 @@ class DiaryCreateIn(BaseModel):
     content: str = Field(..., min_length=1, max_length=5000, description="日记明文内容（1-5000 字）")
     mood_type: Optional[str] = Field(None, max_length=20)
     is_public: bool = Field(False, description="True=放入漂流瓶（公开）；False=埋进时光胶囊（仅自己可见）")
+    operation_id: Optional[str] = Field(None, max_length=80, description="客户端幂等操作号")
+
+    @field_validator("content")
+    @classmethod
+    def content_not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("写点什么再保存吧")
+        return value
 
 
 class DiaryOut(BaseModel):
@@ -37,6 +46,14 @@ class DiaryPublicOut(BaseModel):
 
 class EncouragementIn(BaseModel):
     content: str = Field(..., min_length=1, max_length=200)
+
+    @field_validator("content")
+    @classmethod
+    def content_not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("写一句鼓励再送出吧")
+        return value
 
 
 class EncouragementOut(BaseModel):

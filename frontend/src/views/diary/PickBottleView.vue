@@ -7,181 +7,113 @@ import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
 const userStore = useUserStore()
-
-// 心情 emoji 映射（与后端 MOOD_INFO 对齐 —— v2.3 七种心情）
-const MOOD_EMOJI = {
-  ecstatic: '🤩',
-  happy:    '😊',
-  calm:     '😌',
-  tired:    '😪',
-  anxious:  '😰',
-  angry:    '😠',
-  sad:      '😢',
-}
-const MOOD_LABEL = {
-  ecstatic: '极度开心',
-  happy:    '开心',
-  calm:     '平静',
-  tired:    '疲惫',
-  anxious:  '焦虑',
-  angry:    '生气',
-  sad:      '悲伤',
-}
+const MOOD_EMOJI = { ecstatic: '🤩', happy: '😊', calm: '😌', tired: '😪', anxious: '😰', angry: '😠', sad: '😢' }
+const MOOD_LABEL = { ecstatic: '极度开心', happy: '开心', calm: '平静', tired: '疲惫', anxious: '焦虑', angry: '生气', sad: '悲伤' }
 const moodEmoji = (t) => MOOD_EMOJI[t] || '🍃'
 const moodLabel = (t) => MOOD_LABEL[t] || '未知'
-
-// 日期格式化
 const formatDate = (str) => {
   if (!str) return ''
   const d = new Date(str)
   if (isNaN(d.getTime())) return str
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  const hh = String(d.getHours()).padStart(2, '0')
-  const mm = String(d.getMinutes()).padStart(2, '0')
-  return `${y}-${m}-${day} ${hh}:${mm}`
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
 }
+const LOCAL_ADVICE = '谢谢你愿意写下这些。愿此刻的你，被温柔对待。'
 
-// 拾瓶状态
-const bottle = ref(null) // 当前拾到的日记（明文）
+const bottle = ref(null)
 const picking = ref(false)
 const errorMsg = ref('')
-
-// AI 鼓励语（瓶子无鼓励语时自动拉取）
 const aiEncouragement = ref('')
 const aiLoading = ref(false)
-
-// 用户写鼓励的输入
 const encourageText = ref('')
 const encourageSubmitting = ref(false)
-
-// 简易 toast
+let requestSeq = 0
+let toastTimer = null
 const toastVisible = ref(false)
 const toastText = ref('')
-let toastTimer = null
 const showToast = (text) => {
-  toastText.value = text
-  toastVisible.value = true
+  toastText.value = text; toastVisible.value = true
   if (toastTimer) clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => {
-    toastVisible.value = false
-  }, 2200)
+  toastTimer = setTimeout(() => { toastVisible.value = false }, 2200)
 }
 
-// 拾一个漂流瓶（明文直接返回，无需解密）
 const pickBottle = async () => {
-  picking.value = true
-  errorMsg.value = ''
-  bottle.value = null
-  aiEncouragement.value = ''
-  encourageText.value = ''
+  if (picking.value || encourageSubmitting.value) return
+  if (bottle.value && encourageText.value.trim() &&
+      !window.confirm('换一个瓶子会放弃这段还没送出的鼓励，确定换吗？')) return
+  const seq = ++requestSeq
+  picking.value = true; errorMsg.value = ''; bottle.value = null
+  aiEncouragement.value = ''; encourageText.value = ''
   try {
     const res = await api.get('/diary/pick/random')
-    // 后端返回明文 content 的对象，或 404
+    if (seq !== requestSeq) return
     const data = res && (res.id !== undefined ? res : res?.data)
     if (!data) {
       errorMsg.value = '海面上暂时没有漂流瓶了，过一会儿再来吧'
-      picking.value = false
       return
     }
     bottle.value = data
-    picking.value = false
-    // 如果瓶子里没有鼓励语，自动拉 AI 鼓励
-    if (!data.encouragement_count) {
-      fetchAiEncouragement(data.content)
-    }
+    // A03: 不给外部 AI 自动传正文；先给本地通用提示，用户可以主动请求一次不含正文的建议。
+    if (!data.encouragement_count) aiEncouragement.value = LOCAL_ADVICE
   } catch (e) {
-    errorMsg.value = e.message || '拾瓶失败'
-    picking.value = false
+    if (seq === requestSeq) errorMsg.value = e.message || '拾瓶失败，请再试一次'
+  } finally {
+    if (seq === requestSeq) picking.value = false
   }
 }
 
-// 拉 AI 鼓励语（瓶子无鼓励语时）
-const fetchAiEncouragement = async (fullText) => {
-  if (!bottle.value) return
+const requestEncouragement = async () => {
+  if (!bottle.value || aiLoading.value) return
+  const seq = requestSeq
   aiLoading.value = true
   try {
-    const preview = (fullText || '').slice(0, 120)
-    const res = await api.post('/ai/encouragement', {
-      diary_preview: preview,
-      mood_label: moodLabel(bottle.value.mood_type),
-    })
-    // 兼容多种返回形状
-    let text = ''
-    if (typeof res === 'string') text = res
-    else if (typeof res?.data === 'string') text = res.data
-    else text =
-      res?.encouragement ||
-      res?.data?.encouragement ||
-      res?.text ||
-      res?.data?.text ||
-      res?.message ||
-      res?.data?.message ||
-      ''
-    aiEncouragement.value = text || '愿这片海浪带走你的疲惫。'
+    // 不发送 diary_preview / 正文，只发当前情绪标签。
+    const res = await api.post('/ai/encouragement', { mood_label: moodLabel(bottle.value.mood_type) })
+    if (seq !== requestSeq) return
+    const text = typeof res === 'string' ? res : (res?.text || res?.encouragement || res?.message || '')
+    aiEncouragement.value = text || LOCAL_ADVICE
   } catch {
-    aiEncouragement.value = ''
+    if (seq === requestSeq) aiEncouragement.value = LOCAL_ADVICE
   } finally {
-    aiLoading.value = false
+    if (seq === requestSeq) aiLoading.value = false
   }
 }
 
-// 写一句鼓励（评论返回发布者 + 消息提醒）
 const sendEncourage = async () => {
-  if (!bottle.value) return
+  if (!bottle.value || encourageSubmitting.value) return
   const text = encourageText.value.trim()
-  if (!text) {
-    showToast('写一句鼓励再送出吧')
-    return
-  }
+  if (!text) { showToast('写一句鼓励再送出吧'); return }
+  const seq = requestSeq
+  const targetId = bottle.value.id
   encourageSubmitting.value = true
   try {
-    const res = await api.post(`/diary/${bottle.value.id}/encourage`, { content: text })
-    // 更新露水余额
-    if (typeof res?.new_total_energy === 'number') {
-      userStore.updateEnergy(res.new_total_energy)
-    }
-    // v2.4.2：更新落叶余额
-    if (typeof res?.leaves_balance === 'number') {
-      userStore.updateResources({ leaves: res.leaves_balance })
-    }
-    // v2.4.2：徽章解锁 toast（拾满 10 个漂流瓶 → 拾瓶旅人）
+    const res = await api.post(`/diary/${targetId}/encourage`, { content: text })
+    if (seq !== requestSeq || bottle.value?.id !== targetId) return
+    if (typeof res?.new_total_energy === 'number') userStore.updateEnergy(res.new_total_energy)
+    if (typeof res?.leaves_balance === 'number') userStore.updateResources({ leaves: res.leaves_balance })
     if (Array.isArray(res?.new_badges) && res.new_badges.length > 0) {
-      const badgeTexts = res.new_badges.map(b => `${b.image} 解锁徽章「${b.name}」· 赠 ${res.new_leaves} 落叶`)
-      showToast(badgeTexts.join('  '))
+      showToast(res.new_badges.map(b => `${b.image} 解锁徽章「${b.name}」· 赠 ${res.new_leaves} 落叶`).join('  '))
     } else if (res?.granted_energy === 0) {
-      showToast('你的鼓励已被海风带走 💛（今日露水已达上限）')
+      showToast('鼓励已送达 💛（今日露水已达上限）')
     } else {
       showToast('你的鼓励已被海风带走 💛 +1露水')
     }
     encourageText.value = ''
-    // 鼓励数 +1
-    bottle.value = {
-      ...bottle.value,
-      encouragement_count: (bottle.value.encouragement_count || 0) + 1,
-    }
+    bottle.value = { ...bottle.value, encouragement_count: (bottle.value.encouragement_count || 0) + 1 }
   } catch (e) {
-    showToast(e.message || '发送失败')
+    if (seq === requestSeq) showToast(e.message || '发送失败，内容已保留，可重试')
   } finally {
-    encourageSubmitting.value = false
+    if (seq === requestSeq) encourageSubmitting.value = false
   }
 }
 
 onMounted(() => {
   nextTick(() => {
-    // 只做位移动画，不设 opacity 初始态（防动画中断后永久不可见）
     gsap.from('.pick-header', { y: -20, duration: 0.6, ease: 'power2.out' })
-    gsap.from('.pick-hero', {
-      y: 20,
-      duration: 0.8,
-      ease: 'power3.out',
-      delay: 0.1,
-    })
+    gsap.from('.pick-hero', { y: 20, duration: 0.8, ease: 'power3.out', delay: 0.1 })
   })
 })
-
 onBeforeUnmount(() => {
+  requestSeq += 1
   if (toastTimer) clearTimeout(toastTimer)
 })
 </script>
@@ -211,7 +143,7 @@ onBeforeUnmount(() => {
     <section v-if="!bottle" class="pick-hero card">
       <div class="pick-hero__emoji">🍾</div>
       <p class="pick-hero__text">点击下方按钮，从海里拾起一只漂流瓶</p>
-      <button class="btn btn--primary pick-hero__btn" :disabled="picking" @click="pickBottle">
+      <button class="btn btn--primary pick-hero__btn"  :disabled="picking || encourageSubmitting" @click="pickBottle">
         {{ picking ? '正在拾起…' : '🌊 拾一个' }}
       </button>
       <div v-if="errorMsg" class="pick-hero__error">{{ errorMsg }}</div>
@@ -236,11 +168,12 @@ onBeforeUnmount(() => {
         <p class="encouragement-list__hint">在「我的日记」详情页可以看到全部鼓励</p>
       </div>
 
-      <!-- AI 鼓励语（瓶子无鼓励语时自动拉取） -->
+      <!-- 本地提示；外部 AI 只能由用户主动点击，且不发送正文 -->
       <div v-else class="ai-encouragement">
-        <h3 class="ai-encouragement__title">AI 想对你说 🌿</h3>
-        <div v-if="aiLoading" class="ai-encouragement__loading">正在为这篇日记寻一句温柔…</div>
+        <h3 class="ai-encouragement__title">给你的小提示 🌿</h3>
+        <div v-if="aiLoading" class="ai-encouragement__loading">正在准备一句温柔的话…</div>
         <p v-else-if="aiEncouragement" class="ai-encouragement__text">{{ aiEncouragement }}</p>
+        <button class="btn btn--ghost ai-encouragement__btn" :disabled="aiLoading" @click="requestEncouragement">再给我一句灵感</button>
       </div>
 
       <!-- 写一句鼓励（评论返回发布者 + 消息提醒） -->
@@ -267,7 +200,7 @@ onBeforeUnmount(() => {
 
       <!-- 再拾一个 -->
       <div class="pick-again">
-        <button class="btn btn--ghost" :disabled="picking" @click="pickBottle">
+        <button class="btn btn--ghost"  :disabled="picking || encourageSubmitting" @click="pickBottle">
           🌊 再拾一个
         </button>
       </div>

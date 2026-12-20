@@ -96,6 +96,10 @@ const fetchMusics = async () => {
 // 播放
 const playIndex = (idx) => {
   if (idx < 0 || idx >= musics.value.length) return
+  if (musics.value[idx]?.playable === false) {
+    showToast('这首曲目音频准备中，先听一首已经上线的吧')
+    return
+  }
   currentIndex.value = idx
   listenReported.value = false
   const audio = audioEl.value
@@ -125,15 +129,24 @@ const togglePlay = () => {
   }
 }
 
+const findPlayable = (step) => {
+  if (!musics.value.length) return -1
+  let idx = currentIndex.value
+  for (let n = 0; n < musics.value.length; n++) {
+    idx = (idx + step + musics.value.length) % musics.value.length
+    if (musics.value[idx]?.playable !== false) return idx
+  }
+  return -1
+}
 const playPrev = () => {
-  if (musics.value.length === 0) return
-  const idx = currentIndex.value <= 0 ? musics.value.length - 1 : currentIndex.value - 1
-  playIndex(idx)
+  const idx = findPlayable(-1)
+  if (idx >= 0) playIndex(idx)
+  else showToast('目前没有可播放的曲目')
 }
 const playNext = () => {
-  if (musics.value.length === 0) return
-  const idx = (currentIndex.value + 1) % musics.value.length
-  playIndex(idx)
+  const idx = findPlayable(1)
+  if (idx >= 0) playIndex(idx)
+  else showToast('目前没有可播放的曲目')
 }
 
 const onTimeUpdate = () => {
@@ -240,7 +253,7 @@ onBeforeUnmount(() => {
         <div class="western-header__text">
           <h1 class="western-header__title">西洋曲谱</h1>
           <p class="western-header__desc">用古琴演绎西洋旋律 · 中西合璧</p>
-          <p class="western-header__note">部分曲目音频仍在接入中；若播放无声，说明该曲暂为静音占位。</p>
+          <p class="western-header__note">部分曲目音频仍在接入中，已标为「音频准备中」的曲目暂不可播放。</p>
           <div class="western-header__meta">
             <span>共 {{ musics.length }} 首改编曲目</span>
           </div>
@@ -282,7 +295,7 @@ onBeforeUnmount(() => {
             v-for="(m, ii) in g.items"
             :key="m.id"
             class="track-item"
-            :class="{ 'is-active': getGlobalIndex(gi, ii) === currentIndex }"
+            :class="{ 'is-active': getGlobalIndex(gi, ii) === currentIndex, 'is-disabled': m.playable === false }"
             @click="playIndex(getGlobalIndex(gi, ii))"
           >
             <div class="track-item__index">
@@ -290,7 +303,7 @@ onBeforeUnmount(() => {
               <span v-else>{{ String(ii + 1).padStart(2, '0') }}</span>
             </div>
             <div class="track-item__main">
-              <div class="track-item__title">{{ m.title }}</div>
+              <div class="track-item__title">{{ m.title }}<span v-if="m.playable === false" class="track-item__pending"> · 音频准备中</span></div>
               <div class="track-item__tags">
                 <span v-for="t in (m.tags || [])" :key="t" class="track-tag">{{ t }}</span>
               </div>

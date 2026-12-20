@@ -57,6 +57,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import locale
 import os
 import signal
@@ -83,6 +84,8 @@ RUN_DIR = Path(os.environ.get("QI_RUN_DIR", ROOT / "run"))
 LOG_DIR = Path(os.environ.get("QI_LOG_DIR", ROOT / "logs"))
 PID_FILE = RUN_DIR / "healing.pid"           # FastAPI PID
 VITE_PID_FILE = RUN_DIR / "vite.pid"         # Vite dev server PID
+PID_META = RUN_DIR / "healing.pid.json"      # 进程身份（防 PID 复用）
+VITE_META = RUN_DIR / "vite.pid.json"
 LOG_FILE = LOG_DIR / "healing.log"
 VITE_LOG_FILE = LOG_DIR / "vite.log"
 FRONTEND_DIR = ROOT / "frontend"
@@ -99,6 +102,21 @@ def ensure_dirs() -> None:
     LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def _write_pid_meta(meta_path: Path, pid: int) -> None:
+    meta_path.write_text(
+        json.dumps({"pid": pid, "started_at": int(time.time())}), encoding="utf-8"
+    )
+
+
+def _pid_identity_ok(pid: int, meta_path: Path) -> bool:
+    """只有本项目启动时写入的身份元数据匹配才允许终止该 PID。"""
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        return int(meta.get("pid")) == pid and _pid_alive(pid)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        return False
+
+
 def read_pid() -> int | None:
     """读 PID 文件，返回进程号；不存在 / 失效返回 None。"""
     if not PID_FILE.exists():
@@ -112,6 +130,7 @@ def read_pid() -> int | None:
         return pid
     # 僵尸 PID 文件，清理
     PID_FILE.unlink(missing_ok=True)
+    PID_META.unlink(missing_ok=True)
     return None
 
 
@@ -140,33 +159,42 @@ def _pid_alive(pid: int) -> bool:
 
 
 def stop_process(graceful_timeout: float = 8.0) -> bool:
-    """优雅停止 FastAPI + Vite dev server。返回是否成功。
-
-    - Linux/macOS：SIGTERM -> uvicorn 优雅退出 -> 超时 SIGKILL
-    - Windows：DETACHED_PROCESS 启动的 python 不会响应温和信号，
-              直接 taskkill /F（生产够用，强制清理连接）
-    """
-    # 先停 Vite（如果存在）
-    vite_pid = read_vite_pid()
-    if vite_pid is not None:
-        print(f"[STOP] 停止 Vite 进程 {vite_pid} ...")
-        _kill_pid(vite_pid, graceful_timeout)
-        VITE_PID_FILE.unlink(missing_ok=True)
-
-    # 再停 FastAPI
-    pid = read_pid()
-    if pid is None and vite_pid is None:
-        print("[INFO] 未在运行")
-        return True
-    if pid is None:
-        print("[OK] Vite 已停止，FastAPI 未在运行")
-        return True
-
-    print(f"[STOP] 停止 FastAPI 进程 {pid} ...")
-    _kill_pid(pid, graceful_timeout)
-    PID_FILE.unlink(missing_ok=True)
-    print("[OK] 已全部停止")
-    return True
+    """停止 FastAPI 和 Vite；任一项失败则返回 False 并保留对应 PID。"""
+    ok = True
+    stopped_any = False
+    for label, pid_file, meta_file in (
+        ("Vite", VITE_PID_FILE, VITE_META),
+        ("FastAPI", PID_FILE, PID_META),
+    ):
+        if not pid_file.exists():
+            continue
+        try:
+            pid = int(pid_file.read_text().strip())
+        except (ValueError, OSError):
+            print(f"[WARN] {label} PID 文件无法读取：{pid_file}")
+            pid_file.unlink(missing_ok=True)
+            continue
+        if not _pid_alive(pid):
+            pid_file.unlink(missing_ok=True)
+            meta_file.unlink(missing_ok=True)
+            continue
+        if not _pid_identity_ok(pid, meta_file):
+            print(f"[FAIL] {label} PID {pid} 无法确认是否属于本项目，已拒绝终止；请人工核对")
+            ok = False
+            continue
+        print(f"[STOP] 停止 {label} 进程 {pid} ...")
+        if _kill_pid(pid, graceful_timeout) and not _pid_alive(pid):
+            stopped_any = True
+            pid_file.unlink(missing_ok=True)
+            meta_file.unlink(missing_ok=True)
+        else:
+            print(f"[FAIL] {label} 进程 {pid} 仍在运行，保留 PID 文件")
+            ok = False
+    if ok:
+        print("[OK] 已全部停止" if stopped_any else "[INFO] 未在运行")
+    else:
+        print("[FAIL] 停止未全部完成，请查看上方日志")
+    return ok
 
 
 def _decode_console_output(data: bytes | str | None) -> str:
@@ -182,12 +210,10 @@ def _decode_console_output(data: bytes | str | None) -> str:
         return data.decode("utf-8", errors="replace")
 
 
-def _kill_pid(pid: int, graceful_timeout: float = 8.0) -> None:
-    """杀掉指定 PID（跨平台）。"""
+def _kill_pid(pid: int, graceful_timeout: float = 8.0) -> bool:
+    """杀掉指定 PID；返回是否确认已退出。"""
     if sys.platform == "win32":
-        # 不要用 text=True：中文 Windows 的 taskkill 输出是 GBK，
-        # 强制 UTF-8 解码会让 subprocess 读线程抛 UnicodeDecodeError，
-        # result.stdout 变成 None，后续 stdout + stderr 直接 TypeError。
+        # 不用 text=True：中文 Windows 的 taskkill 输出是 GBK。
         result = subprocess.run(
             ["taskkill", "/F", "/PID", str(pid), "/T"],
             check=False, capture_output=True,
@@ -196,22 +222,27 @@ def _kill_pid(pid: int, graceful_timeout: float = 8.0) -> None:
             _decode_console_output(result.stdout)
             + _decode_console_output(result.stderr)
         ).strip()
-        if result.returncode != 0:
+        if result.returncode != 0 and _pid_alive(pid):
             print(f"   [WARN] taskkill 返回 {result.returncode}: {output}")
-    else:
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except ProcessLookupError:
-            return
-        deadline = time.time() + graceful_timeout
-        while time.time() < deadline:
-            if not _pid_alive(pid):
-                return
-            time.sleep(0.3)
-        try:
-            os.kill(pid, signal.SIGKILL)
-        except OSError:
-            pass
+        deadline = time.time() + max(0.5, min(graceful_timeout, 3.0))
+        while _pid_alive(pid) and time.time() < deadline:
+            time.sleep(0.1)
+        return not _pid_alive(pid)
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return True
+    deadline = time.time() + graceful_timeout
+    while time.time() < deadline:
+        if not _pid_alive(pid):
+            return True
+        time.sleep(0.3)
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except (ProcessLookupError, OSError):
+        pass
+    time.sleep(0.2)
+    return not _pid_alive(pid)
 
 
 def read_vite_pid() -> int | None:
@@ -225,6 +256,7 @@ def read_vite_pid() -> int | None:
     if _pid_alive(pid):
         return pid
     VITE_PID_FILE.unlink(missing_ok=True)
+    VITE_META.unlink(missing_ok=True)
     return None
 
 
@@ -352,6 +384,7 @@ def start_vite_background() -> int | None:
 
     proc = subprocess.Popen(**kwargs)
     VITE_PID_FILE.write_text(str(proc.pid))
+    _write_pid_meta(VITE_META, proc.pid)
 
     # 等几秒看进程是否还在
     for _ in range(15):
@@ -465,6 +498,7 @@ def start_background(force_prod: bool = False) -> int:
 
     # 立即写 PID，detach 后子进程不会再写
     PID_FILE.write_text(str(proc.pid))
+    _write_pid_meta(PID_META, proc.pid)
 
     # 等几秒看进程是否还在
     for _ in range(20):
@@ -623,7 +657,9 @@ def main() -> None:
     elif action == "stop":
         sys.exit(0 if stop_process() else 1)
     elif action == "restart":
-        stop_process()
+        if not stop_process():
+            print("[FAIL] 停止未全部完成，已中止重启（不会启动第二个实例）")
+            sys.exit(1)
         time.sleep(0.5)
         start_background(force_prod=force_prod)
     elif action == "status":

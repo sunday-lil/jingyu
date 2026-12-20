@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { safeNext } from '@/utils/safeNext'
 import RecoveryCodeModal from '@/components/RecoveryCodeModal.vue'
 
 const router = useRouter()
@@ -17,7 +18,7 @@ const recoveryCode = ref('')
 
 onMounted(() => {
   if (userStore.isLoggedIn) {
-    router.replace(route.query.next || '/')
+    router.replace(safeNext(route.query.next))
   }
 })
 
@@ -38,7 +39,7 @@ async function handleSubmit() {
       recoveryCode.value = result.recoveryCode
       return
     }
-    router.push(route.query.next || '/')
+    router.push(safeNext(route.query.next))
   } catch (e) {
     errorMsg.value = e.message || '注册失败'
   } finally {
@@ -46,7 +47,7 @@ async function handleSubmit() {
   }
 }
 function finishRegister() {
-  router.push(route.query.next || '/')
+  router.push(safeNext(route.query.next))
 }
 </script>
 

@@ -2,7 +2,7 @@
 
 > 改代码前**必读**。这里汇总了当前仍然有效的开发铁律 + 踩坑复现与修法；逐版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
-> **当前版本：v2.6.6（2026-12-05）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
+> **当前版本：v2.6.7（2026-12-20）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
 
 ---
 
@@ -1132,6 +1132,14 @@ curl -b c.txt -X POST http://127.0.0.1:5000/api/ai/healing \
 ### 3.19 中文 Windows 下 taskkill 输出不是 UTF-8（v2.6.6）
 
 `subprocess.run(["taskkill", ...], text=True)` 在中文 Windows 会因 GBK 输出抛 `UnicodeDecodeError`，读线程异常后 `result.stdout` 变成 `None`，`stdout + stderr` 直接 TypeError。改为 `capture_output=True` 捕获 bytes，用 `_decode_console_output` 按 `locale.getpreferredencoding(False)` 解码，并用 `returncode` 判断成功。详见 [HANDOFF §6.30](HANDOFF.md)。
+
+
+### 3.20 A 阶段回归与排障（v2.6.7）
+
+- 运行后端测试必须 `python -m pytest -q tests/test_a_backend.py tests/test_start.py`；`tests/conftest.py` 会在 import app 前强制临时 SQLite，并断言引擎路径不是 `data/healing.db`。
+- 前端改完必须 `cd frontend && npm run build`；浏览器 smoke 脚本 `python tests/e2e/a_ui_smoke.py` 自建临时 DB 和独立端口，不写真实库。
+- 401 不走整页跳转：`api/index.js` 发 `jingyu:auth-expired`，`main.js` 用 SPA router 跳登录；编辑器草稿只存当前 Pinia 内存，不写 localStorage。
+- 奖励/日期改动先看 `docs/HANDOFF.md §6.31`；不要再用 `date.today()` 或裸 `datetime.now()` 做业务日判断。
 
 ---
 

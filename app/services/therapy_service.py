@@ -21,6 +21,7 @@ from app.models.music import Music
 from app.models.therapy import BaduanjinCheckin, TherapyInterest
 from app.models.user import User
 from app.services.energy_service import grant_energy
+from app.services.music_service import is_playable_music
 
 
 logger = logging.getLogger("qi.therapy")
@@ -284,22 +285,25 @@ def _match_category(problem: str, tags: Optional[list[str]] = None) -> dict:
 
 
 def _music_for(db: Session, yin: str) -> Optional[dict]:
-    m = (
+    rows = (
         db.query(Music)
         .filter(Music.yin_type == yin, Music.category == "classic")
         .order_by(Music.id.asc())
-        .first()
+        .all()
     )
-    if m is None:
-        return None
-    return {
-        "id": m.id,
-        "title": m.title,
-        "yin_type": m.yin_type,
-        "audio_url": m.audio_url,
-        "cover_image": m.cover_image,
-        "duration": m.duration,
-    }
+    for m in rows:
+        if is_playable_music(m):
+            return {
+                "id": m.id,
+                "title": m.title,
+                "yin_type": m.yin_type,
+                "audio_url": m.audio_url,
+                "cover_image": m.cover_image,
+                "duration": m.duration,
+                "tags": m.tag_list(),
+                "playable": True,
+            }
+    return None
 
 
 def _move(key: str) -> dict:

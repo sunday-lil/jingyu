@@ -3,7 +3,7 @@
 > 写给接手这个项目的下一个 AI（Cursor / Copilot / Devin / 任何 Agent）。
 > 本文 = 项目元信息 + 关键决策 + 踩坑清单；完整文档地图见 [README.md](README.md)。
 
-> **当前版本：v2.6.6（2026-12-05）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
+> **当前版本：v2.6.7（2026-12-20）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
 
 ---
 
@@ -13,7 +13,7 @@
 **类型**：治愈系身心疗愈 Web 应用
 **性质**：非商业 / 纯治愈 / 隐私边界清晰 / 轻运营
 **代码体量**：约 3 000 行 Python（FastAPI 纯 API 后端 + SPA fallback）+ Vue 3 SPA 工程化前端（`frontend/`，约 3 000 行 `.vue`/`.js`）
-**当前阶段**：v2.6.6（2026-12-05）——在 v2.6.5 安全/并发修复基础上，修复中文 Windows `python start.py stop` 的 `taskkill` 输出编码崩溃；同时保留 SPA 路径边界、并发扣资源、竞态、子路由导航、听曲徽章去重与每日上限提示等修复。v2.6.2 完成全量后端 bug/性能修复，v2.6.3 完成首页 Hero 响应式修复与 Playwright 回归。更早的版本细节统一见 [CHANGELOG.md](CHANGELOG.md)，本文不再重复。当前状态与已知问题见 [PROJECT_STATE.md](PROJECT_STATE.md)。
+**当前阶段**：v2.6.7（2026-12-20）——A 阶段止损：默认私密日记、公开二次确认、401 内存草稿、拾瓶异步隔离/不自动外发正文、上海自然日与奖励幂等、花田乐观锁、音频可播放性、Windows 停服安全；B 阶段尚未开始。
 
 ---
 
@@ -130,7 +130,7 @@ webwrold/
 │   ├── security.py           ← session 签名 + cookie 读写
 │   ├── seed.py               ← 5 音曲目 + 商店物品 + 首个管理员 种子
 │   │
-│   ├── models/               ← 一张表一个文件（12 张表）
+│   ├── models/               ← 一张表一个文件（14 张表）
 │   │   ├── user.py           ← 含 is_admin / avatar / leaves
 │   │   ├── diary.py          ← 明文 content + 遗留 content_encrypted
 │   │   ├── mood.py / music.py / energy.py
@@ -232,7 +232,7 @@ webwrold/
 
 ## 4. 实现阶段（摘要）
 
-> 逐版本细节（v2.2.2 → v2.6.6）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
+> 逐版本细节（v2.2.2 → v2.6.7）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
 
 | 阶段 | 主要内容 | 代码落点 |
 |---|---|---|
@@ -252,8 +252,9 @@ webwrold/
 | v2.6.4（11-08） | 22 首曲目标签重写 + 宫卡对齐 + 时光胶囊（树+埋胶囊动画）+ 身心调理独立板块 + Hero 文案压缩 + 忘记密码恢复码 | [seed.py](../app/seed.py) / [CapsuleView.vue](../frontend/src/views/diary/CapsuleView.vue) / [auth.py](../app/routers/auth.py) |
 | v2.6.5（11-23） | SPA fallback 任意文件读取修复 + 并发扣资源 + 昵称/打卡竞态 + 子路由导航 + 听曲徽章去重 | [main.py](../app/main.py) / [energy_service.py](../app/services/energy_service.py) / [profile.py](../app/routers/profile.py) / [AppLayout.vue](../frontend/src/components/AppLayout.vue) |
 | v2.6.6（12-05） | 中文 Windows `start.py stop` 的 taskkill GBK 解码崩溃修复（不再 `None + str` TypeError） | [start.py](../start.py) |
+| v2.6.7（12-20） | A 阶段止损：默认私密/二次确认、401 草稿、拾瓶隔离、奖励幂等、花田锁、可播放标记、停服安全 | [diary.py](../app/routers/diary.py) / [PickBottleView.vue](../frontend/src/views/diary/PickBottleView.vue) / [start.py](../start.py) |
 
-**当前代码规模**：Python 约 3k 行；Vue/JS 约 3k 行；12 张表；约 62 个 API 端点（含后台 13 个）。
+**当前代码规模**：Python 约 3k 行；Vue/JS 约 3k 行；14 张表；约 62 个 API 端点（含后台 13 个）。
 
 ---
 
@@ -977,6 +978,16 @@ TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'
 
 **修复**（v2.6.6）：`capture_output=True` 但不加 `text=True`，用 `_decode_console_output` 按 `locale.getpreferredencoding(False)` 解码（失败回退 UTF-8、`errors="replace"`）；成功判断改用 `result.returncode`，不再依赖英文 `SUCCESS` 字符串。**铁律**：捕获 Windows 本地化命令输出时不要硬编码 UTF-8。
 
+### 6.31 A 阶段止损的几个新约定（2026-12-20 v2.6.7 加）
+
+- 日记默认仅自己可见；公开需要前端二次确认。创建接口支持 `operation_id`，同用户同操作号重复提交只创建一篇、只发一次奖励。
+- 401 不再整页跳转：`api` 发 `jingyu:auth-expired`，SPA 跳登录并保留当前编辑器同账号内存草稿与 `mode`；不同账号自动丢弃。
+- 拾瓶请求用递增序号隔离，旧响应不能覆盖新瓶子；发送中禁用换瓶，失败保留文字；AI 仅用户点击后按心情标签请求，不上送正文。
+- 所有自然日按 Asia/Shanghai，持久化时间按 UTC；连续第七日奖励用 `reward_claims` 以连续段起始日去重；拾瓶徽章按 `diary_picks` 不同瓶子计数；同曲 24h 以 UTC 计算。
+- 花田读路径只展示派生枯萎，不回写；浇水/拾叶使用条件 UPDATE + `version` 乐观锁，两张表/列由 `init_db()` 自动迁移。
+- 音频 API 返回 `playable`，静音占位（<10KB/缺失）在列表、推荐、上一首/下一首、结算统一拒绝。详情页和西洋页显示「音频准备中」。
+- `start.py` 写 `*.pid.json` 身份元数据；无法确认 PID 归属、终止失败或仍存活时保留 PID 并返回非零；restart 停止失败即中止，不再启动第二实例。
+
 ---
 
 ## 7. 改动指南
@@ -1337,5 +1348,5 @@ git commit -m "chore(deps): bump bcrypt to 4.2"
 
 ---
 
-> 最后更新：2026-12-05（v2.6.6：修复中文 Windows `start.py stop` 的 taskkill GBK 解码崩溃；复核 stop/status）。
-> 代码版本：v2.6.6（2026-12-05）。
+> 最后更新：2026-12-20（v2.6.7：A 阶段止损与交互修复；独立验收待完成，B 阶段暂缓）。
+> 代码版本：v2.6.7（2026-12-20）。

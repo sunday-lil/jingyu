@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from sqlalchemy import Integer, String, DateTime, ForeignKey, func, Index
+from sqlalchemy import Integer, String, DateTime, ForeignKey, func, Index, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -42,3 +42,23 @@ class EnergyRecord(Base):
 
     def __repr__(self) -> str:
         return f"<EnergyRecord id={self.id} user_id={self.user_id} amount={self.amount} source={self.source}>"
+
+
+class RewardClaim(Base):
+    """一次性的业务奖励领取记录（同一用户 + 类型 + 周期键唯一）。"""
+
+    __tablename__ = "reward_claims"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)
+    claim_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.current_timestamp(), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "kind", "claim_key", name="uq_reward_claim_key"),
+    )

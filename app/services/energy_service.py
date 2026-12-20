@@ -15,16 +15,18 @@
 
 from __future__ import annotations
 
-from datetime import datetime, date
 from typing import Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.user import User
-from app.models.energy import EnergyRecord
+from app.models.energy import EnergyRecord, RewardClaim
 from app.models.garden import ShopItem, GardenItem
+from app.models.diary import DiaryPick
+from app.utils.timeutil import day_bounds_utc_naive
 from app.utils.constants import (
     ENERGY_LABELS,
     DAILY_ENERGY_LIMITS,
@@ -38,26 +40,43 @@ from app.utils.constants import (
 # 内部辅助
 # ─────────────────────────────────────────────────────────────
 
-def _today_start() -> datetime:
-    """今天 00:00:00。"""
-    today = date.today()
-    return datetime(today.year, today.month, today.day)
-
-
 def today_grant_total(db: Session, user_id: int, source: str) -> int:
-    """今日某种来源的累计获得量（仅正数 amount）。"""
-    start = _today_start()
+    """上海自然日内某种来源的累计获得量（仅正数 amount）。"""
+    start, end = day_bounds_utc_naive()
     total = (
         db.query(func.coalesce(func.sum(EnergyRecord.amount), 0))
         .filter(
             EnergyRecord.user_id == user_id,
             EnergyRecord.source == source,
             EnergyRecord.created_at >= start,
+            EnergyRecord.created_at < end,
             EnergyRecord.amount > 0,
         )
         .scalar()
     )
     return int(total or 0)
+
+
+def claim_once(db: Session, user: User, kind: str, claim_key: str) -> bool:
+    """在同一事务中占用一次性奖励键；并发重复时只有一方返回 True。"""
+    exists = (
+        db.query(RewardClaim.id)
+        .filter(
+            RewardClaim.user_id == user.id,
+            RewardClaim.kind == kind,
+            RewardClaim.claim_key == claim_key,
+        )
+        .first()
+    )
+    if exists is not None:
+        return False
+    try:
+        with db.begin_nested():
+            db.add(RewardClaim(user_id=user.id, kind=kind, claim_key=claim_key))
+            db.flush()
+        return True
+    except IntegrityError:
+        return False
 
 
 def can_grant_today(db: Session, user_id: int, source: str, amount: int) -> bool:
@@ -296,10 +315,10 @@ def check_achievements(db: Session, user: User) -> dict:
             newly.append(gi)
             owned_ids.add(trigger_item.id)
 
-    # 4. pick_10：拾满 10 个漂流瓶
+    # 4. pick_10：拾满 10 个「不同」公开漂流瓶（独立拾取记录）
     pick_count = (
-        db.query(func.count(EnergyRecord.id))
-        .filter(EnergyRecord.user_id == user.id, EnergyRecord.source == "encourage")
+        db.query(func.count(DiaryPick.id))
+        .filter(DiaryPick.user_id == user.id)
         .scalar()
     )
     if pick_count >= 10:

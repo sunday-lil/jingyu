@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.models.mood import MoodCheckin
 from app.models.user import User
 from app.utils.constants import MOOD_INFO
+from app.utils.timeutil import today_local
 
 
 # ─────────────────────────────────────────────────────────────
@@ -39,8 +40,8 @@ def add_checkin(
     if mood_emoji not in MOOD_INFO:
         raise HTTPException(status_code=400, detail="心情代码不认识")
 
-    target = check_date or date.today()
-    if target != date.today():
+    target = check_date or today_local()
+    if target != today_local():
         raise HTTPException(status_code=400, detail="只能记录今天的心情哦")
 
     record = MoodCheckin(
@@ -60,7 +61,7 @@ def get_today_moods(db: Session, user_id: int) -> list[MoodCheckin]:
         db.query(MoodCheckin)
         .filter(
             MoodCheckin.user_id == user_id,
-            MoodCheckin.check_date == date.today(),
+            MoodCheckin.check_date == today_local(),
         )
         .order_by(MoodCheckin.created_at.asc())
         .all()
@@ -102,7 +103,7 @@ def get_recent_trend(db: Session, user_id: int, days: int = 30) -> list[dict]:
       例如：一天记录了「生气(1)」和「开心(4)」，平均分 = (1+4)/2 = 2.5，柱子中等偏低
     - 柱子越高代表那天整体心情越好，越低代表越低落
     """
-    today = date.today()
+    today = today_local()
     start = today - timedelta(days=days - 1)
 
     records = (
@@ -166,12 +167,9 @@ def get_recent_trend(db: Session, user_id: int, days: int = 30) -> list[dict]:
     return result
 
 
-def get_current_streak(db: Session, user_id: int) -> int:
-    """从今天往前数连续打卡天数（一次查询，避免逐日 N+1）。
-
-    今天没打卡时，允许从昨天开始算；昨天也没有则为 0。
-    """
-    today = date.today()
+def get_streak_info(db: Session, user_id: int) -> tuple[int, date | None]:
+    """返回 (当前连续天数, 本轮连续段的起始自然日)。"""
+    today = today_local()
     rows = (
         db.query(MoodCheckin.check_date)
         .filter(MoodCheckin.user_id == user_id)
@@ -180,11 +178,15 @@ def get_current_streak(db: Session, user_id: int) -> int:
     )
     dates = {row[0] for row in rows}
     if not dates:
-        return 0
-
+        return 0, None
     d = today if today in dates else today - timedelta(days=1)
-    streak = 0
-    while d in dates:
-        streak += 1
-        d -= timedelta(days=1)
-    return streak
+    if d not in dates:
+        return 0, None
+    start = d
+    while start - timedelta(days=1) in dates:
+        start -= timedelta(days=1)
+    return (d - start).days + 1, start
+
+
+def get_current_streak(db: Session, user_id: int) -> int:
+    return get_streak_info(db, user_id)[0]

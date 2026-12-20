@@ -13,6 +13,7 @@ class MusicOut(BaseModel):
     category: str = "classic"
     duration: float
     tags: list[str]
+    playable: bool = True
 
 
 class ListenCompleteIn(BaseModel):

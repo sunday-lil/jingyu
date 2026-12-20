@@ -86,6 +86,10 @@ const fetchMusics = async () => {
 // 选中并播放
 const playIndex = (idx) => {
   if (idx < 0 || idx >= musics.value.length) return
+  if (musics.value[idx]?.playable === false) {
+    showToast('这首曲目音频准备中，先听一首已经上线的吧')
+    return
+  }
   currentIndex.value = idx
   listenReported.value = false
   const audio = audioEl.value
@@ -122,16 +126,24 @@ const togglePlay = () => {
 }
 
 // 上一首 / 下一首（循环）
+const findPlayable = (step) => {
+  if (!musics.value.length) return -1
+  let idx = currentIndex.value
+  for (let n = 0; n < musics.value.length; n++) {
+    idx = (idx + step + musics.value.length) % musics.value.length
+    if (musics.value[idx]?.playable !== false) return idx
+  }
+  return -1
+}
 const playPrev = () => {
-  if (musics.value.length === 0) return
-  const idx =
-    currentIndex.value <= 0 ? musics.value.length - 1 : currentIndex.value - 1
-  playIndex(idx)
+  const idx = findPlayable(-1)
+  if (idx >= 0) playIndex(idx)
+  else showToast('目前没有可播放的曲目')
 }
 const playNext = () => {
-  if (musics.value.length === 0) return
-  const idx = (currentIndex.value + 1) % musics.value.length
-  playIndex(idx)
+  const idx = findPlayable(1)
+  if (idx >= 0) playIndex(idx)
+  else showToast('目前没有可播放的曲目')
 }
 
 // 播放进度更新
@@ -277,7 +289,7 @@ onBeforeUnmount(() => {
           v-for="(m, idx) in musics"
           :key="m.id"
           class="track-item"
-          :class="{ 'is-active': idx === currentIndex }"
+          :class="{ 'is-active': idx === currentIndex, 'is-disabled': m.playable === false }"
           @click="playIndex(idx)"
         >
           <div class="track-item__index">
@@ -285,7 +297,7 @@ onBeforeUnmount(() => {
             <span v-else>{{ String(idx + 1).padStart(2, '0') }}</span>
           </div>
           <div class="track-item__main">
-            <div class="track-item__title">{{ m.title }}</div>
+            <div class="track-item__title">{{ m.title }}<span v-if="m.playable === false" class="track-item__pending"> · 音频准备中</span></div>
             <div class="track-item__tags">
               <span v-for="t in (m.tags || [])" :key="t" class="track-tag">{{ t }}</span>
             </div>

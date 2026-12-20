@@ -111,6 +111,13 @@ def _migrate_legacy_columns() -> None:
                     "ALTER TABLE diaries ADD COLUMN content TEXT NOT NULL DEFAULT ''"
                 ))
                 logger.info("[MIGRATE] diaries.content 已添加（明文，v2.3）")
+            if "operation_id" not in d_cols:
+                conn.execute(text("ALTER TABLE diaries ADD COLUMN operation_id VARCHAR(80)"))
+                logger.info("[MIGRATE] diaries.operation_id 已添加（v2.6.7）")
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_diary_user_op ON diaries(user_id, operation_id) "
+                "WHERE operation_id IS NOT NULL"
+            ))
             # send_to_ai_hole 是 v2.6.0 前的遗留列，保留映射只为兼容老库 NOT NULL
             # content_encrypted 老库是 NOT NULL，放宽为 NULL 兼容新数据不写密文
             if "content_encrypted" in d_cols:
@@ -168,6 +175,16 @@ def _migrate_legacy_columns() -> None:
                     "（%d 行，v2.4.8）",
                     result.rowcount,
                 )
+
+    # user_flowers 表（v2.6.7：乐观版本，防并发浇水丢失更新）
+    if insp.has_table("user_flowers"):
+        f_cols = {c["name"] for c in insp.get_columns("user_flowers")}
+        with engine.begin() as conn:
+            if "version" not in f_cols:
+                conn.execute(text(
+                    "ALTER TABLE user_flowers ADD COLUMN version INTEGER NOT NULL DEFAULT 0"
+                ))
+                logger.info("[MIGRATE] user_flowers.version 已添加（v2.6.7）")
 
     # mood_checkins 表
     # v2.4：移除 user_id+check_date 唯一约束（支持一天多条心情）

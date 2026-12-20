@@ -8,10 +8,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.database import get_db
 from app.deps import get_current_user
 from app.models.user import User
+from app.models.diary import Diary
 from app.schemas.diary import (
     DiaryCreateIn,
     EncouragementIn,
@@ -42,17 +44,41 @@ def create_my_diary(
     - is_public=True：放入漂流瓶，公开可见，允许评论。
     - is_public=False：埋进时光胶囊，仅自己可见。
     """
-    diary = create_diary(
-        db, user,
-        content=body.content,
-        mood_type=body.mood_type,
-        is_public=body.is_public,
-    )
+    def _existing_by_op():
+        if not body.operation_id:
+            return None
+        return (
+            db.query(Diary)
+            .filter(Diary.user_id == user.id, Diary.operation_id == body.operation_id)
+            .first()
+        )
 
-    # 写日记发 +2 露水（达到每日上限时 granted_energy 为 0）
-    energy_record = grant_energy(db, user, amount=2, source="write_diary", note="写日记")
-    achievement = check_achievements(db, user)
-    db.commit()
+    existing = _existing_by_op()
+    if existing is not None:
+        total = db.query(User.total_energy).filter(User.id == user.id).scalar()
+        return {"id": existing.id, "created_at": existing.created_at.isoformat() if existing.created_at else None,
+                "granted_energy": 0, "new_total_energy": total, "new_leaves": 0,
+                "leaves_balance": db.query(User.leaves).filter(User.id == user.id).scalar() or 0,
+                "new_badges": [], "idempotent_replay": True}
+    try:
+        diary = create_diary(
+            db, user, content=body.content, mood_type=body.mood_type,
+            is_public=body.is_public, operation_id=body.operation_id,
+        )
+        # 写日记发 +2 露水（达到每日上限时 granted_energy 为 0）
+        energy_record = grant_energy(db, user, amount=2, source="write_diary", note="写日记")
+        achievement = check_achievements(db, user)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = _existing_by_op()
+        if existing is None:
+            raise
+        total = db.query(User.total_energy).filter(User.id == user.id).scalar()
+        return {"id": existing.id, "created_at": existing.created_at.isoformat() if existing.created_at else None,
+                "granted_energy": 0, "new_total_energy": total, "new_leaves": 0,
+                "leaves_balance": db.query(User.leaves).filter(User.id == user.id).scalar() or 0,
+                "new_badges": [], "idempotent_replay": True}
     new_total = db.query(User.total_energy).filter(User.id == user.id).scalar()
 
     return {
@@ -60,10 +86,10 @@ def create_my_diary(
         "created_at": diary.created_at.isoformat() if diary.created_at else None,
         "granted_energy": 2 if energy_record else 0,
         "new_total_energy": new_total,
-        # v2.4.2：附加资源变动信息
         "new_leaves": achievement.get("new_leaves", 0),
         "leaves_balance": achievement.get("leaves_balance", 0),
         "new_badges": achievement.get("new_badges", []),
+        "idempotent_replay": False,
     }
 
 
@@ -159,6 +185,13 @@ def pick_random(
     result = pick_random_bottle(db, user)
     if result is None:
         raise HTTPException(status_code=404, detail="海面上暂时没有瓶子")
+    achievement = check_achievements(db, user)
+    db.commit()
+    result.update({
+        "new_leaves": achievement.get("new_leaves", 0),
+        "leaves_balance": achievement.get("leaves_balance", 0),
+        "new_badges": achievement.get("new_badges", []),
+    })
     return result
 
 

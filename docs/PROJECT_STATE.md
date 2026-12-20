@@ -1,6 +1,6 @@
 # 项目现状快照
 
-> 当前版本：**v2.6.6**（2026-12-05）
+> 当前版本：**v2.6.7**（2026-12-20）
 > 本文件只回答「现在是什么状态、能不能跑、还剩什么问题」。版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 1. 总体状态
@@ -10,7 +10,7 @@
 | 可运行 | ✅ | `python start.py`（生产模式，FastAPI :5000）；`python start.py --dev`（Vite :5000 + FastAPI :5001） |
 | 前端构建 | ✅ | `static/dist/` 已构建；改 `frontend/src/` 后必须重新 `npm run build` |
 | 后端 | ✅ | FastAPI + SQLAlchemy + SQLite，约 3k 行 Python |
-| 数据库 | ✅ | `data/healing.db`，12 张表，启动自动建表 + 轻量迁移 + 种子 |
+| 数据库 | ✅ | `data/healing.db`，14 张表，启动自动建表 + 轻量迁移 + 种子 |
 | 前端 | ✅ | Vue 3 SPA，17 条业务路由 + 旧书签重定向 + 404，18 个 `.vue` 视图 |
 | AI（可选） | ✅ | 3 个场景：漂流瓶鼓励语 / 情绪日历治愈语 / 音乐推荐；树洞对话已删除 |
 | 身心调理 | ✅ | 问题输入 → 曲 / 八段锦 / 香囊 / 手串 / 食疗；八段锦跟练打卡 +1 露水/日 |
@@ -19,7 +19,7 @@
 | 测试 | ❌ | 无 pytest 套件，依赖手工冒烟 + 浏览器验证 |
 | HTTPS | ❌ | 本地 HTTP；生产需 Nginx + Let's Encrypt |
 
-> **本机环境验证（2026-12-05）**：Python 3.15.2 / Node 26.13.1 / npm 11.20.0；`python -m compileall app`、`npm run build`、`python start.py restart` / `python start.py stop`、浏览器 smoke（首页/音乐/调理/登录/忘记密码/404）均通过，`logs/healing.log` 无 ERROR。
+> **本机环境验证（2026-12-20）**：Python 3.15.2 / Node 26.13.1 / npm 11.20.0；`python -m compileall app`、`npm run build`、`python start.py restart` / `python start.py stop`、浏览器 smoke（首页/音乐/调理/登录/忘记密码/404）均通过，`logs/healing.log` 无 ERROR。
 
 ## 2. 模块矩阵
 
