@@ -30,8 +30,8 @@ try:
         assert pg.locator('input[type=radio][value=private]').is_checked()
         pg.locator('textarea.content-area').fill('UI 默认私密测试')
         pg.get_by_role('button',name='🔒 保存私密日记').click()
-        pg.wait_for_url('**/diary',timeout=5000); pg.wait_for_timeout(500)
-        assert 'UI 默认私密测试' in pg.locator('body').inner_text()
+        pg.wait_for_url('**/diary',timeout=5000)
+        pg.get_by_text('UI 默认私密测试').first.wait_for(timeout=5000)
         # J02 public cancel then private save
         pg.goto(BASE+'/diary/write',wait_until='networkidle')
         pg.locator('textarea.content-area').fill('UI 取消公开测试')
