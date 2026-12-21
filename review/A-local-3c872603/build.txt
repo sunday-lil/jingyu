@@ -1,0 +1,63 @@
+
+> jingyu-frontend@2.0.0 build
+> vite build
+
+vite v5.4.21 building for production...
+transforming...
+✓ 220 modules transformed.
+rendering chunks...
+computing gzip size...
+../static/dist/index.html                                2.92 kB │ gzip:   1.29 kB
+../static/dist/assets/NotFoundView-BkKmBMru.css          0.52 kB │ gzip:   0.29 kB
+../static/dist/assets/RecoveryCodeModal-B14098rY.css     1.42 kB │ gzip:   0.64 kB
+../static/dist/assets/RegisterView-BpQhN4D8.css          1.82 kB │ gzip:   0.68 kB
+../static/dist/assets/LoginView-_Nr5BXIA.css             2.00 kB │ gzip:   0.74 kB
+../static/dist/assets/ForgotPasswordView-DsbjCcz3.css    2.07 kB │ gzip:   0.80 kB
+../static/dist/assets/HeroScene-CXG8sX7Q.css             2.20 kB │ gzip:   0.80 kB
+../static/dist/assets/FlowerField-DPP1b0h5.css           2.29 kB │ gzip:   0.86 kB
+../static/dist/assets/AudioVisualizer-Bkybn6uY.css       2.53 kB │ gzip:   0.96 kB
+../static/dist/assets/SceneControls-CHAOW9SZ.css         3.62 kB │ gzip:   1.08 kB
+../static/dist/assets/DiaryWriteView-21MTf5dq.css        4.24 kB │ gzip:   1.33 kB
+../static/dist/assets/NotificationsView-A_EPx-gg.css     4.30 kB │ gzip:   1.33 kB
+../static/dist/assets/TherapyView-C_s1bkl1.css           4.31 kB │ gzip:   1.18 kB
+../static/dist/assets/CapsuleView--VKtj-u_.css           4.56 kB │ gzip:   1.42 kB
+../static/dist/assets/MusicListView-DzOD6IKi.css         4.63 kB │ gzip:   1.30 kB
+../static/dist/assets/PickBottleView-DJuBBtcb.css        5.61 kB │ gzip:   1.57 kB
+../static/dist/assets/MusicDetailView-BzHdZZCj.css       6.29 kB │ gzip:   1.62 kB
+../static/dist/assets/ShopView-CqEly8Lw.css              6.76 kB │ gzip:   1.69 kB
+../static/dist/assets/MusicWesternView-CCecGUdd.css      6.90 kB │ gzip:   1.80 kB
+../static/dist/assets/DiaryListView-B1U9MwtO.css         8.16 kB │ gzip:   2.02 kB
+../static/dist/assets/HomeView-DadxFzTB.css              9.24 kB │ gzip:   2.20 kB
+../static/dist/assets/GardenView-B7nnE13u.css            9.28 kB │ gzip:   2.00 kB
+../static/dist/assets/ProfileView-Bb35drq7.css          13.03 kB │ gzip:   2.57 kB
+../static/dist/assets/MoodCalendarView-Bg9gpRdU.css     13.24 kB │ gzip:   2.59 kB
+../static/dist/assets/index-TDpo-0ig.css                21.52 kB │ gzip:   4.94 kB
+../static/dist/assets/NotFoundView-DZ01U-BC.js           0.59 kB │ gzip:   0.49 kB
+../static/dist/assets/RecoveryCodeModal-D4U3Wvc-.js      1.56 kB │ gzip:   1.09 kB
+../static/dist/assets/islandGuide-BMFTO717.js            1.87 kB │ gzip:   2.40 kB
+../static/dist/assets/RegisterView-tGWs0yn-.js           2.44 kB │ gzip:   1.46 kB
+../static/dist/assets/LoginView-DUPdBO0g.js              2.51 kB │ gzip:   1.41 kB
+../static/dist/assets/ForgotPasswordView-XWT6g3ML.js     3.17 kB │ gzip:   1.75 kB
+../static/dist/assets/MusicListView-DJBEty2S.js          3.26 kB │ gzip:   2.11 kB
+../static/dist/assets/NotificationsView-BV5x1mHZ.js      4.17 kB │ gzip:   2.15 kB
+../static/dist/assets/SceneControls-CHl_REOf.js          4.50 kB │ gzip:   1.95 kB
+../static/dist/assets/CapsuleView-NeiG3o_B.js            5.37 kB │ gzip:   2.69 kB
+../static/dist/assets/HomeView-BP2lQC0K.js               5.73 kB │ gzip:   3.19 kB
+../static/dist/assets/DiaryWriteView-C16Ocr3W.js         6.34 kB │ gzip:   3.20 kB
+../static/dist/assets/ShopView-BWAeZyIf.js               6.38 kB │ gzip:   3.06 kB
+../static/dist/assets/MusicDetailView-BAwQt3Xp.js        6.74 kB │ gzip:   3.31 kB
+../static/dist/assets/DiaryListView-DJWeKdvf.js          6.82 kB │ gzip:   2.99 kB
+../static/dist/assets/PickBottleView-t1ET_nY2.js         7.01 kB │ gzip:   3.42 kB
+../static/dist/assets/MusicWesternView-YZj3KDfy.js       7.38 kB │ gzip:   3.58 kB
+../static/dist/assets/AudioVisualizer-CmDqQnat.js        7.48 kB │ gzip:   3.47 kB
+../static/dist/assets/TherapyView-D7vKfc6x.js            7.67 kB │ gzip:   4.01 kB
+../static/dist/assets/GardenView-C7jO_WyB.js             9.69 kB │ gzip:   4.17 kB
+../static/dist/assets/FlowerField-DtlD-D2Q.js           10.46 kB │ gzip:   4.73 kB
+../static/dist/assets/ProfileView-DIEIPLGu.js           12.91 kB │ gzip:   5.09 kB
+../static/dist/assets/MoodCalendarView-BI7reyum.js      13.21 kB │ gzip:   5.18 kB
+../static/dist/assets/HeroScene-DYNJX9x3.js             14.25 kB │ gzip:   6.01 kB
+../static/dist/assets/gsap-vendor-SFc2wnMY.js           70.44 kB │ gzip:  27.81 kB
+../static/dist/assets/vue-vendor-Ds9zZu83.js           110.85 kB │ gzip:  43.29 kB
+../static/dist/assets/index-WVnG2PIH.js                171.39 kB │ gzip:  65.32 kB
+../static/dist/assets/three-vendor-Bo_iZioo.js         719.84 kB │ gzip: 184.01 kB
+✓ built in 2.49s
