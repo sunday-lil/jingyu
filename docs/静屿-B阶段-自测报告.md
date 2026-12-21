@@ -1,0 +1,76 @@
+# 静屿 B 阶段（v2.7.0）自测报告
+
+**基线**：A 阶段验收通过的 `cbd4421`（本地验收 + GitHub Actions 四项 CI 绿）。  
+**B 阶段最终提交**：`0562174 feat(player): add global single player for B02`。  
+**原则**：本报告是开发自测，不是独立验收结论；正式上线仍需另行审批。
+
+## 已落地范围
+
+### B01 统一导航
+- 导航按 route name 声明，移动底栏固定「首页｜听曲｜日记｜心情｜更多」。
+- 更多抽屉含我的、花田、花坊、身心调理；支持焦点进入/归还、Esc、遮罩、路由关闭、Tab 循环、唯一当前项。
+- 桌面/平板保留七个业务目的地；首页品牌链接可高亮。
+- 证据：`tests/e2e/b_ui_smoke.py`（320/390/768/1440 四宽度）。
+
+### B02 全站单一播放器
+- `frontend/src/player/controller.js` 单例创建全局隐藏 `<audio id="jingyu-global-audio">` 与共享 Web Audio 图。
+- `frontend/src/stores/player.js` 管理可序列化状态、队列、最近记录、收藏、播放位置、音量、模式、定时、播放区间结算。
+- `GlobalPlayer.vue` 常驻应用壳：播放/暂停、上一首/下一首、进度、音量、模式切换、定时 15/30/60 分钟/播完本首、收藏与关闭。
+- 琴音详情、西洋曲、身心调理均改为向 store 派发意图，页面离开不销毁音频；可视化复用共享 analyser。
+- 播放位置每 15 秒及暂停保存，刷新仅显示“继续上次播放”，不自动出声；退出/切换账号清理个人队列、进度与收藏缓存。
+- 定时按真实截止时间计算，暂停也计时，最后 8 秒淡出，取消恢复原始音量，休眠后过期不补播。
+- 听曲结算按自然播放区间并集 ≥0.9，快进跳过不累计、回放重叠不重复；失败有限重试，游客不弹登录墙。
+- 证据：`tests/e2e/b_player_smoke.py`（单一 audio、跨路由保持播放、下一首、定时 UI、关闭清理）。
+
+### B03 服务端草稿
+- 新增 `diary_drafts` 表；列表/创建/版本化更新/丢弃接口；`revision` 乐观锁 409；按用户隔离。
+- 草稿保存不发奖励/不涨成就；从草稿提交成功后同事务清理，重放不重复发奖。
+- 写作页停输 1.5 秒保存、最长 10 秒合并、单飞写请求、失败显示未同步、刷新显示继续/新建，提交后不复活草稿。
+- 证据：`tests/test_b_drafts.py`、`tests/e2e/b_draft_smoke.py`。
+
+### B04 回收站
+- `diaries.deleted_at` 轻量迁移；删除改为移入回收站（30 天可恢复）。
+- 移入后立即退出公开池，列表/详情/统计/成就/后台同步排除；恢复一律仅自己可见、不发奖。
+- `GET /api/diary/trash`、`POST /api/diary/{id}/restore`、`DELETE /api/diary/trash`；过期内容不返回正文。
+- 新增 `/diary/trash` 页面、恢复与带确认清空。
+- 证据：`tests/test_b_trash.py`。
+
+### B05 未来信
+- `diaries` 增加 `kind/title/unlock_at/opened_at/revision` 迁移与旧数据语义回填。
+- `POST /api/diary` 支持 `kind/title/unlock_at`；`PATCH /api/diary/{id}` 乐观编辑；`POST /{id}/open` 到期开启；`POST /{id}/extract` 取出为私密。
+- 未开启未来信在列表/详情/回收站不返回正文；到期前开启 409 并给解封时间；重复开启幂等。
+- 写作页支持 7/30/100 天/一年后/自定义时间；胶囊页显示封存状态、开启与取出。
+- 证据：`tests/test_b_future_letters.py`、`tests/e2e/b_future_smoke.py`。
+
+### B06 通知
+- `notifications` 增加 `event/object_type/object_id/round` 迁移与唯一约束。
+- 未来信到期在通知列表/未读/主动开启时幂等补发；跨停机恢复首次刷新仍只一条；不携带正文。
+- 主动开启自动标记对应通知已读；目标回收站/删除时 `available=false` 且显示“内容已不可用”。
+- 单条/全部已读返回最新未读数；前端命令事件同步铃铛；隐藏页暂停轮询，回前台刷新。
+- 证据：`tests/test_b_notifications.py`。
+
+## 本轮验证命令与结果
+
+```text
+python -m pytest -q tests
+→ 34 passed（隔离临时 SQLite；告警为 FastAPI/Starlette Python 3.16 deprecation）
+
+cd frontend && npm run build
+→ built successfully
+
+python tests/e2e/a_ui_smoke.py       → UI_SMOKE_OK errs=[]
+python tests/e2e/b_ui_smoke.py       → B_UI_SMOKE_OK
+python tests/e2e/b_draft_smoke.py    → B_DRAFT_SMOKE_OK
+python tests/e2e/b_future_smoke.py   → B_FUTURE_SMOKE_OK
+python tests/e2e/b_player_smoke.py   → B_PLAYER_SMOKE_OK
+```
+
+GitHub Actions run **50739553077** 在 `0562174` 上 `backend/frontend/e2e/windows` 四个 job 全部 `success`。
+
+## 已知限制（不冒充已完成独立验收）
+
+- B 阶段尚未由独立验收人按手册 §9 的 B11–B61 全矩阵逐条签署；本轮是开发实现 + 自动化自测 + CI。
+- B02 定时器跨真实设备休眠、真实手机锁屏 Media Session、蓝牙/来电/耳机断开未做实机验证；播放区间与定时目前由 store 逻辑与 smoke 覆盖，未做全量人工听感。
+- B05/B06 的跨物理主机时区、真实通知权限/桌面预览未实机验证；服务端时间由 `app.utils.timeutil` 统一 UTC/上海日。
+- 现有 SQLite 迁移在旧库上运行前仍应先备份；正式部署与数据覆盖另需审批。
+- B 阶段后续如有独立验收意见，按实际报告返工，不因本报告自动视为通过。
