@@ -4,6 +4,7 @@ v2.3：日记改明文。
 v2.6.4：is_public=False 统一进入「时光胶囊」，入口在日记海岸内。
 """
 
+from datetime import datetime
 from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -15,6 +16,11 @@ class DiaryCreateIn(BaseModel):
     is_public: bool = Field(False, description="True=放入漂流瓶（公开）；False=埋进时光胶囊（仅自己可见）")
     operation_id: Optional[str] = Field(None, max_length=80, description="客户端幂等操作号")
     draft_id: Optional[int] = Field(None, ge=1, description="从服务端草稿提交时附带，成功后删除该草稿")
+    kind: Optional[Literal["note", "bottle", "capsule"]] = Field(
+        None, description="B05：note=普通私密，bottle=公开漂流瓶，capsule=未来信（封存至 unlock_at）"
+    )
+    title: Optional[str] = Field(None, max_length=100, description="可选标题；未来信未开启时也可展示")
+    unlock_at: Optional[datetime] = Field(None, description="未来信解封时间（ISO8601）；按 UTC 存库")
 
     @model_validator(mode="before")
     @classmethod
@@ -32,6 +38,28 @@ class DiaryCreateIn(BaseModel):
         return value
 
 
+class DiaryUpdateIn(BaseModel):
+    revision: int = Field(..., ge=1)
+    content: Optional[str] = Field(None, min_length=1, max_length=5000)
+    title: Optional[str] = Field(None, max_length=100)
+    is_public: Optional[bool] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def strip_content_before_length_check(cls, data):
+        if isinstance(data, dict) and isinstance(data.get("content"), str):
+            data = {**data, "content": data["content"].strip()}
+        return data
+
+
+class DiaryOpenIn(BaseModel):
+    operation_id: Optional[str] = Field(None, max_length=80)
+
+
+class DiaryExtractIn(BaseModel):
+    revision: int = Field(..., ge=1)
+
+
 class DiaryOut(BaseModel):
     """日记详情（明文，仅本人查看自己的 / 拾取公开漂流瓶时返回）。"""
     id: int
@@ -45,7 +73,7 @@ class DiaryOut(BaseModel):
 
 class DiaryDraftIn(BaseModel):
     content: str = Field(..., min_length=1, max_length=5000)
-    mode: Literal["private", "capsule", "bottle"] = "private"
+    mode: Literal["private", "capsule", "bottle", "future"] = "private"
 
 
 class DiaryDraftUpdateIn(DiaryDraftIn):

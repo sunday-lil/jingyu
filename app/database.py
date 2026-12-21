@@ -120,6 +120,21 @@ def _migrate_legacy_columns() -> None:
             if "deleted_at" not in d_cols:
                 conn.execute(text("ALTER TABLE diaries ADD COLUMN deleted_at DATETIME"))
                 logger.info("[MIGRATE] diaries.deleted_at 已添加（v2.7.0 B04 回收站）")
+            if "kind" not in d_cols:
+                conn.execute(text(
+                    "ALTER TABLE diaries ADD COLUMN kind VARCHAR(20) NOT NULL DEFAULT 'note'"
+                ))
+                # 旧数据语义：公开→bottle，私密→note；旧私密仍可立即阅读，不提前封存。
+                conn.execute(text("UPDATE diaries SET kind = 'bottle' WHERE is_public = 1"))
+                logger.info("[MIGRATE] diaries.kind 已添加并回填（v2.7.0 B05）")
+            if "title" not in d_cols:
+                conn.execute(text("ALTER TABLE diaries ADD COLUMN title VARCHAR(100)"))
+            if "unlock_at" not in d_cols:
+                conn.execute(text("ALTER TABLE diaries ADD COLUMN unlock_at DATETIME"))
+            if "opened_at" not in d_cols:
+                conn.execute(text("ALTER TABLE diaries ADD COLUMN opened_at DATETIME"))
+            if "revision" not in d_cols:
+                conn.execute(text("ALTER TABLE diaries ADD COLUMN revision INTEGER NOT NULL DEFAULT 1"))
             conn.execute(text(
                 "CREATE UNIQUE INDEX IF NOT EXISTS uq_diary_user_op ON diaries(user_id, operation_id) "
                 "WHERE operation_id IS NOT NULL"

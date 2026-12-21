@@ -30,6 +30,11 @@ class Diary(Base):
     content_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     mood_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     is_public: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="note")
+    title: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    unlock_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     operation_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
     # 遗留列：v2.6.0 前用于「同步树洞」，现在不再读取；保留映射只为兼容老库 NOT NULL
     send_to_ai_hole: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

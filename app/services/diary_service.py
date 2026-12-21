@@ -48,6 +48,37 @@ def _purge_expired_trash(db: Session, user_id: int, now: datetime) -> int:
     return len(expired)
 
 
+def diary_kind(diary: Diary) -> str:
+    """兼容未迁移的 ORM 对象；公开旧数据视为 bottle。"""
+    if diary.kind in ("note", "bottle", "capsule"):
+        return diary.kind
+    return "bottle" if diary.is_public else "note"
+
+
+def diary_sealed(diary: Diary, now: datetime) -> bool:
+    return (
+        diary_kind(diary) == "capsule"
+        and diary.unlock_at is not None
+        and now < diary.unlock_at
+    )
+
+
+def diary_status(diary: Diary, now: datetime) -> str:
+    if diary.deleted_at is not None:
+        return "trashed"
+    kind = diary_kind(diary)
+    if kind == "capsule":
+        if diary_sealed(diary, now):
+            return "sealed"
+        return "opened" if diary.opened_at is not None else "ready"
+    return kind
+
+
+def diary_content_visible(diary: Diary, now: datetime) -> bool:
+    """未来信在真正开启前不通过任何列表/详情响应返回正文。"""
+    return not (diary_kind(diary) == "capsule" and diary.opened_at is None)
+
+
 # ─────────────────────────────────────────────────────────────
 # 创建
 # ─────────────────────────────────────────────────────────────
@@ -59,6 +90,9 @@ def create_diary(
     mood_type: Optional[str] = None,
     is_public: bool = False,
     operation_id: Optional[str] = None,
+    kind: str | None = None,
+    title: str | None = None,
+    unlock_at: datetime | None = None,
 ) -> Diary:
     """写入一条日记（明文）。
 
@@ -71,6 +105,9 @@ def create_diary(
         content_encrypted="",  # 老库 NOT NULL 兼容占位，新代码不使用
         mood_type=mood_type,
         is_public=is_public,
+        kind=kind or ("bottle" if is_public else "note"),
+        title=title or None,
+        unlock_at=unlock_at,
         operation_id=operation_id,
         created_at=timeutil.now_utc_naive(),
         send_to_ai_hole=False,  # 遗留列，固定 False
@@ -125,6 +162,8 @@ def move_diary_to_trash(db: Session, user: User, diary_id: int) -> Diary:
         diary.deleted_at = timeutil.now_utc_naive()
         # 移入回收站立即退出公开池；恢复时也保持仅自己可见。
         diary.is_public = False
+        if diary.kind == "bottle":
+            diary.kind = "note"
         db.flush()
     return diary
 
@@ -158,6 +197,8 @@ def restore_from_trash(db: Session, user: User, diary_id: int) -> Diary:
         raise HTTPException(status_code=410, detail="已超过 30 天保留期，无法恢复")
     diary.deleted_at = None
     diary.is_public = False
+    if diary.kind == "bottle":
+        diary.kind = "note"
     db.flush()
     return diary
 

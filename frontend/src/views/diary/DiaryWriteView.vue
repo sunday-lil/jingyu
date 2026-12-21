@@ -34,6 +34,36 @@ let draftRevision = 0
 // - bottle: 放入漂流瓶（公开可见，允许评论）
 // - capsule: 埋进时光胶囊（埋在树下，仅自己可见）
 const publishChoice = ref((route.query.mode === 'capsule' || route.query.mode === 'corner') ? 'capsule' : 'private')
+const title = ref('')
+const unlockPreset = ref('7')
+const customUnlock = ref('')
+
+const addOneYear = (date) => {
+  const target = new Date(date)
+  const month = target.getMonth()
+  const day = target.getDate()
+  target.setFullYear(target.getFullYear() + 1)
+  // 2 月 29 日加一年落到次年 2 月末，不溢出到 3 月。
+  if (month === 1 && day === 29) target.setDate(28)
+  return target
+}
+const unlockDate = computed(() => {
+  if (publishChoice.value !== 'future') return null
+  if (unlockPreset.value === 'custom') {
+    const d = customUnlock.value ? new Date(customUnlock.value) : null
+    return d && !isNaN(d.getTime()) ? d : null
+  }
+  const d = new Date()
+  d.setHours(9, 0, 0, 0)
+  if (unlockPreset.value === 'year') return addOneYear(d)
+  d.setDate(d.getDate() + Number(unlockPreset.value))
+  return d
+})
+const unlockPreview = computed(() => {
+  const d = unlockDate.value
+  if (!d) return '请选择未来的解封日期'
+  return `${d.getFullYear()}年${String(d.getMonth() + 1).padStart(2, '0')}月${String(d.getDate()).padStart(2, '0')}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}（本地时间）`
+})
 
 // 简易 toast
 const toastVisible = ref(false)
@@ -103,6 +133,7 @@ const startNewDraft = () => {
   draftRevision = 0
   content.value = ''
   publishChoice.value = (route.query.mode === 'capsule' || route.query.mode === 'corner') ? 'capsule' : 'private'
+  title.value = ''
   draftStatus.value = 'idle'
   lastSavedAt.value = ''
   dirtySince = 0
@@ -205,6 +236,17 @@ const handleSubmit = async () => {
   while (savingDraft) await new Promise(resolve => setTimeout(resolve, 30))
   const isPublic = publishChoice.value === 'bottle'
   const isCapsule = publishChoice.value === 'capsule'
+  const isFuture = publishChoice.value === 'future'
+  if (isFuture) {
+    if (!unlockDate.value) {
+      showToast('请选择解封日期和时间')
+      return
+    }
+    if (unlockDate.value.getTime() <= Date.now()) {
+      showToast('解封时间必须晚于现在')
+      return
+    }
+  }
   if (isPublic && !window.confirm('公开后其他登录用户可能随机读到全文并留言。请移除姓名、联系方式等个人信息。确认公开这篇日记吗？')) {
     return
   }
@@ -220,6 +262,7 @@ const handleSubmit = async () => {
       is_public: isPublic,
       operation_id: submittedOp,
       draft_id: submittedDraftId,
+      ...(isFuture ? { kind: 'capsule', title: title.value.trim() || null, unlock_at: unlockDate.value.toISOString() } : {}),
     })
     if (res?.is_public !== undefined && res.is_public !== isPublic) {
       throw new Error('保存结果与所选可见性不一致，请刷新核对')
@@ -255,6 +298,8 @@ const handleSubmit = async () => {
       showToast(badgeTexts.join('  '))
     } else if (isPublic) {
       showToast('日记已放入海中 🌊')
+    } else if (isFuture) {
+      showToast('未来信已封存，到期后才能开启 🕰')
     } else if (isCapsule) {
       showToast('胶囊已埋进树下 🌳')
     } else {
@@ -262,6 +307,7 @@ const handleSubmit = async () => {
     }
     setTimeout(() => {
       if (isCapsule) router.push('/diary/capsule?buried=1')
+      else if (isFuture) router.push('/diary/capsule')
       else router.push('/diary')
     }, 700)
   } catch (e) {
@@ -348,6 +394,7 @@ onBeforeUnmount(() => {
       <!-- 日记内容（明文，无 emoji 选择，无密码加密） -->
       <div class="form-group">
         <label class="form-label">日记内容</label>
+        <input v-model="title" class="form-input future-title" maxlength="100" placeholder="标题（可选，未来信未开启时只显示标题与日期）">
         <textarea
           v-model="content"
           class="form-input content-area"
@@ -415,12 +462,40 @@ onBeforeUnmount(() => {
               <span class="publish-option__desc">埋在树下 · 仅自己可见，等时间替你保管</span>
             </span>
           </label>
+          <label
+            class="publish-option"
+            :class="{ 'is-active': publishChoice === 'future' }"
+          >
+            <input
+              type="radio"
+              v-model="publishChoice"
+              value="future"
+              :disabled="submitting"
+              class="publish-option__radio"
+            >
+            <span class="publish-option__icon">🕰</span>
+            <span class="publish-option__body">
+              <span class="publish-option__title">写给未来的信</span>
+              <span class="publish-option__desc">封存到指定日期 · 到期前服务端不返回正文</span>
+            </span>
+          </label>
+        </div>
+        <div v-if="publishChoice === 'future'" class="future-schedule">
+          <div class="future-schedule__presets">
+            <button type="button" class="btn btn--ghost" :class="{ 'is-active': unlockPreset === '7' }" @click="unlockPreset = '7'">7 天后</button>
+            <button type="button" class="btn btn--ghost" :class="{ 'is-active': unlockPreset === '30' }" @click="unlockPreset = '30'">30 天后</button>
+            <button type="button" class="btn btn--ghost" :class="{ 'is-active': unlockPreset === '100' }" @click="unlockPreset = '100'">100 天后</button>
+            <button type="button" class="btn btn--ghost" :class="{ 'is-active': unlockPreset === 'year' }" @click="unlockPreset = 'year'">一年后</button>
+            <button type="button" class="btn btn--ghost" :class="{ 'is-active': unlockPreset === 'custom' }" @click="unlockPreset = 'custom'">自定义</button>
+          </div>
+          <input v-if="unlockPreset === 'custom'" v-model="customUnlock" type="datetime-local" class="form-input" aria-label="自定义解封时间">
+          <p class="future-schedule__preview">预计解封：{{ unlockPreview }}。封存后到期前不可阅读；到期后需手动开启。</p>
         </div>
       </div>
 
       <!-- 提交 -->
       <button class="btn btn--primary submit-btn" :disabled="submitting" @click="handleSubmit">
-        {{ submitting ? '正在保存…' : (publishChoice === 'bottle' ? '🌊 放入海中' : (publishChoice === 'capsule' ? '🌳 埋进树下' : '🔒 保存私密日记')) }}
+        {{ submitting ? '正在保存…' : (publishChoice === 'bottle' ? '🌊 放入海中' : (publishChoice === 'capsule' ? '🌳 埋进树下' : (publishChoice === 'future' ? '🕰 封存未来信' : '🔒 保存私密日记'))) }}
       </button>
     </div>
 
@@ -645,6 +720,11 @@ onBeforeUnmount(() => {
 .draft-prompt h2 { margin: 0 0 10px; color: var(--color-text-primary); }
 .draft-prompt p { color: var(--color-text-muted); line-height: 1.7; }
 .draft-prompt__actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+.future-title { margin-bottom: 10px; }
+.future-schedule { margin-top: 14px; padding: 14px; border-radius: 14px; background: rgba(184,165,144,.1); }
+.future-schedule__presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.future-schedule__presets .is-active { border-color: var(--color-accent-dark); color: var(--color-accent-dark); }
+.future-schedule__preview { margin: 10px 0 0; color: var(--color-text-muted); font-size: 13px; line-height: 1.7; }
 
 /* ── 移动端（≤768px）：差异化布局 ── */
 @media (max-width: 768px) {

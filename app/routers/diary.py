@@ -6,7 +6,7 @@ v2.6.0 调整：移除 AI 树洞同步；is_public=False 的日记统一留在�
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -20,6 +20,9 @@ from app.schemas.diary import (
     DiaryCreateIn,
     DiaryDraftIn,
     DiaryDraftUpdateIn,
+    DiaryExtractIn,
+    DiaryOpenIn,
+    DiaryUpdateIn,
     EncouragementIn,
 )
 from app.services.diary_service import (
@@ -36,6 +39,10 @@ from app.services.diary_service import (
     restore_from_trash,
     empty_trash,
     TRASH_RETENTION_DAYS,
+    diary_kind,
+    diary_sealed,
+    diary_status,
+    diary_content_visible,
 )
 from app.services.energy_service import grant_energy, check_achievements
 from app.utils import timeutil
@@ -63,6 +70,32 @@ def _drop_owned_draft(db: Session, user: User, draft_id: int | None) -> None:
         db.delete(draft)
 
 
+def _normalize_dt(value):
+    if value is None:
+        return None
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
+def _diary_view(d, now, *, include_content=True):
+    item = {
+        "id": d.id,
+        "title": d.title,
+        "kind": diary_kind(d),
+        "status": diary_status(d, now),
+        "is_public": bool(d.is_public),
+        "mood_type": d.mood_type,
+        "created_at": d.created_at.isoformat() if d.created_at else None,
+        "unlock_at": d.unlock_at.isoformat() if d.unlock_at else None,
+        "opened_at": d.opened_at.isoformat() if d.opened_at else None,
+        "revision": int(d.revision or 1),
+    }
+    if include_content and diary_content_visible(d, now):
+        item["content"] = d.content
+    return item
+
+
 @router.post("", status_code=201)
 def create_my_diary(
     body: DiaryCreateIn,
@@ -74,6 +107,24 @@ def create_my_diary(
     - is_public=True：放入漂流瓶，公开可见，允许评论。
     - is_public=False：埋进时光胶囊，仅自己可见。
     """
+    kind = body.kind or ("bottle" if body.is_public else "note")
+    if kind == "bottle":
+        is_public = True
+    else:
+        if body.is_public and body.kind is not None:
+            raise HTTPException(status_code=422, detail="未来信或普通私密日记不能同时设为公开")
+        is_public = False
+    now = timeutil.now_utc_naive()
+    unlock_at = _normalize_dt(body.unlock_at)
+    if kind == "capsule":
+        if unlock_at is None:
+            raise HTTPException(status_code=422, detail="未来信需要指定解封时间")
+        if unlock_at <= now:
+            raise HTTPException(status_code=422, detail="解封时间必须晚于当前时间")
+    else:
+        unlock_at = None
+    title = (body.title or "").strip() or None
+
     def _existing_by_op():
         if not body.operation_id:
             return None
@@ -84,7 +135,9 @@ def create_my_diary(
         )
 
     def _replay_or_conflict(existing):
-        if (existing.content != body.content or existing.is_public != body.is_public
+        if (existing.content != body.content or existing.is_public != is_public
+                or diary_kind(existing) != kind or (existing.title or None) != title
+                or existing.unlock_at != unlock_at
                 or (existing.mood_type or None) != (body.mood_type or None)):
             raise HTTPException(status_code=409, detail="这个操作号已用于另一份日记，请重新提交当前修改")
         total, leaves, version = db.query(User.total_energy, User.leaves, User.resource_version).filter(User.id == user.id).one()
@@ -93,8 +146,12 @@ def create_my_diary(
             if draft is not None and draft.user_id == user.id:
                 db.delete(draft)
                 db.commit()
+        view = _diary_view(existing, now)
         return {"id": existing.id, "created_at": existing.created_at.isoformat() if existing.created_at else None,
                 "is_public": bool(existing.is_public),
+                "kind": view["kind"], "status": view["status"], "title": view["title"],
+                "unlock_at": view["unlock_at"], "opened_at": view["opened_at"],
+                "revision": view["revision"], **({"content": existing.content} if "content" in view else {}),
                 "granted_energy": 0, "new_total_energy": total or 0, "new_leaves": 0,
                 "leaves_balance": leaves or 0, "resource_version": version or 0,
                 "new_badges": [], "idempotent_replay": True}
@@ -109,7 +166,8 @@ def create_my_diary(
     try:
         diary = create_diary(
             db, user, content=body.content, mood_type=body.mood_type,
-            is_public=body.is_public, operation_id=body.operation_id,
+            is_public=is_public, operation_id=body.operation_id,
+            kind=kind, title=title, unlock_at=unlock_at,
         )
         if draft is not None:
             db.delete(draft)
@@ -125,9 +183,13 @@ def create_my_diary(
         return _replay_or_conflict(existing)
     new_total, version = db.query(User.total_energy, User.resource_version).filter(User.id == user.id).one()
 
+    view = _diary_view(diary, timeutil.now_utc_naive())
     return {
         "id": diary.id,
         "created_at": diary.created_at.isoformat() if diary.created_at else None,
+        "kind": view["kind"], "status": view["status"], "title": view["title"],
+        "unlock_at": view["unlock_at"], "opened_at": view["opened_at"], "revision": view["revision"],
+        **({"content": diary.content} if "content" in view else {}),
         "granted_energy": 2 if energy_record else 0,
         "new_total_energy": new_total,
         "new_leaves": achievement.get("new_leaves", 0),
@@ -229,19 +291,13 @@ def list_mine(
     """我的日记列表（明文）。"""
     diaries, total = list_my_diaries(db, user.id, page=page, per_page=per_page)
     counts = encouragement_counts(db, [d.id for d in diaries])
+    now = timeutil.now_utc_naive()
     return {
         "total": total,
         "page": page,
         "per_page": per_page,
         "items": [
-            {
-                "id": d.id,
-                "content": d.content,
-                "mood_type": d.mood_type,
-                "is_public": d.is_public,
-                "created_at": d.created_at.isoformat() if d.created_at else None,
-                "encouragement_count": counts.get(d.id, 0),
-            }
+            {**_diary_view(d, now), "encouragement_count": counts.get(d.id, 0)}
             for d in diaries
         ],
     }
@@ -263,18 +319,13 @@ def list_capsule(
         db, user.id, page=page, per_page=per_page, is_public=False
     )
     counts = encouragement_counts(db, [d.id for d in diaries])
+    now = timeutil.now_utc_naive()
     return {
         "total": total,
         "page": page,
         "per_page": per_page,
         "items": [
-            {
-                "id": d.id,
-                "content": d.content,
-                "mood_type": d.mood_type,
-                "created_at": d.created_at.isoformat() if d.created_at else None,
-                "encouragement_count": counts.get(d.id, 0),
-            }
+            {**_diary_view(d, now), "encouragement_count": counts.get(d.id, 0)}
             for d in diaries
         ],
     }
@@ -290,6 +341,7 @@ def list_my_trash(
     """回收站：仅本人可见，默认保留 30 天；过期内容不返回正文。"""
     rows, total = list_trash(db, user, page, per_page)
     db.commit()
+    now = timeutil.now_utc_naive()
     return {
         "total": total,
         "page": page,
@@ -297,12 +349,10 @@ def list_my_trash(
         "retention_days": TRASH_RETENTION_DAYS,
         "items": [
             {
-                "id": d.id,
-                "content": d.content,
-                "created_at": d.created_at.isoformat() if d.created_at else None,
+                **_diary_view(d, now),
+                "is_public": False,
                 "deleted_at": d.deleted_at.isoformat() if d.deleted_at else None,
                 "expires_at": (d.deleted_at + timedelta(days=TRASH_RETENTION_DAYS)).isoformat() if d.deleted_at else None,
-                "is_public": False,
             }
             for d in rows
         ],
@@ -332,6 +382,94 @@ def restore_my_diary(
     return {"success": True, "id": diary.id, "is_public": False}
 
 
+@router.patch("/{diary_id}")
+def update_diary(
+    diary_id: int,
+    body: DiaryUpdateIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """B05 乐观编辑：revision 不匹配 409；封存中不可改正文/直接公开。"""
+    diary = get_diary_detail(db, user, diary_id)
+    if int(diary.revision or 1) != body.revision:
+        raise HTTPException(status_code=409, detail="日记已在另一处更新，请刷新后再编辑")
+    now = timeutil.now_utc_naive()
+    kind = diary_kind(diary)
+    if kind == "capsule":
+        if diary_sealed(diary, now) and body.content is not None:
+            raise HTTPException(status_code=409, detail="未来信封存中，到期前不能修改正文")
+        if body.is_public is True:
+            raise HTTPException(status_code=409, detail="未来信不能直接转为公开，请先取出")
+    if body.content is not None:
+        diary.content = body.content
+    if body.title is not None:
+        diary.title = body.title.strip() or None
+    if kind != "capsule" and body.is_public is not None:
+        diary.is_public = bool(body.is_public)
+        diary.kind = "bottle" if body.is_public else "note"
+    diary.revision = int(diary.revision or 1) + 1
+    db.commit()
+    return _diary_view(diary, now)
+
+
+@router.post("/{diary_id}/open")
+def open_future_letter(
+    diary_id: int,
+    body: DiaryOpenIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """到期开启未来信；重复开启不重复通知，未到期返回 409 与解封时间。"""
+    diary = db.get(Diary, diary_id)
+    if diary is None or diary.user_id != user.id or diary.deleted_at is not None:
+        raise HTTPException(status_code=404, detail="未来信不存在")
+    if diary_kind(diary) != "capsule":
+        raise HTTPException(status_code=409, detail="这不是未来信")
+    now = timeutil.now_utc_naive()
+    if diary.unlock_at is not None and now < diary.unlock_at:
+        raise HTTPException(
+            status_code=409,
+            detail=f"还没到开启时间，将于 {diary.unlock_at.isoformat()} 解封",
+        )
+    if diary.opened_at is None:
+        diary.opened_at = now
+        db.commit()
+    return {
+        "id": diary.id,
+        "kind": "capsule",
+        "status": "opened",
+        "content": diary.content,
+        "title": diary.title,
+        "unlock_at": diary.unlock_at.isoformat() if diary.unlock_at else None,
+        "opened_at": diary.opened_at.isoformat() if diary.opened_at else None,
+        "revision": int(diary.revision or 1),
+    }
+
+
+@router.post("/{diary_id}/extract")
+def extract_future_letter(
+    diary_id: int,
+    body: DiaryExtractIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """已开启的未来信取出为普通私密，保留 id 与正文，不删除、不发奖。"""
+    diary = db.get(Diary, diary_id)
+    if diary is None or diary.user_id != user.id or diary.deleted_at is not None:
+        raise HTTPException(status_code=404, detail="未来信不存在")
+    if diary_kind(diary) != "capsule" or diary.opened_at is None:
+        raise HTTPException(status_code=409, detail="未来信尚未开启，不能取出")
+    if int(diary.revision or 1) != body.revision:
+        raise HTTPException(status_code=409, detail="日记已在另一处更新，请刷新后再取出")
+    diary.kind = "note"
+    diary.unlock_at = None
+    diary.opened_at = None
+    diary.is_public = False
+    diary.revision = int(diary.revision or 1) + 1
+    db.commit()
+    return _diary_view(diary, timeutil.now_utc_naive())
+
+
 @router.get("/{diary_id}")
 def get_diary(
     diary_id: int,
@@ -340,18 +478,15 @@ def get_diary(
 ):
     """单个日记详情（明文 + 收到的鼓励）。"""
     diary = get_diary_detail(db, user, diary_id)
-    encs = list_diary_encouragements(db, diary.id)
-    return {
-        "id": diary.id,
-        "content": diary.content,
-        "mood_type": diary.mood_type,
-        "is_public": diary.is_public,
-        "created_at": diary.created_at.isoformat() if diary.created_at else None,
-        "encouragements": [
+    now = timeutil.now_utc_naive()
+    view = _diary_view(diary, now)
+    if "content" in view:
+        encs = list_diary_encouragements(db, diary.id)
+        view["encouragements"] = [
             {"id": e.id, "content": e.content, "created_at": e.created_at.isoformat()}
             for e in encs
-        ],
-    }
+        ]
+    return view
 
 
 @router.get("/pick/random")
