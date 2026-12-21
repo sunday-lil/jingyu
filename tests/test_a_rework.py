@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.database import SessionLocal, engine
-from app.models.diary import DiaryPick
+from app.models.diary import Diary, DiaryPick
 from app.models.energy import EnergyRecord, MusicListenReward
 from app.models.garden import UserFlower
 from app.models.user import User
@@ -274,3 +274,21 @@ def test_idempotency_conflict_vs_replay_api_contract(client):
     try:
             assert s.query(EnergyRecord).filter_by(user_id=d['id'],source='write_diary').count()==1
     finally:s.close()
+
+
+def test_badge_response_contains_each_badges_own_leaf_reward(client):
+    nick = "rw_badge_" + uuid.uuid4().hex[:6]
+    data = register(client, nick)
+    s = SessionLocal()
+    try:
+        for i in range(29):
+            s.add(Diary(user_id=data["id"], content=f"合成日记{i}", is_public=False))
+        s.commit()
+    finally:
+        s.close()
+    response = client.post("/api/diary", json={"content": "第三十篇", "is_public": False})
+    assert response.status_code == 201
+    badges = response.json()["new_badges"]
+    assert len(badges) == 1
+    assert badges[0]["name"] == "日记达人"
+    assert badges[0]["leaves"] == 20
