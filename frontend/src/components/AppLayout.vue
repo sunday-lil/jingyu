@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { ref, computed, onBeforeUnmount, onMounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import AmbientBackground from '@/components/AmbientBackground.vue'
@@ -12,6 +12,9 @@ const userStore = useUserStore()
 
 // 移动端「更多」抽屉
 const mobileMenuOpen = ref(false)
+const moreButtonEl = ref(null)
+const drawerCloseEl = ref(null)
+const drawerEl = ref(null)
 
 // v2.3：通知未读数（登录后定时拉取）
 const unreadCount = ref(0)
@@ -45,16 +48,19 @@ onBeforeUnmount(() => {
 // 导航项（v2.3：四字文艺命名 + 岛屿图标 + 商店/Profile 入口）
 // v2.4.2：静屿 🏝️ → 🌊；花坊 → 落叶花坊
 // v2.5.3：漂流日记 → 日记海岸；情绪日历 🌙 → 🗓
+// 入口按 route name 声明，避免用数组下标维护导航。
 const navItems = [
-  { name: 'home', label: '静屿', short: '静屿', path: '/', icon: '🌊' },
-  { name: 'music-list', label: '琴音疗心', short: '琴音', path: '/music', icon: '🎵' },
-  { name: 'diary-list', label: '日记海岸', short: '日记', path: '/diary', icon: '📖' },
-  { name: 'calendar', label: '情绪日历', short: '日历', path: '/calendar', icon: '🗓' },
-  { name: 'music-therapy', label: '身心调理', short: '调理', path: '/music/therapy', icon: '🌿' },
-  { name: 'shop', label: '落叶花坊', short: '花坊', path: '/shop', icon: '🍂' },
-  { name: 'garden', label: '屿上花田', short: '花田', path: '/garden', icon: '🌸' },
-  { name: 'profile', label: '我的', short: '我的', path: '/profile', icon: '👤' },
+  { name: 'home', label: '静屿', short: '静屿', tab: '首页', path: '/', icon: '🌊' },
+  { name: 'music-list', label: '琴音疗心', short: '琴音', tab: '听曲', path: '/music', icon: '🎵' },
+  { name: 'diary-list', label: '日记海岸', short: '日记', tab: '日记', path: '/diary', icon: '📖' },
+  { name: 'calendar', label: '情绪日历', short: '日历', tab: '心情', path: '/calendar', icon: '🗓' },
+  { name: 'music-therapy', label: '身心调理', short: '调理', tab: '调理', path: '/music/therapy', icon: '🌿' },
+  { name: 'shop', label: '落叶花坊', short: '花坊', tab: '花坊', path: '/shop', icon: '🍂' },
+  { name: 'garden', label: '屿上花田', short: '花田', tab: '花田', path: '/garden', icon: '🌸' },
+  { name: 'profile', label: '我的', short: '我的', tab: '我的', path: '/profile', icon: '👤' },
 ]
+const navByName = Object.fromEntries(navItems.map((item) => [item.name, item]))
+const navByNames = (names) => names.map((name) => navByName[name]).filter(Boolean)
 
 // 当前激活的导航项；子页面映射到父级，避免 /diary/write 等子路由没有高亮
 const NAV_ALIASES = {
@@ -69,25 +75,15 @@ const activeNav = computed(() => NAV_ALIASES[route.name] || route.name)
 // 全屏布局：移动端不显示底部 tabbar + 不应用 padding（聊天页等全屏场景）
 const isFullscreen = computed(() => !!route.meta?.fullscreen)
 
-// 移动端 tabbar：4 个固定核心 + 中央「更多」按钮
-// v2.3 调整：固定 静屿 / 日记海岸 / [更多] / 情绪日历 / 我的
-// 「更多」展开后访问：琴音疗心 / 身心调理 / 落叶花坊 / 屿上花田
-const tabbarFixed = computed(() => [
-  navItems[0],  // 静屿
-  navItems[2],  // 日记海岸
-  navItems[3],  // 情绪日历
-  navItems[7],  // 我的
-])
-const tabbarMore = computed(() => [
-  navItems[1],  // 琴音疗心
-  navItems[4],  // 身心调理
-  navItems[5],  // 落叶花坊
-  navItems[6],  // 屿上花田
-])
+// 移动底栏顺序固定：首页｜听曲｜日记｜心情｜更多。
+// 「更多」不是假路由；低频目的地放进抽屉，个人与通知仍可直接到达。
+const tabbarFixed = computed(() => navByNames(['home', 'music-list', 'diary-list', 'calendar']))
+const tabbarMore = computed(() => navByNames(['profile', 'garden', 'shop', 'music-therapy']))
+const isMoreActive = computed(() => tabbarMore.value.some((item) => item.name === activeNav.value))
 
 // 路由变化时关闭抽屉
 watch(() => route.fullPath, () => {
-  mobileMenuOpen.value = false
+  closeMoreMenu(false)
 })
 
 // 锁定背景滚动（抽屉打开时）
@@ -101,23 +97,56 @@ async function handleLogout() {
   router.push('/')
 }
 
-function go(path) {
-  router.push(path)
-  mobileMenuOpen.value = false
+async function toggleMoreMenu() {
+  if (mobileMenuOpen.value) {
+    closeMoreMenu()
+    return
+  }
+  mobileMenuOpen.value = true
+  toggleBodyScroll(true)
+  await nextTick()
+  drawerCloseEl.value?.focus()
 }
 
-function toggleMoreMenu() {
-  mobileMenuOpen.value = !mobileMenuOpen.value
-  toggleBodyScroll(mobileMenuOpen.value)
-}
-
-function closeMoreMenu() {
+function closeMoreMenu(restoreFocus = true) {
+  if (!mobileMenuOpen.value) return
   mobileMenuOpen.value = false
   toggleBodyScroll(false)
+  if (restoreFocus) nextTick(() => moreButtonEl.value?.focus())
+}
+
+function onGlobalKeydown(event) {
+  if (!mobileMenuOpen.value) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeMoreMenu()
+    return
+  }
+  if (event.key === 'Tab' && drawerEl.value) {
+    const focusable = Array.from(drawerEl.value.querySelectorAll(
+      'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ))
+    if (!focusable.length) return
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
 }
 
 onBeforeUnmount(() => {
   toggleBodyScroll(false)
+})
+onMounted(() => {
+  window.addEventListener('keydown', onGlobalKeydown)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
 })
 </script>
 
@@ -129,7 +158,7 @@ onBeforeUnmount(() => {
     <!-- ── 桌面端（≥1025px）顶部完整导航 ── -->
     <header class="desktop-nav safe-top">
       <div class="nav-inner nav-inner--desktop">
-        <router-link to="/" class="nav-brand">
+        <router-link to="/" class="nav-brand" :class="{ 'is-active': activeNav === 'home' }" :aria-current="activeNav === 'home' ? 'page' : undefined">
           <EmojiIcon emoji="🌊" class="nav-brand__icon" />
           <span class="nav-brand__name">静屿</span>
         </router-link>
@@ -173,7 +202,7 @@ onBeforeUnmount(() => {
     <!-- ── 平板（769-1024px）紧凑顶部导航 ── -->
     <header class="tablet-nav safe-top">
       <div class="nav-inner nav-inner--tablet">
-        <router-link to="/" class="nav-brand">
+        <router-link to="/" class="nav-brand" :class="{ 'is-active': activeNav === 'home' }" :aria-current="activeNav === 'home' ? 'page' : undefined">
           <EmojiIcon emoji="🌊" class="nav-brand__icon" />
           <span class="nav-brand__name">静屿</span>
         </router-link>
@@ -247,25 +276,30 @@ onBeforeUnmount(() => {
       <slot />
     </main>
 
-    <!-- ── 移动端底部 Tabbar（fullscreen 模式隐藏，避免遮挡聊天输入框等全屏内容） ── -->
-    <nav v-if="!isFullscreen" class="mobile-tabbar" :class="{ 'mobile-tabbar--shifted': mobileMenuOpen }">
+    <!-- ── 移动端底部 Tabbar：首页｜听曲｜日记｜心情｜更多 ── -->
+    <nav v-if="!isFullscreen" class="mobile-tabbar" :class="{ 'mobile-tabbar--shifted': mobileMenuOpen }" aria-label="主要导航">
       <router-link
         v-for="item in tabbarFixed"
         :key="item.name"
         :to="item.path"
         class="tabbar-item"
         :class="{ 'is-active': activeNav === item.name }"
+        :aria-current="activeNav === item.name ? 'page' : undefined"
       >
         <EmojiIcon :emoji="item.icon" class="tabbar-item__icon" />
-        <span class="tabbar-item__label">{{ item.label }}</span>
+        <span class="tabbar-item__label">{{ item.tab }}</span>
       </router-link>
 
-      <!-- 中央「更多」按钮 -->
+      <!-- 「更多」是按钮不是假路由 -->
       <button
+        ref="moreButtonEl"
         class="tabbar-item tabbar-more"
-        :class="{ 'is-active': mobileMenuOpen }"
+        :class="{ 'is-active': mobileMenuOpen || isMoreActive }"
         @click="toggleMoreMenu"
-        aria-label="更多入口"
+        aria-label="更多目的地"
+        aria-haspopup="dialog"
+        aria-controls="mobile-more-drawer"
+        :aria-expanded="mobileMenuOpen"
       >
         <span class="tabbar-item__icon" :class="{ 'tabbar-more__icon--rotated': mobileMenuOpen }">✦</span>
         <span class="tabbar-item__label">更多</span>
@@ -274,23 +308,33 @@ onBeforeUnmount(() => {
 
     <!-- 「更多」抽屉（覆盖式） -->
     <Transition name="drawer">
-      <div v-if="mobileMenuOpen" class="mobile-drawer-mask" @click="closeMoreMenu">
-        <nav class="mobile-drawer" @click.stop>
+      <div v-if="mobileMenuOpen" class="mobile-drawer-mask" @click="closeMoreMenu()">
+        <nav
+          ref="drawerEl"
+          id="mobile-more-drawer"
+          class="mobile-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mobile-more-title"
+          @click.stop
+        >
           <div class="mobile-drawer__header">
-            <span>更多入口</span>
-            <button class="mobile-drawer__close" @click="closeMoreMenu" aria-label="关闭">×</button>
+            <span id="mobile-more-title">更多目的地</span>
+            <button ref="drawerCloseEl" class="mobile-drawer__close" @click="closeMoreMenu()" aria-label="关闭更多目的地">×</button>
           </div>
           <div class="mobile-drawer__grid">
-            <button
+            <router-link
               v-for="item in tabbarMore"
               :key="item.name"
+              :to="item.path"
               class="mobile-drawer__item"
               :class="{ 'is-active': activeNav === item.name }"
-              @click="go(item.path)"
+              :aria-current="activeNav === item.name ? 'page' : undefined"
+              @click="closeMoreMenu(false)"
             >
               <EmojiIcon :emoji="item.icon" class="mobile-drawer__icon" />
               <span class="mobile-drawer__label">{{ item.label }}</span>
-            </button>
+            </router-link>
           </div>
         </nav>
       </div>
@@ -349,6 +393,7 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 .nav-brand__icon { font-size: 22px; }
+.nav-brand.is-active { color: var(--color-accent-dark); }
 
 .nav-links {
   display: flex;
@@ -704,6 +749,7 @@ onBeforeUnmount(() => {
     border: 1px solid var(--color-border);
     color: var(--color-text-secondary);
     transition: all 0.3s var(--ease-soft);
+    text-decoration: none;
   }
   .mobile-drawer__item.is-active {
     background: rgba(184, 165, 144, 0.15);
@@ -715,6 +761,13 @@ onBeforeUnmount(() => {
   .mobile-drawer__label {
     font-size: 13px;
     letter-spacing: 0.05em;
+  }
+  .tabbar-item:focus-visible,
+  .mobile-topbar__bell:focus-visible,
+  .mobile-drawer__close:focus-visible,
+  .mobile-drawer__item:focus-visible {
+    outline: 2px solid var(--color-accent-dark);
+    outline-offset: 2px;
   }
 }
 

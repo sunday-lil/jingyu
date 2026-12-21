@@ -1,6 +1,6 @@
 # 项目现状快照
 
-> 当前版本：**v2.6.8**（2026-12-20）
+> 当前版本：**v2.7.0**（2026-12-21）
 > 本文件只回答「现在是什么状态、能不能跑、还剩什么问题」。版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 1. 总体状态
@@ -16,7 +16,7 @@
 | 身心调理 | ✅ | 问题输入 → 曲 / 八段锦 / 香囊 / 手串 / 食疗；八段锦跟练打卡 +1 露水/日 |
 | 商品 | 🟡 橱窗 | 好物展示 + 预约/外链；**未接支付、库存、发货** |
 | 后台 | ✅ | `/admin/login`（Jinja2 SSR，6 个页面 + 13 个 API） |
-| 测试 | ❌ | 无 pytest 套件，依赖手工冒烟 + 浏览器验证 |
+| 测试 | ✅ | 隔离临时库 pytest（A 阶段 23 项）+ A/B 浏览器 smoke；CI 四 job |
 | HTTPS | ❌ | 本地 HTTP；生产需 Nginx + Let's Encrypt |
 
 > **本机环境验证（2026-12-20）**：Python 3.15.2 / Node 26.13.1 / npm 11.20.0；`python -m compileall app`、`npm run build`、`python start.py restart` / `python start.py stop`、浏览器 smoke（首页/音乐/调理/登录/忘记密码/404）均通过，`logs/healing.log` 无 ERROR。
