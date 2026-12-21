@@ -1,16 +1,12 @@
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/api'
-import { useUserStore } from '@/stores/user'
+import { usePlayerStore } from '@/stores/player'
+import { getAudioElement } from '@/player/controller'
 import AudioVisualizer from '@/components/AudioVisualizer.vue'
 
-// 路由通过 props: true 注入 yin 参数
-const props = defineProps({
-  yin: { type: String, required: true },
-})
-
-// 五音常量（前端写死）
+const props = defineProps({ yin: { type: String, required: true } })
 const YIN_INFO = {
   gong: { name: '宫', element: '土', organ: '脾', color: '#E8B8A8', description: '安神厚德，如大地承载' },
   shang: { name: '商', element: '金', organ: '肺', color: '#E8C5A8', description: '肃降清心，如秋露澄澈' },
@@ -18,246 +14,55 @@ const YIN_INFO = {
   zhi: { name: '徵', element: '火', organ: '心', color: '#E8A8B8', description: '温养喜悦，如夏阳和煦' },
   yu: { name: '羽', element: '水', organ: '肾', color: '#A8B8C5', description: '润下守静，如冬潭深沉' },
 }
-
 const route = useRoute()
-const userStore = useUserStore()
-
-// 当前音 key（优先取 props，回退到路由参数）
+const player = usePlayerStore()
 const yinKey = computed(() => props.yin || route.params.yin)
 const yinInfo = computed(() => YIN_INFO[yinKey.value] || YIN_INFO.gong)
-
-// 数据
 const musics = ref([])
 const loading = ref(false)
 const errorMsg = ref('')
-
-// 播放器状态
-const audioEl = ref(null)
 const visualizerRef = ref(null)
-const visualizerConnected = ref(false) // 标记 audio 元素是否已连接到 AnalyserNode
-const currentIndex = ref(-1)
-const currentMusic = computed(() =>
-  currentIndex.value >= 0 ? musics.value[currentIndex.value] : null
-)
-const isPlaying = ref(false)
-const progress = ref(0) // 0-1
-const currentTime = ref(0)
-const duration = ref(0)
-const volume = ref(0.8)
-const listenReported = ref(false) // 当前曲目是否已上报聆听完成
-
-// 简易 toast
+const currentMusic = computed(() => player.current)
+const isPlaying = computed(() => player.playing)
+const progress = computed(() => player.progress)
+const currentTime = computed(() => player.currentTime)
+const duration = computed(() => player.duration)
+const volume = computed(() => player.volume)
+const currentIndex = computed(() => player.current ? musics.value.findIndex(m => m.id === player.current.id) : -1)
 const toastVisible = ref(false)
 const toastText = ref('')
 let toastTimer = null
 const showToast = (text) => {
-  toastText.value = text
-  toastVisible.value = true
+  toastText.value = text; toastVisible.value = true
   if (toastTimer) clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => {
-    toastVisible.value = false
-  }, 2000)
+  toastTimer = setTimeout(() => { toastVisible.value = false }, 2000)
 }
-
-// 时间格式化
 const formatTime = (sec) => {
   if (!sec || isNaN(sec)) return '00:00'
-  const m = Math.floor(sec / 60)
-  const s = Math.floor(sec % 60)
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
 }
 const formatDuration = (d) => (d ? formatTime(d) : '--:--')
-
-// 拉取该音的曲目列表
 const fetchMusics = async () => {
-  loading.value = true
-  errorMsg.value = ''
-  try {
-    const res = await api.get(`/music/yin/${yinKey.value}`)
-    // api 拦截器已解包 response.data，res 即后端 JSON body
-    musics.value = res?.musics || []
-  } catch (e) {
-    errorMsg.value = '曲目加载失败，请稍后再试'
-  } finally {
-    loading.value = false
-  }
+  loading.value = true; errorMsg.value = ''
+  try { const res = await api.get(`/music/yin/${yinKey.value}`); musics.value = res?.musics || [] }
+  catch { errorMsg.value = '曲目加载失败，请稍后再试' }
+  finally { loading.value = false }
 }
-
-// 选中并播放
+const ensureVisualizer = () => nextTick(() => visualizerRef.value?.connect(getAudioElement()))
 const playIndex = (idx) => {
   if (idx < 0 || idx >= musics.value.length) return
-  if (musics.value[idx]?.playable === false) {
-    showToast('这首曲目音频准备中，先听一首已经上线的吧')
-    return
-  }
-  currentIndex.value = idx
-  listenReported.value = false
-  const audio = audioEl.value
-  if (!audio) return
-  // 首次播放时连接 AnalyserNode（createMediaElementSource 只能调用一次）
-  if (!visualizerConnected.value && visualizerRef.value) {
-    visualizerRef.value.connect(audio)
-    visualizerConnected.value = true
-  }
-  audio.load()
-  audio.volume = volume.value
-  audio
-    .play()
-    .then(() => {
-      isPlaying.value = true
-    })
-    .catch(() => {
-      // 自动播放被拦截
-      isPlaying.value = false
-    })
+  if (musics.value[idx]?.playable === false) { showToast('这首曲目音频准备中，先听一首已经上线的吧'); return }
+  ensureVisualizer()
+  player.playQueue(musics.value, idx).then((ok) => { if (!ok && player.errorMessage) showToast(player.errorMessage) })
 }
-
-// 播放/暂停切换
-const togglePlay = async () => {
-  const audio = audioEl.value
-  if (!audio || !currentMusic.value) return
-  if (audio.paused) {
-    try {
-      await audio.play()
-      isPlaying.value = true
-    } catch {
-      isPlaying.value = false
-      showToast('这首曲目暂时无法播放，请换一首试试')
-    }
-  } else {
-    audio.pause()
-    isPlaying.value = false
-  }
-}
-
-const onAudioError = () => {
-  isPlaying.value = false
-  showToast('音频加载失败，请检查网络或换一首试试')
-}
-
-// 上一首 / 下一首（循环）
-const findPlayable = (step) => {
-  if (!musics.value.length) return -1
-  let idx = currentIndex.value
-  for (let n = 0; n < musics.value.length; n++) {
-    idx = (idx + step + musics.value.length) % musics.value.length
-    if (musics.value[idx]?.playable !== false) return idx
-  }
-  return -1
-}
-const playPrev = () => {
-  const idx = findPlayable(-1)
-  if (idx >= 0) playIndex(idx)
-  else showToast('目前没有可播放的曲目')
-}
-const playNext = () => {
-  const idx = findPlayable(1)
-  if (idx >= 0) playIndex(idx)
-  else showToast('目前没有可播放的曲目')
-}
-
-// 播放进度更新
-const onTimeUpdate = () => {
-  const audio = audioEl.value
-  if (!audio) return
-  currentTime.value = audio.currentTime
-  duration.value = audio.duration || 0
-  if (duration.value > 0) {
-    progress.value = audio.currentTime / audio.duration
-    // 听完 90% 上报聆听完成
-    if (!listenReported.value && progress.value >= 0.9) {
-      reportListenComplete()
-    }
-  }
-}
-
-const onEnded = () => {
-  isPlaying.value = false
-  progress.value = 0
-  currentTime.value = 0
-}
-
-// 进度条点击跳转
-const seek = (e) => {
-  const audio = audioEl.value
-  if (!audio || !audio.duration) return
-  const rect = e.currentTarget.getBoundingClientRect()
-  const ratio = (e.clientX - rect.left) / rect.width
-  audio.currentTime = ratio * audio.duration
-  progress.value = ratio
-}
-
-// 音量调节
-const onVolumeChange = (e) => {
-  volume.value = parseFloat(e.target.value)
-  if (audioEl.value) {
-    audioEl.value.volume = volume.value
-  }
-}
-
-// 上报聆听完成
-const reportListenComplete = async () => {
-  if (!currentMusic.value) return
-  listenReported.value = true
-  try {
-    const res = await api.post('/music/listen-complete', {
-      music_id: currentMusic.value.id,
-      progress: Math.min(1, progress.value),  // 后端要求 0-1，不是百分比
-    })
-    // v2.4.2：api 拦截器已返回 response.data，直接用 res
-    if (res?.granted) {
-      // 更新露水余额
-      if (typeof res.new_total_energy === 'number') {
-        userStore.updateEnergy(res.new_total_energy, res.resource_version)
-      }
-      // 更新落叶余额
-      if (typeof res.leaves_balance === 'number') {
-        userStore.updateResources({ leaves: res.leaves_balance, resource_version: res.resource_version })
-      }
-      // v2.4.2：徽章解锁 toast（听满 10 首 → 琴音知音）
-      if (Array.isArray(res.new_badges) && res.new_badges.length > 0) {
-        const badgeTexts = res.new_badges.map(b => `${b.image} 解锁徽章「${b.name}」· 赠 ${res.new_leaves} 落叶`)
-        showToast(badgeTexts.join('  '))
-      } else {
-        showToast('+1 露水 💧')
-      }
-    }
-  } catch (e) {
-    // 失败允许下次 timeupdate 重试（如网络抖动/后端 422）
-    listenReported.value = false
-  }
-}
-
-// 停止播放并重置
-const stopAudio = () => {
-  if (audioEl.value) {
-    audioEl.value.pause()
-    audioEl.value.currentTime = 0
-  }
-  isPlaying.value = false
-  progress.value = 0
-  currentTime.value = 0
-  currentIndex.value = -1
-  listenReported.value = false
-}
-
-// yin 变化时重新加载
-watch(yinKey, () => {
-  stopAudio()
-  fetchMusics()
-})
-
-onMounted(() => {
-  fetchMusics()
-  nextTick(() => {
-    if (audioEl.value) audioEl.value.volume = volume.value
-  })
-})
-
-onBeforeUnmount(() => {
-  stopAudio()
-  if (toastTimer) clearTimeout(toastTimer)
-})
+const togglePlay = () => { const p = player.toggle(); if (p?.then) p.then((ok) => { if (ok === false && player.errorMessage) showToast(player.errorMessage) }) }
+const playPrev = () => { if (!player.prev()) showToast('目前没有可播放的曲目') }
+const playNext = () => { if (!player.next()) showToast('目前没有可播放的曲目') }
+const seek = (e) => { const rect = e.currentTarget.getBoundingClientRect(); player.seekRatio((e.clientX - rect.left) / rect.width) }
+const onVolumeChange = (e) => player.setVolume(parseFloat(e.target.value))
+watch(yinKey, () => { fetchMusics() })
+onMounted(() => { fetchMusics(); ensureVisualizer() })
+onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
 </script>
 
 <template>
@@ -350,19 +155,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </footer>
-
-    <!-- 原生 audio 元素 -->
-    <audio
-      ref="audioEl"
-      :src="currentMusic?.audio_url || ''"
-      @timeupdate="onTimeUpdate"
-      @ended="onEnded"
-      @play="isPlaying = true"
-      @pause="isPlaying = false"
-      @error="onAudioError"
-    ></audio>
-
-    <!-- toast 轻提示 -->
+<!-- toast 轻提示 -->
     <transition name="toast">
       <div v-if="toastVisible" class="toast">{{ toastText }}</div>
     </transition>

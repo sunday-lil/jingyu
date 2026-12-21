@@ -2,13 +2,17 @@
 import { ref, computed, onBeforeUnmount, onMounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { usePlayerStore } from '@/stores/player'
 import AmbientBackground from '@/components/AmbientBackground.vue'
 import EmojiIcon from '@/components/EmojiIcon.vue'
+import GlobalPlayer from '@/components/GlobalPlayer.vue'
 import api from '@/api'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
+const player = usePlayerStore()
+watch(() => userStore.userId, (uid) => player.setOwner(uid), { immediate: true })
 
 // 移动端「更多」抽屉
 const mobileMenuOpen = ref(false)
@@ -358,6 +362,8 @@ onBeforeUnmount(() => {
         </nav>
       </div>
     </Transition>
+
+    <GlobalPlayer />
   </div>
 </template>
 

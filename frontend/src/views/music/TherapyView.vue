@@ -3,9 +3,11 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/api'
 import { useUserStore } from '@/stores/user'
+import { usePlayerStore } from '@/stores/player'
 
 const router = useRouter()
 const userStore = useUserStore()
+const player = usePlayerStore()
 
 const problem = ref('')
 const selectedTags = ref([])
@@ -17,8 +19,6 @@ const baduanjinDone = ref(false)
 const checking = ref(false)
 const interests = ref({})
 
-const audioEl = ref(null)
-const rewardClaimed = ref(false)
 const toast = ref('')
 let toastTimer = null
 
@@ -51,7 +51,6 @@ const submit = async () => {
   loading.value = true
   errorMsg.value = ''
   result.value = null
-  rewardClaimed.value = false
   try {
     const res = await api.post('/therapy/recommend', {
       problem: problem.value.trim() || selectedTags.value.join(' '),
@@ -78,41 +77,12 @@ const fetchBaduanjinStatus = async () => {
 }
 
 const playMusic = () => {
-  if (!audioEl.value) return
-  rewardClaimed.value = false
-  audioEl.value.currentTime = 0
-  audioEl.value.play()
-}
-
-const onTimeUpdate = async () => {
-  const el = audioEl.value
-  if (!el || rewardClaimed.value) return
-  if (!el.duration || el.currentTime / el.duration < 0.9) return
-  rewardClaimed.value = true
-  if (!userStore.isLoggedIn) {
-    showToast('登录后听完曲子可获得 1 露水')
-    return
-  }
-  try {
-    const track = result.value?.music?.track
-    if (!track?.id) return
-    const res = await api.post('/music/listen-complete', {
-      music_id: track.id,
-      progress: 0.95,
-    })
-    if (res?.granted && typeof res.new_total_energy === 'number') {
-      userStore.updateEnergy(res.new_total_energy, res.resource_version)
-      if (typeof res.leaves_balance === 'number') {
-        userStore.updateResources({ leaves: res.leaves_balance, resource_version: res.resource_version })
-      }
-      showToast('听完一曲，+1 露水 🌿')
-    } else if (res?.reason) {
-      showToast(res.reason)
-    }
-  } catch (e) {
-    rewardClaimed.value = false
-    showToast(e.message || '露水发放失败')
-  }
+  const track = result.value?.music?.track
+  if (!track) return
+  if (track.playable === false) { showToast('这首曲目音频准备中，先听一首已经上线的吧'); return }
+  player.playQueue([track], 0).then((ok) => {
+    if (!ok && player.errorMessage) showToast(player.errorMessage)
+  })
 }
 
 const checkinBaduanjin = async () => {
@@ -162,7 +132,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (toastTimer) clearTimeout(toastTimer)
-  if (audioEl.value) audioEl.value.pause()
 })
 </script>
 
@@ -218,14 +187,9 @@ onBeforeUnmount(() => {
               <div class="track__title">{{ result.music.track.title }}</div>
               <div class="track__sub">{{ result.music.yin_type }} 音 · {{ Math.round(result.music.track.duration || 0) }} 秒</div>
             </div>
-            <audio
-              ref="audioEl"
-              :src="result.music.track.audio_url"
-              preload="metadata"
-              controls
-              @timeupdate="onTimeUpdate"
-            ></audio>
-            <button class="btn btn--ghost track__play" @click="playMusic">▶ 播放</button>
+            <button class="btn btn--ghost track__play" :disabled="result.music.track.playable === false" @click="playMusic">
+              {{ player.current?.id === result.music.track.id && player.playing ? '⏸ 正在播放' : (result.music.track.playable === false ? '音频准备中' : '▶ 播放') }}
+            </button>
           </div>
           <p class="result-card__hint">听完 90% 可获 1 露水（同曲 24 小时内不重复，每日上限 20）。</p>
         </div>

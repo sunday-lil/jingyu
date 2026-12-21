@@ -23,6 +23,7 @@
  */
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { shouldUseCanvas, isMobile, smartRAF } from '@/utils/visual'
+import { connectAudioGraph } from '@/player/controller'
 
 const props = defineProps({
   yinKey: {
@@ -96,26 +97,18 @@ const connect = (audioEl) => {
     return
   }
   try {
-    const AC = window.AudioContext || window.webkitAudioContext
-    if (!AC) {
+    const shared = connectAudioGraph(audioEl)
+    if (!shared) {
       enabled = false
       return
     }
-    if (!audioCtx) {
-      audioCtx = new AC()
-    }
+    audioCtx = shared.ctx
+    analyser = shared.analyser
+    sourceNode = shared.source
     if (audioCtx.state === 'suspended') {
       audioCtx.resume().catch(() => {})
     }
-    if (!sourceNode) {
-      sourceNode = audioCtx.createMediaElementSource(audioEl)
-      analyser = audioCtx.createAnalyser()
-      analyser.fftSize = 256
-      analyser.smoothingTimeConstant = 0.82
-      sourceNode.connect(analyser)
-      analyser.connect(audioCtx.destination)
-      freqData = new Uint8Array(analyser.frequencyBinCount)
-    }
+    freqData = new Uint8Array(analyser.frequencyBinCount)
     enabled = true
   } catch (e) {
     console.warn('[AudioVisualizer] Web Audio API unavailable', e)
@@ -536,15 +529,11 @@ onBeforeUnmount(() => {
   if (stopRAF) stopRAF()
   cleanup.forEach((fn) => fn())
   if (modeToastTimer) clearTimeout(modeToastTimer)
-  if (sourceNode) {
-    try { sourceNode.disconnect() } catch (_) {}
-  }
-  if (analyser) {
-    try { analyser.disconnect() } catch (_) {}
-  }
-  if (audioCtx && audioCtx.state !== 'closed') {
-    audioCtx.close().catch(() => {})
-  }
+  // B02: graph belongs to the global player controller; only this view's local
+  // analyzer references are dropped on unmount, never the shared audio source.
+  analyser = null
+  sourceNode = null
+  audioCtx = null
 })
 </script>
 
