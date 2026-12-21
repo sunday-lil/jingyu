@@ -66,8 +66,10 @@ def admin_dashboard(
     stats = {
         "total_users": db.query(User).count(),
         "total_admins": db.query(User).filter(User.is_admin == True).count(),  # noqa: E712
-        "total_diaries": db.query(Diary).count(),
-        "total_public_diaries": db.query(Diary).filter(Diary.is_public == True).count(),  # noqa: E712
+        "total_diaries": db.query(Diary).filter(Diary.deleted_at.is_(None)).count(),
+        "total_public_diaries": db.query(Diary).filter(
+            Diary.is_public == True, Diary.deleted_at.is_(None)  # noqa: E712
+        ).count(),
         "total_mood_checkins": db.query(MoodCheckin).count(),
         "total_energy_records": db.query(EnergyRecord).count(),
         "total_garden_items": db.query(GardenItem).count(),
@@ -101,13 +103,13 @@ def admin_users(
     # 3 个 GROUP BY 聚合查询替代 N+1（v2.4.2 优化：151 → 4 个查询）
     diary_counts = dict(
         db.query(Diary.user_id, sa_func.count(Diary.id))
-        .filter(Diary.user_id.in_(user_ids))
+        .filter(Diary.user_id.in_(user_ids), Diary.deleted_at.is_(None))
         .group_by(Diary.user_id)
         .all()
     ) if user_ids else {}
     public_counts = dict(
         db.query(Diary.user_id, sa_func.count(Diary.id))
-        .filter(Diary.user_id.in_(user_ids), Diary.is_public == True)  # noqa: E712
+        .filter(Diary.user_id.in_(user_ids), Diary.is_public == True, Diary.deleted_at.is_(None))  # noqa: E712
         .group_by(Diary.user_id)
         .all()
     ) if user_ids else {}
@@ -159,9 +161,11 @@ def admin_user_detail(
     if target is None:
         return RedirectResponse(f"{settings.admin_path_prefix}/users", status_code=302)
 
-    diary_count = db.query(sa_func.count(Diary.id)).filter(Diary.user_id == target.id).scalar() or 0
+    diary_count = db.query(sa_func.count(Diary.id)).filter(
+        Diary.user_id == target.id, Diary.deleted_at.is_(None)
+    ).scalar() or 0
     public_count = db.query(sa_func.count(Diary.id)).filter(
-        Diary.user_id == target.id, Diary.is_public == True  # noqa: E712
+        Diary.user_id == target.id, Diary.is_public == True, Diary.deleted_at.is_(None)  # noqa: E712
     ).scalar() or 0
     mood_count = db.query(sa_func.count(MoodCheckin.id)).filter(MoodCheckin.user_id == target.id).scalar() or 0
     energy_in = db.query(sa_func.coalesce(sa_func.sum(EnergyRecord.amount), 0)).filter(
@@ -174,7 +178,7 @@ def admin_user_detail(
 
     recent_diaries = (
         db.query(Diary)
-        .filter(Diary.user_id == target.id)
+        .filter(Diary.user_id == target.id, Diary.deleted_at.is_(None))
         .order_by(Diary.created_at.desc())
         .limit(10).all()
     )

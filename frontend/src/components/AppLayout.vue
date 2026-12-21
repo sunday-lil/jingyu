@@ -67,6 +67,7 @@ const NAV_ALIASES = {
   'diary-write': 'diary-list',
   'diary-pick': 'diary-list',
   'diary-capsule': 'diary-list',
+  'diary-trash': 'diary-list',
   'music-western': 'music-list',
   'music-detail': 'music-list',
 }

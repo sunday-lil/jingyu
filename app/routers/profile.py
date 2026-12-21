@@ -38,11 +38,14 @@ def _build_profile(db: Session, user: User, is_self: bool) -> dict:
     """构建主页数据。"""
     # 统计
     diary_count = (
-        db.query(func.count(Diary.id)).filter(Diary.user_id == user.id).scalar() or 0
+        db.query(func.count(Diary.id)).filter(
+            Diary.user_id == user.id, Diary.deleted_at.is_(None)
+        ).scalar() or 0
     )
     public_diary_count = (
         db.query(func.count(Diary.id))
-        .filter(Diary.user_id == user.id, Diary.is_public == True)  # noqa: E712
+        .filter(Diary.user_id == user.id, Diary.is_public == True,  # noqa: E712
+                Diary.deleted_at.is_(None))
         .scalar() or 0
     )
     checkin_count = (
@@ -188,7 +191,9 @@ def my_stats(
 ):
     """我的统计快照（轻量）。"""
     diary_count = (
-        db.query(func.count(Diary.id)).filter(Diary.user_id == user.id).scalar() or 0
+        db.query(func.count(Diary.id)).filter(
+            Diary.user_id == user.id, Diary.deleted_at.is_(None)
+        ).scalar() or 0
     )
     checkin_count = (
         db.query(func.count(MoodCheckin.id))

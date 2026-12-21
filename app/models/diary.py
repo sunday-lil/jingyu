@@ -36,6 +36,8 @@ class Diary(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.current_timestamp(), nullable=False, index=True
     )
+    # B04：回收站；非空时内容只对本人回收站可见，公开池与所有统计立即排除。
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
 
     # 关系
     user: Mapped["User"] = relationship("User", back_populates="diaries")  # type: ignore[name-defined]

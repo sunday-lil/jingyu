@@ -79,6 +79,12 @@ const routes = [
     component: () => import('@/views/diary/CapsuleView.vue'),
     meta: { requiresAuth: true },
   },
+  {
+    path: '/diary/trash',
+    name: 'diary-trash',
+    component: () => import('@/views/diary/TrashView.vue'),
+    meta: { requiresAuth: true },
+  },
   // 旧书签兼容：静屿角落已并入日记海岸的时光胶囊
   { path: '/corner', redirect: '/diary/capsule' },
   // 精神花园

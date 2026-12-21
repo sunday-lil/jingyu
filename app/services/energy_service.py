@@ -339,7 +339,9 @@ def check_achievements(db: Session, user: User) -> dict:
 
     # 2. diary_30：累计 30 篇日记
     diary_count = (
-        db.query(func.count(Diary.id)).filter(Diary.user_id == user.id).scalar()
+        db.query(func.count(Diary.id)).filter(
+            Diary.user_id == user.id, Diary.deleted_at.is_(None)
+        ).scalar()
     )
     if diary_count >= 30:
         trigger_item = _find_trigger_item(db, "diary_30")

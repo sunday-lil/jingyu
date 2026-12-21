@@ -74,8 +74,10 @@ def dashboard_stats(db: Session = Depends(get_db), admin: User = Depends(get_cur
     return {
         "total_users": db.query(User).count(),
         "total_admins": db.query(User).filter(User.is_admin == True).count(),  # noqa: E712
-        "total_diaries": db.query(Diary).count(),
-        "total_public_diaries": db.query(Diary).filter(Diary.is_public == True).count(),  # noqa: E712
+        "total_diaries": db.query(Diary).filter(Diary.deleted_at.is_(None)).count(),
+        "total_public_diaries": db.query(Diary).filter(
+            Diary.is_public == True, Diary.deleted_at.is_(None)  # noqa: E712
+        ).count(),
         "total_mood_checkins": db.query(MoodCheckin).count(),
         "total_energy_records": db.query(EnergyRecord).count(),
         "total_garden_items": db.query(GardenItem).count(),
@@ -92,6 +94,7 @@ def recent_activity(
     diaries = (
         db.query(Diary, User.nickname)
         .join(User, User.id == Diary.user_id)
+        .filter(Diary.deleted_at.is_(None))
         .order_by(Diary.created_at.desc())
         .limit(limit).all()
     )
@@ -134,12 +137,16 @@ def recent_activity(
 
 def _user_list_item(db: Session, u: User) -> dict:
     """组装列表项（含聚合统计）。"""
-    diary_count = db.query(sa_func.count(Diary.id)).filter(Diary.user_id == u.id).scalar() or 0
+    diary_count = db.query(sa_func.count(Diary.id)).filter(
+        Diary.user_id == u.id, Diary.deleted_at.is_(None)
+    ).scalar() or 0
     public_count = db.query(sa_func.count(Diary.id)).filter(
-        Diary.user_id == u.id, Diary.is_public == True  # noqa: E712
+        Diary.user_id == u.id, Diary.is_public == True, Diary.deleted_at.is_(None)  # noqa: E712
     ).scalar() or 0
     mood_count = db.query(sa_func.count(MoodCheckin.id)).filter(MoodCheckin.user_id == u.id).scalar() or 0
-    last_diary = db.query(Diary.created_at).filter(Diary.user_id == u.id).order_by(
+    last_diary = db.query(Diary.created_at).filter(
+        Diary.user_id == u.id, Diary.deleted_at.is_(None)
+    ).order_by(
         Diary.created_at.desc()
     ).first()
     last_mood = db.query(MoodCheckin.check_date).filter(MoodCheckin.user_id == u.id).order_by(
@@ -195,9 +202,11 @@ def get_user_detail(
     if u is None:
         raise HTTPException(status_code=404, detail="用户不存在")
 
-    diary_count = db.query(sa_func.count(Diary.id)).filter(Diary.user_id == u.id).scalar() or 0
+    diary_count = db.query(sa_func.count(Diary.id)).filter(
+        Diary.user_id == u.id, Diary.deleted_at.is_(None)
+    ).scalar() or 0
     public_count = db.query(sa_func.count(Diary.id)).filter(
-        Diary.user_id == u.id, Diary.is_public == True  # noqa: E712
+        Diary.user_id == u.id, Diary.is_public == True, Diary.deleted_at.is_(None)  # noqa: E712
     ).scalar() or 0
     mood_count = db.query(sa_func.count(MoodCheckin.id)).filter(MoodCheckin.user_id == u.id).scalar() or 0
     energy_in = db.query(sa_func.coalesce(sa_func.sum(EnergyRecord.amount), 0)).filter(
@@ -210,7 +219,7 @@ def get_user_detail(
 
     recent_diaries = (
         db.query(Diary)
-        .filter(Diary.user_id == u.id)
+        .filter(Diary.user_id == u.id, Diary.deleted_at.is_(None))
         .order_by(Diary.created_at.desc())
         .limit(8).all()
     )

@@ -6,6 +6,8 @@ v2.6.0 调整：移除 AI 树洞同步；is_public=False 的日记统一留在�
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -27,6 +29,11 @@ from app.services.diary_service import (
     leave_encouragement,
     list_diary_encouragements,
     encouragement_counts,
+    move_diary_to_trash,
+    list_trash,
+    restore_from_trash,
+    empty_trash,
+    TRASH_RETENTION_DAYS,
 )
 from app.services.energy_service import grant_energy, check_achievements
 
@@ -159,6 +166,58 @@ def list_capsule(
     }
 
 
+@router.get("/trash")
+def list_my_trash(
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """回收站：仅本人可见，默认保留 30 天；过期内容不返回正文。"""
+    rows, total = list_trash(db, user, page, per_page)
+    db.commit()
+    return {
+        "total": total,
+        "page": page,
+        "per_page": per_page,
+        "retention_days": TRASH_RETENTION_DAYS,
+        "items": [
+            {
+                "id": d.id,
+                "content": d.content,
+                "created_at": d.created_at.isoformat() if d.created_at else None,
+                "deleted_at": d.deleted_at.isoformat() if d.deleted_at else None,
+                "expires_at": (d.deleted_at + timedelta(days=TRASH_RETENTION_DAYS)).isoformat() if d.deleted_at else None,
+                "is_public": False,
+            }
+            for d in rows
+        ],
+    }
+
+
+@router.delete("/trash")
+def clear_my_trash(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """清空回收站；该操作不可恢复，界面必须二次确认。"""
+    count = empty_trash(db, user)
+    db.commit()
+    return {"success": True, "deleted": count}
+
+
+@router.post("/{diary_id}/restore")
+def restore_my_diary(
+    diary_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """从回收站恢复为仅自己可见；不重新发奖、不重新公开。"""
+    diary = restore_from_trash(db, user, diary_id)
+    db.commit()
+    return {"success": True, "id": diary.id, "is_public": False}
+
+
 @router.get("/{diary_id}")
 def get_diary(
     diary_id: int,
@@ -219,9 +278,8 @@ def delete_diary(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """删除自己的日记。"""
-    diary = get_diary_detail(db, user, diary_id)
-    db.delete(diary)
+    """移入回收站（30 天内可恢复）；不再物理删除。"""
+    move_diary_to_trash(db, user, diary_id)
     db.commit()
     return None
 
@@ -253,4 +311,3 @@ def encourage(
         "leaves_balance": achievement.get("leaves_balance", 0),
         "new_badges": achievement.get("new_badges", []),
     }
-

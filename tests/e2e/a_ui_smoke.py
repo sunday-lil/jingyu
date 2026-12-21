@@ -48,7 +48,7 @@ try:
         cap=c.request.post(BASE+'/api/diary',data={'content':'旧胶囊只读测试','is_public':False}).json()
         pg.goto(BASE+'/diary/capsule',wait_until='networkidle'); pg.wait_for_timeout(400)
         assert pg.get_by_text('取出',exact=True).count()==0
-        pg.once('dialog',lambda d:d.dismiss()); pg.get_by_text('永久删除',exact=True).first.click(); pg.wait_for_timeout(300)
+        pg.once('dialog',lambda d:d.dismiss()); pg.get_by_text('移入回收站',exact=True).first.click(); pg.wait_for_timeout(300)
         assert c.request.get(BASE+f"/api/diary/{cap['id']}").status==200
         # M01 western placeholders disabled
         pg.goto(BASE+'/music/western',wait_until='networkidle'); pg.wait_for_timeout(500)

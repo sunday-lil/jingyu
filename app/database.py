@@ -117,6 +117,9 @@ def _migrate_legacy_columns() -> None:
             if "operation_id" not in d_cols:
                 conn.execute(text("ALTER TABLE diaries ADD COLUMN operation_id VARCHAR(80)"))
                 logger.info("[MIGRATE] diaries.operation_id 已添加（v2.6.7）")
+            if "deleted_at" not in d_cols:
+                conn.execute(text("ALTER TABLE diaries ADD COLUMN deleted_at DATETIME"))
+                logger.info("[MIGRATE] diaries.deleted_at 已添加（v2.7.0 B04 回收站）")
             conn.execute(text(
                 "CREATE UNIQUE INDEX IF NOT EXISTS uq_diary_user_op ON diaries(user_id, operation_id) "
                 "WHERE operation_id IS NOT NULL"

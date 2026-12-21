@@ -90,14 +90,15 @@ const loadMore = async () => {
 }
 
 const goWrite = () => router.push('/diary/write?mode=capsule')
+const goTrash = () => router.push('/diary/trash')
 
 const removeNote = async (id) => {
-  if (!confirm('确定要永久删除这篇胶囊吗？正文和关联留言将无法恢复。')) return
+  if (!confirm('确定要把这篇胶囊移入回收站吗？30 天内可恢复，恢复后仅自己可见。')) return
   try {
     await api.delete(`/diary/${id}`)
     notes.value = notes.value.filter(n => n.id !== id)
     total.value = Math.max(0, total.value - 1)
-    showToast('胶囊已永久删除')
+    showToast('已移入回收站，30 天内可恢复')
   } catch (e) {
     alert(e.message || '删除失败')
   }
@@ -117,6 +118,7 @@ onBeforeUnmount(() => {
       <h1 class="capsule-title">🌳 时光胶囊</h1>
       <p class="capsule-verse">"不想漂走的日记，埋在树下，等时间替你保管。"</p>
       <button class="btn btn--primary" @click="goWrite">✍️ 写一颗胶囊</button>
+      <button class="btn btn--ghost" @click="goTrash">🗑 回收站</button>
     </header>
 
     <!-- 树下埋胶囊的插画场景 -->
@@ -161,7 +163,7 @@ onBeforeUnmount(() => {
         <article v-for="note in notes" :key="note.id" class="capsule-note card">
           <div class="capsule-note__head">
             <span class="capsule-note__date">🌳 {{ formatDate(note.created_at) }}</span>
-            <button class="capsule-note__delete" @click="removeNote(note.id)">永久删除</button>
+            <button class="capsule-note__delete" @click="removeNote(note.id)">移入回收站</button>
           </div>
           <p class="capsule-note__content">{{ note.content }}</p>
         </article>

@@ -94,13 +94,16 @@ const closeDetail = () => {
 // 删除日记
 const deleteDiary = async (id) => {
   const isPublic = detailModal.value.diary?.is_public
-  const msg = isPublic ? '确定要永久删除这篇公开日记吗？正文和关联留言将无法恢复。' : '确定要永久删除这篇私密日记吗？正文和关联留言将无法恢复。'
+  const msg = isPublic
+    ? '确定要把这篇公开日记移入回收站吗？它会立即退出公开池，30 天内可恢复，恢复后仅自己可见。'
+    : '确定要把这篇私密日记移入回收站吗？30 天内可恢复，恢复后仅自己可见。'
   if (!confirm(msg)) return
   try {
     await api.delete(`/diary/${id}`)
     diaries.value = diaries.value.filter(d => d.id !== id)
     total.value = Math.max(0, total.value - 1)
     closeDetail()
+    showToast('已移入回收站，30 天内可恢复')
     if (diaries.value.length === 0 && page.value > 1) { await fetchDiaries(false, page.value - 1) }
   } catch (e) {
     alert(e.message || '删除失败')
@@ -124,6 +127,7 @@ const showToast = (text) => {
 const goWrite = () => router.push('/diary/write')
 const goPick = () => router.push('/diary/pick')
 const goCapsule = () => router.push('/diary/capsule')
+const goTrash = () => router.push('/diary/trash')
 
 onMounted(() => {
   fetchDiaries()
@@ -165,6 +169,7 @@ onBeforeUnmount(() => {
           <button class="btn btn--primary" @click="goWrite">✍️ 写日记</button>
           <button class="btn btn--ghost" @click="goPick">🍾 拾瓶</button>
           <button class="btn btn--ghost" @click="goCapsule">🌳 时光胶囊</button>
+          <button class="btn btn--ghost" @click="goTrash">🗑 回收站</button>
         </div>
       </div>
     </header>
@@ -238,7 +243,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div class="modal-actions">
-              <button class="btn btn--ghost modal-delete" @click="deleteDiary(detailModal.diary.id)">永久删除</button>
+              <button class="btn btn--ghost modal-delete" @click="deleteDiary(detailModal.diary.id)">移入回收站</button>
               <button class="btn btn--primary" @click="closeDetail">合上日记</button>
             </div>
           </template>

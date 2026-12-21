@@ -9,7 +9,7 @@ v2.3 调整：
 from __future__ import annotations
 
 import random
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from typing import Optional
 
 from fastapi import HTTPException
@@ -22,6 +22,30 @@ from app.models.diary import Diary, DiaryPick
 from app.models.encouragement import Encouragement
 from app.models.notification import Notification
 from app.utils import timeutil
+
+TRASH_RETENTION_DAYS = 30
+
+
+def _trash_cutoff(now: datetime) -> datetime:
+    return now - timedelta(days=TRASH_RETENTION_DAYS)
+
+
+def _purge_expired_trash(db: Session, user_id: int, now: datetime) -> int:
+    """Delete expired trash rows for this user; retention is measured by server UTC."""
+    expired = (
+        db.query(Diary)
+        .filter(
+            Diary.user_id == user_id,
+            Diary.deleted_at.is_not(None),
+            Diary.deleted_at < _trash_cutoff(now),
+        )
+        .all()
+    )
+    for row in expired:
+        db.delete(row)
+    if expired:
+        db.flush()
+    return len(expired)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -69,7 +93,7 @@ def list_my_diaries(
     is_public: Optional[bool] = None,
 ) -> tuple[list[Diary], int]:
     """我的日记列表（时间倒序）。is_public=None 返回全部。"""
-    q = db.query(Diary).filter(Diary.user_id == user_id)
+    q = db.query(Diary).filter(Diary.user_id == user_id, Diary.deleted_at.is_(None))
     if is_public is not None:
         q = q.filter(Diary.is_public == is_public)
     total = q.count()
@@ -84,9 +108,68 @@ def list_my_diaries(
 
 def get_diary_detail(db: Session, user: User, diary_id: int) -> Diary:
     diary = db.get(Diary, diary_id)
-    if diary is None or diary.user_id != user.id:
+    if diary is None or diary.user_id != user.id or diary.deleted_at is not None:
         raise HTTPException(status_code=404, detail="漂流瓶已被海浪卷走")
     return diary
+
+
+# ─────────────────────────────────────────────────────────────
+# 回收站（B04）
+# ─────────────────────────────────────────────────────────────
+
+def move_diary_to_trash(db: Session, user: User, diary_id: int) -> Diary:
+    diary = db.get(Diary, diary_id)
+    if diary is None or diary.user_id != user.id:
+        raise HTTPException(status_code=404, detail="日记不存在")
+    if diary.deleted_at is None:
+        diary.deleted_at = timeutil.now_utc_naive()
+        # 移入回收站立即退出公开池；恢复时也保持仅自己可见。
+        diary.is_public = False
+        db.flush()
+    return diary
+
+
+def list_trash(db: Session, user: User, page: int = 1, per_page: int = 20) -> tuple[list[Diary], int]:
+    now = timeutil.now_utc_naive()
+    _purge_expired_trash(db, user.id, now)
+    q = db.query(Diary).filter(
+        Diary.user_id == user.id,
+        Diary.deleted_at.is_not(None),
+        Diary.deleted_at >= _trash_cutoff(now),
+    )
+    total = q.count()
+    rows = (
+        q.order_by(Diary.deleted_at.desc(), Diary.id.desc())
+        .limit(per_page)
+        .offset((page - 1) * per_page)
+        .all()
+    )
+    return rows, total
+
+
+def restore_from_trash(db: Session, user: User, diary_id: int) -> Diary:
+    diary = db.get(Diary, diary_id)
+    if diary is None or diary.user_id != user.id:
+        raise HTTPException(status_code=404, detail="回收站里的日记不存在")
+    if diary.deleted_at is None:
+        return diary
+    now = timeutil.now_utc_naive()
+    if diary.deleted_at < _trash_cutoff(now):
+        raise HTTPException(status_code=410, detail="已超过 30 天保留期，无法恢复")
+    diary.deleted_at = None
+    diary.is_public = False
+    db.flush()
+    return diary
+
+
+def empty_trash(db: Session, user: User) -> int:
+    rows = db.query(Diary).filter(
+        Diary.user_id == user.id, Diary.deleted_at.is_not(None)
+    ).all()
+    for row in rows:
+        db.delete(row)
+    db.flush()
+    return len(rows)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -104,7 +187,8 @@ def pick_random_bottle(
     """
     candidates = (
         db.query(Diary)
-        .filter(Diary.is_public == True, Diary.user_id != current_user.id)  # noqa: E712
+        .filter(Diary.is_public == True, Diary.user_id != current_user.id,  # noqa: E712
+                Diary.deleted_at.is_(None))
         .order_by(Diary.created_at.desc(), Diary.id.desc())
         .limit(50)
         .all()
@@ -129,7 +213,8 @@ def pick_random_bottle(
 def mark_bottle_picked(db: Session, current_user: User, diary_id: int) -> bool:
     """由客户端在正文实际展示后确认拾取；只记录不同瓶子，幂等。"""
     diary = db.get(Diary, diary_id)
-    if diary is None or not diary.is_public or diary.user_id == current_user.id:
+    if (diary is None or not diary.is_public or diary.deleted_at is not None
+            or diary.user_id == current_user.id):
         raise HTTPException(status_code=404, detail="漂流瓶不存在或已被收回")
     already = (
         db.query(DiaryPick.id)
@@ -159,7 +244,7 @@ def leave_encouragement(
 ) -> Encouragement:
     """给一条漂流瓶留一条匿名鼓励，并通知漂流瓶所有者。"""
     diary = db.get(Diary, diary_id)
-    if diary is None or not diary.is_public:
+    if diary is None or not diary.is_public or diary.deleted_at is not None:
         raise HTTPException(status_code=404, detail="漂流瓶不存在")
     if diary.user_id == from_user.id:
         raise HTTPException(status_code=400, detail="不能给自己鼓励哦")
