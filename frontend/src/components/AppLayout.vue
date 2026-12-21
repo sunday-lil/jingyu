@@ -23,6 +23,7 @@ let unreadSeq = 0
 const fetchUnread = async () => {
   const uid = userStore.userId
   if (!uid) { unreadCount.value = 0; return }
+  if (typeof document !== 'undefined' && document.hidden) return
   const seq = ++unreadSeq
   try {
     const res = await api.get('/notifications/unread')
@@ -39,11 +40,28 @@ watch(() => userStore.userId, (uid) => {
 })
 onMounted(() => {
   fetchUnread()
-  notifTimer = setInterval(fetchUnread, 60_000)  // 每分钟拉一次
+  notifTimer = setInterval(() => { if (!document.hidden) fetchUnread() }, 60_000)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  window.addEventListener('notifications-changed', onNotificationsChanged)
 })
 onBeforeUnmount(() => {
   if (notifTimer) clearInterval(notifTimer)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  window.removeEventListener('notifications-changed', onNotificationsChanged)
 })
+
+function onVisibilityChange() {
+  if (!document.hidden) fetchUnread()
+}
+
+function onNotificationsChanged(event) {
+  if (typeof event?.detail?.unread === 'number') {
+    unreadSeq += 1
+    unreadCount.value = event.detail.unread
+  } else {
+    fetchUnread()
+  }
+}
 
 // 导航项（v2.3：四字文艺命名 + 岛屿图标 + 商店/Profile 入口）
 // v2.4.2：静屿 🏝️ → 🌊；花坊 → 落叶花坊

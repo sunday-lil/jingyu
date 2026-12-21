@@ -27,6 +27,7 @@ const showToast = (text) => {
 // 通知类型映射
 const TYPE_INFO = {
   encouragement: { icon: '💛', label: '鼓励', color: '#F5C875' },
+  future_due:    { icon: '🕰', label: '未来信', color: '#A8C5A0' },
   system:        { icon: '🔔', label: '系统', color: '#A8C5E8' },
 }
 
@@ -73,6 +74,7 @@ const fetchNotifications = async () => {
   try {
     const res = await api.get('/notifications')
     notifications.value = res?.items || []
+    window.dispatchEvent(new CustomEvent('notifications-changed', { detail: { unread: notifications.value.filter(n => !n.is_read).length } }))
     await nextTick()
     if (document.querySelector('.notif-item')) {
       gsap.from('.notif-item', {
@@ -92,13 +94,20 @@ const handleNotifClick = async (n) => {
     try {
       await api.post(`/notifications/${n.id}/read`)
       n.is_read = true
+      window.dispatchEvent(new CustomEvent('notifications-changed', { detail: { unread: notifications.value.filter(x => !x.is_read).length } }))
     } catch {
       // 静默
     }
   }
-  // 鼓励语通知跳到日记海岸（related_id 是 diary_id）
+  if (n.available === false) {
+    showToast('内容已不可用')
+    return
+  }
+  // 鼓励语通知跳到日记海岸；未来信通知跳到胶囊入口。
   if (n.type === 'encouragement' && n.related_id) {
     router.push('/diary')
+  } else if (n.type === 'future_due') {
+    router.push('/diary/capsule')
   }
 }
 
@@ -110,6 +119,7 @@ const markAllRead = async () => {
   try {
     await api.post('/notifications/read-all')
     notifications.value.forEach(n => { n.is_read = true })
+    window.dispatchEvent(new CustomEvent('notifications-changed', { detail: { unread: 0 } }))
     showToast('已全部标记为已读')
   } catch (e) {
     showToast(e.message || '操作失败')
@@ -178,7 +188,7 @@ onBeforeUnmount(() => {
           {{ typeInfo(n.type).icon }}
         </div>
         <div class="notif-item__body">
-          <div class="notif-item__content">{{ n.content }}</div>
+          <div class="notif-item__content">{{ n.available === false ? '内容已不可用' : n.content }}</div>
           <div class="notif-item__meta">
             <span class="notif-item__type">{{ typeInfo(n.type).label }}</span>
             <span class="notif-item__dot">·</span>
@@ -186,7 +196,7 @@ onBeforeUnmount(() => {
             <span v-if="!n.is_read" class="notif-item__unread-dot"></span>
           </div>
         </div>
-        <div class="notif-item__arrow" v-if="n.type === 'encouragement'">→</div>
+        <div class="notif-item__arrow" v-if="n.type === 'encouragement' || (n.type === 'future_due' && n.available !== false)">→</div>
       </li>
     </ul>
 

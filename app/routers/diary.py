@@ -16,6 +16,7 @@ from app.database import get_db
 from app.deps import get_current_user
 from app.models.user import User
 from app.models.diary import Diary, DiaryDraft
+from app.models.notification import Notification
 from app.schemas.diary import (
     DiaryCreateIn,
     DiaryDraftIn,
@@ -45,6 +46,7 @@ from app.services.diary_service import (
     diary_content_visible,
 )
 from app.services.energy_service import grant_energy, check_achievements
+from app.services.notification_service import ensure_due_notifications
 from app.utils import timeutil
 
 
@@ -431,9 +433,15 @@ def open_future_letter(
             status_code=409,
             detail=f"还没到开启时间，将于 {diary.unlock_at.isoformat()} 解封",
         )
+    ensure_due_notifications(db, user, now)
     if diary.opened_at is None:
         diary.opened_at = now
-        db.commit()
+    db.query(Notification).filter(
+        Notification.user_id == user.id,
+        Notification.event == "future_due",
+        Notification.object_id == diary.id,
+    ).update({Notification.is_read: True}, synchronize_session=False)
+    db.commit()
     return {
         "id": diary.id,
         "kind": "capsule",

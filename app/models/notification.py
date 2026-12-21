@@ -9,7 +9,7 @@ v2.3 新增：漂流瓶评论返回发布者后的消息提醒机制。
 from __future__ import annotations
 
 from datetime import datetime
-from sqlalchemy import Integer, String, DateTime, Boolean, ForeignKey, func
+from sqlalchemy import Integer, String, DateTime, Boolean, ForeignKey, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -34,6 +34,10 @@ class Notification(Base):
     type: Mapped[str] = mapped_column(String(30), nullable=False)
     content: Mapped[str] = mapped_column(String(200), nullable=False)
     related_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    event: Mapped[str] = mapped_column(String(40), nullable=False, default="legacy", server_default="legacy")
+    object_type: Mapped[str] = mapped_column(String(30), nullable=False, default="diary", server_default="diary")
+    object_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    round: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     is_read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.current_timestamp(), nullable=False, index=True
@@ -41,6 +45,10 @@ class Notification(Base):
 
     # 关系
     user: Mapped["User"] = relationship("User", back_populates="notifications")  # type: ignore[name-defined]
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "event", "object_id", "round", name="uq_notification_event_object_round"),
+    )
 
     def __repr__(self) -> str:
         return f"<Notification id={self.id} user_id={self.user_id} type={self.type} read={self.is_read}>"
@@ -51,6 +59,10 @@ class Notification(Base):
             "type": self.type,
             "content": self.content,
             "related_id": self.related_id,
+            "event": self.event,
+            "object_type": self.object_type,
+            "object_id": self.object_id,
+            "round": self.round,
             "is_read": self.is_read,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }

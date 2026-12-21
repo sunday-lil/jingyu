@@ -162,6 +162,23 @@ def _migrate_legacy_columns() -> None:
                 ))
                 logger.info("[MIGRATE] shop_items.cost_currency 已添加（v2.3）")
 
+    # notifications 表（v2.7.0 B06：事件/对象/轮次唯一键，兼容旧通知）
+    if insp.has_table("notifications"):
+        n_cols = {c["name"] for c in insp.get_columns("notifications")}
+        with engine.begin() as conn:
+            if "event" not in n_cols:
+                conn.execute(text("ALTER TABLE notifications ADD COLUMN event VARCHAR(40) NOT NULL DEFAULT 'legacy'"))
+            if "object_type" not in n_cols:
+                conn.execute(text("ALTER TABLE notifications ADD COLUMN object_type VARCHAR(30) NOT NULL DEFAULT 'diary'"))
+            if "object_id" not in n_cols:
+                conn.execute(text("ALTER TABLE notifications ADD COLUMN object_id INTEGER"))
+            if "round" not in n_cols:
+                conn.execute(text("ALTER TABLE notifications ADD COLUMN round INTEGER NOT NULL DEFAULT 0"))
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_notification_event_object_round "
+                "ON notifications(user_id, event, object_id, round)"
+            ))
+
     # musics 表（v2.3：加 category 区分五音古曲 / 古琴弹西洋）
     if insp.has_table("musics"):
         m_cols = {c["name"] for c in insp.get_columns("musics")}

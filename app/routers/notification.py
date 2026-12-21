@@ -19,6 +19,7 @@ from app.database import get_db
 from app.deps import get_current_user
 from app.models.user import User
 from app.models.notification import Notification
+from app.services.notification_service import ensure_due_notifications, notification_item
 
 
 router = APIRouter(prefix="/api/notifications", tags=["notification"])
@@ -31,6 +32,8 @@ def list_notifications(
     db: Session = Depends(get_db),
 ):
     """我的通知列表（最近 limit 条，含已读未读）。"""
+    ensure_due_notifications(db, user)
+    db.commit()
     rows = (
         db.query(Notification)
         .filter(Notification.user_id == user.id)
@@ -40,7 +43,7 @@ def list_notifications(
     )
     return {
         "count": len(rows),
-        "items": [n.to_dict() for n in rows],
+        "items": [notification_item(db, n) for n in rows],
     }
 
 
@@ -50,6 +53,8 @@ def unread_count(
     db: Session = Depends(get_db),
 ):
     """未读通知数量。"""
+    ensure_due_notifications(db, user)
+    db.commit()
     count = (
         db.query(func.count(Notification.id))
         .filter(Notification.user_id == user.id, Notification.is_read == False)  # noqa: E712
@@ -71,7 +76,10 @@ def mark_read(
     if not n.is_read:
         n.is_read = True
         db.commit()
-    return {"success": True}
+    unread = db.query(func.count(Notification.id)).filter(
+        Notification.user_id == user.id, Notification.is_read == False  # noqa: E712
+    ).scalar()
+    return {"success": True, "unread": int(unread or 0)}
 
 
 @router.post("/read-all")
@@ -88,4 +96,4 @@ def mark_all_read(
     for n in rows:
         n.is_read = True
     db.commit()
-    return {"success": True, "marked": len(rows)}
+    return {"success": True, "marked": len(rows), "unread": 0}
