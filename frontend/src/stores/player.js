@@ -74,6 +74,7 @@ export const usePlayerStore = defineStore('player', {
   state: () => ({
     ownerId: null,
     ownerLoadToken: 0,
+    libraryLoading: false,
     current: null,
     queue: [],
     queueIndex: -1,
@@ -128,6 +129,43 @@ export const usePlayerStore = defineStore('player', {
       const uid = ownerId ?? null
       if (uid === this.ownerId) return
       const previousOwner = this.ownerId
+      // A guest may start listening before choosing to log in. Attaching an
+      // account must not pause or replace that explicitly-started playback.
+      if (previousOwner === null && uid !== null) {
+        this.ownerId = uid
+        const loadToken = ++this.ownerLoadToken
+        this.libraryLoading = true
+        this.persist()
+        api.get('/music/library').then((library) => {
+          if (this.ownerId !== uid || this.ownerLoadToken !== loadToken) return
+          this.libraryLoading = false
+          this.favorites = Array.isArray(library?.favorites) ? library.favorites.map(trackSnapshot) : []
+          const recents = Array.isArray(library?.recent) ? library.recent : []
+          for (const track of recents) this.positions[track.id] = Number(track.position_seconds) || 0
+          // Only use server resume state if the listener has not already
+          // started a guest/current track while the request was in flight.
+          if (!this.current && recents.length) {
+            const recent = recents[0]
+            this.current = trackSnapshot(recent)
+            this.queue = [this.current]
+            this.queueIndex = 0
+            this.currentTime = Number(recent.position_seconds) || 0
+            this.restoredPosition = this.currentTime
+            this.pendingSeek = this.currentTime
+            this.duration = recent.duration || 0
+            this.progress = this.duration ? Math.min(1, this.currentTime / this.duration) : 0
+            this.ready = true
+            this.notice = '继续上次播放'
+          }
+          this.persist()
+        }).catch(() => {
+          if (this.ownerId === uid && this.ownerLoadToken === loadToken) {
+            this.libraryLoading = false
+            this.favorites = []
+          }
+        })
+        return
+      }
       if (previousOwner) {
         try { localStorage.removeItem(storageKey(previousOwner)) } catch { /* ignore */ }
       }
@@ -140,6 +178,7 @@ export const usePlayerStore = defineStore('player', {
       }
       this.ownerId = uid
       const loadToken = ++this.ownerLoadToken
+      this.libraryLoading = !!uid
       this.current = null; this.queue = []; this.queueIndex = -1
       this.playing = false; this.loading = false; this.ready = false
       this.currentTime = 0; this.duration = 0; this.progress = 0
@@ -170,25 +209,36 @@ export const usePlayerStore = defineStore('player', {
       }
       api.get('/music/library').then((library) => {
         if (this.ownerId !== uid || this.ownerLoadToken !== loadToken) return
+        this.libraryLoading = false
         this.favorites = Array.isArray(library?.favorites) ? library.favorites.map(trackSnapshot) : []
         const recents = Array.isArray(library?.recent) ? library.recent : []
         for (const track of recents) this.positions[track.id] = Number(track.position_seconds) || 0
-        if (!this.current && recents.length) {
-          const recent = recents[0]
-          this.current = trackSnapshot(recent)
-          this.queue = [this.current]
-          this.queueIndex = 0
-          this.currentTime = Number(recent.position_seconds) || 0
-          this.restoredPosition = this.currentTime
-          this.duration = recent.duration || 0
-          this.progress = this.duration ? Math.min(1, this.currentTime / this.duration) : 0
-          this.ready = true
-          this.notice = '继续上次播放'
+        if (recents.length) {
+          const recent = this.current
+            ? recents.find((item) => item.id === this.current.id)
+            : recents[0]
+          if (recent && !this.playing) {
+            if (!this.current) {
+              this.current = trackSnapshot(recent)
+              this.queue = [this.current]
+              this.queueIndex = 0
+            }
+            this.currentTime = Number(recent.position_seconds) || 0
+            this.restoredPosition = this.currentTime
+            this.pendingSeek = this.currentTime
+            this.duration = recent.duration || this.duration || 0
+            this.progress = this.duration ? Math.min(1, this.currentTime / this.duration) : 0
+            this.ready = true
+            this.notice = '继续上次播放'
+          }
         }
         this.persist()
       }).catch(() => {
         // Offline/library failure does not block playback or reveal another user.
-        if (this.ownerId === uid && this.ownerLoadToken === loadToken) this.favorites = []
+        if (this.ownerId === uid && this.ownerLoadToken === loadToken) {
+          this.libraryLoading = false
+          this.favorites = []
+        }
       })
     },
 
@@ -298,6 +348,10 @@ export const usePlayerStore = defineStore('player', {
     resume() {
       const audio = ensureAudio(this)
       if (!audio || !this.current) return Promise.resolve(false)
+      if (this.libraryLoading) {
+        this.notice = '正在读取上次播放位置…'
+        return Promise.resolve(false)
+      }
       if (!audio.src || !audio.src.endsWith(this.current.audio_url)) {
         return this.applyTrack(this.current, this.positions[this.current.id] || 0, true)
       }

@@ -76,3 +76,22 @@ def test_favorite_and_recent_first_write_are_safe_under_concurrent_requests():
    assert s.query(MusicFavorite).filter_by(user_id=uid,music_id=mid).count()==1
    assert s.query(MusicRecent).filter_by(user_id=uid,music_id=mid).count()==1
   finally:s.close()
+
+
+def test_account_switch_discards_late_library_snapshot_and_recent_write_is_coalesced():
+  """API-side support for player-owner fences: per-user rows never cross accounts."""
+  with TestClient(app) as a, TestClient(app) as b:
+    name_a, uid_a = reg(a)
+    name_b, uid_b = reg(b)
+    s = SessionLocal(); mid=s.query(__import__('app.models.music',fromlist=['Music']).Music).first().id; s.close()
+    a.put(f'/api/music/favorites/{mid}')
+    a.put(f'/api/music/recents/{mid}',json={'position_seconds':17})
+    # Account B sees only its own snapshot. A late response from A is data for A only.
+    assert b.get('/api/music/library').json() == {'recent': [], 'favorites': []}
+    assert len(a.get('/api/music/library').json()['favorites']) == 1
+    assert len(a.get('/api/music/library').json()['recent']) == 1
+    assert uid_a != uid_b and name_a != name_b
+    # Repeated periodic updates are coalesced to one row with the latest position.
+    a.put(f'/api/music/recents/{mid}',json={'position_seconds':31})
+    row = next(x for x in a.get('/api/music/library').json()['recent'] if x['id']==mid)
+    assert row['position_seconds'] == 31
