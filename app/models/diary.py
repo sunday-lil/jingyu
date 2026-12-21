@@ -73,3 +73,23 @@ class DiaryPick(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "diary_id", name="uq_diary_pick_user_diary"),
     )
+
+
+class DiaryDraft(Base):
+    """B03 服务端草稿：按用户保存，不产生写日记奖励或成就进度。"""
+
+    __tablename__ = "diary_drafts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    content: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    mode: Mapped[str] = mapped_column(String(20), nullable=False, default="private")
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.current_timestamp())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.current_timestamp())
+
+    __table_args__ = (
+        Index("ix_diary_drafts_user_updated", "user_id", "updated_at"),
+    )

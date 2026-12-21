@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import gsap from 'gsap'
 import api from '@/api'
@@ -16,6 +16,18 @@ const content = ref('')
 const submitting = ref(false)
 const newOperationId = () => (globalThis.crypto?.randomUUID?.() || `d-${Date.now()}-${Math.random().toString(16).slice(2)}`)
 let operationId = newOperationId()
+// B03 服务端草稿：每个编辑器实例持有一个 draft_id 与 revision，旧响应不得覆盖新输入。
+const serverDraft = ref(null)
+const pendingDrafts = ref([])
+const draftPromptVisible = ref(false)
+const draftStatus = ref('idle')
+const lastSavedAt = ref('')
+let trailTimer = null
+let maxTimer = null
+let dirtySince = 0
+let savingDraft = false
+let needsAnotherSave = false
+let draftRevision = 0
 
 // 发布选项：默认仅自己可见（A01）
 // - private: 仅自己可见的普通私密日记
@@ -36,19 +48,146 @@ const showToast = (text, duration = 2200) => {
   }, duration)
 }
 
+const clearDraftTimers = () => {
+  if (trailTimer) clearTimeout(trailTimer)
+  if (maxTimer) clearTimeout(maxTimer)
+  trailTimer = null
+  maxTimer = null
+}
+
+const draftTime = (value) => {
+  if (!value) return ''
+  const d = new Date(value)
+  if (isNaN(d.getTime())) return ''
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+const draftStatusText = computed(() => {
+  if (draftStatus.value === 'saving') return '正在保存草稿…'
+  if (draftStatus.value === 'unsaved') return '草稿尚未同步，请先不要关闭'
+  if (draftStatus.value === 'saved') return `草稿已保存到你的账号${lastSavedAt.value ? ' ' + draftTime(lastSavedAt.value) : ''}`
+  return '草稿会保存到你的账号'
+})
+
 // 只在当前 SPA 会话恢复同账号的未提交草稿（A02）；换账号不显示旧稿。
 const restoreDraft = () => {
   if (draftStore.ownerId && draftStore.ownerId === userStore.userId && draftStore.content) {
     content.value = draftStore.content
     publishChoice.value = draftStore.mode || 'private'
+    return true
   } else if (draftStore.ownerId !== userStore.userId) {
     draftStore.clear()
+  }
+  return false
+}
+
+const applyServerDraft = (d) => {
+  serverDraft.value = { id: d.id, revision: d.revision }
+  draftRevision = d.revision
+  content.value = d.content || ''
+  publishChoice.value = d.mode || 'private'
+  lastSavedAt.value = d.updated_at || ''
+  draftStatus.value = 'saved'
+  dirtySince = 0
+}
+
+const continueDraft = () => {
+  const d = pendingDrafts.value[0]
+  if (d) applyServerDraft(d)
+  draftPromptVisible.value = false
+}
+
+const startNewDraft = () => {
+  draftPromptVisible.value = false
+  serverDraft.value = null
+  draftRevision = 0
+  content.value = ''
+  publishChoice.value = (route.query.mode === 'capsule' || route.query.mode === 'corner') ? 'capsule' : 'private'
+  draftStatus.value = 'idle'
+  lastSavedAt.value = ''
+  dirtySince = 0
+  draftStore.clear()
+}
+
+const saveDraftNow = async () => {
+  clearDraftTimers()
+  if (submitting.value || draftPromptVisible.value || !content.value.trim()) return
+  if (savingDraft) { needsAnotherSave = true; return }
+  savingDraft = true
+  draftStatus.value = 'saving'
+  const snapContent = content.value
+  const snapMode = publishChoice.value
+  const snapDraftId = serverDraft.value?.id
+  const snapRevision = serverDraft.value?.revision
+  try {
+    let res
+    if (!serverDraft.value) {
+      res = await api.post('/diary/drafts', { content: snapContent, mode: snapMode })
+    } else {
+      res = await api.put(`/diary/drafts/${serverDraft.value.id}`, {
+        content: snapContent, mode: snapMode, revision: snapRevision,
+      })
+    }
+    // 只采纳本次实例最新提交的响应；旧草稿的晚到结果直接丢弃。
+    if (snapDraftId && serverDraft.value?.id !== snapDraftId) return
+    if (!snapDraftId && serverDraft.value && serverDraft.value.id !== res.id) return
+    serverDraft.value = { id: res.id, revision: res.revision }
+    draftRevision = res.revision
+    lastSavedAt.value = res.updated_at || ''
+    if (content.value === snapContent && publishChoice.value === snapMode) {
+      draftStatus.value = 'saved'
+      dirtySince = 0
+    } else {
+      draftStatus.value = 'unsaved'
+      scheduleDraftSave()
+    }
+  } catch (e) {
+    if (e.status === 409 && serverDraft.value) {
+      // 两端同时编辑：不覆盖另一端的新版本，把当前内容另存为新草稿副本。
+      try {
+        const copy = await api.post('/diary/drafts', { content: content.value, mode: publishChoice.value })
+        serverDraft.value = { id: copy.id, revision: copy.revision }
+        draftRevision = copy.revision
+        lastSavedAt.value = copy.updated_at || ''
+        draftStatus.value = 'saved'
+        dirtySince = 0
+        showToast('另一处草稿已更新，当前内容已另存为副本')
+      } catch {
+        draftStatus.value = 'unsaved'
+      }
+    } else {
+      draftStatus.value = 'unsaved'
+    }
+  } finally {
+    savingDraft = false
+    if (needsAnotherSave || content.value !== snapContent || publishChoice.value !== snapMode) {
+      needsAnotherSave = false
+      scheduleDraftSave()
+    }
+  }
+}
+
+function scheduleDraftSave() {
+  if (submitting.value || draftPromptVisible.value) return
+  if (!content.value.trim()) {
+    clearDraftTimers()
+    if (draftStatus.value !== 'saved') draftStatus.value = 'idle'
+    return
+  }
+  if (draftStatus.value !== 'unsaved') draftStatus.value = 'dirty'
+  if (!dirtySince) dirtySince = Date.now()
+  if (trailTimer) clearTimeout(trailTimer)
+  trailTimer = setTimeout(saveDraftNow, 1500)
+  if (!maxTimer) {
+    const remaining = Math.max(0, 10000 - (Date.now() - dirtySince))
+    maxTimer = setTimeout(saveDraftNow, remaining)
   }
 }
 
 watch([content, publishChoice], ([text, mode]) => {
   if (text) draftStore.save(userStore.userId, text, mode)
   else draftStore.clear()
+  if (!draftPromptVisible.value) scheduleDraftSave()
 })
 
 // 提交日记（明文，无密码加密）
@@ -62,6 +201,8 @@ const handleSubmit = async () => {
     return
   }
   if (submitting.value) return
+  clearDraftTimers()
+  while (savingDraft) await new Promise(resolve => setTimeout(resolve, 30))
   const isPublic = publishChoice.value === 'bottle'
   const isCapsule = publishChoice.value === 'capsule'
   if (isPublic && !window.confirm('公开后其他登录用户可能随机读到全文并留言。请移除姓名、联系方式等个人信息。确认公开这篇日记吗？')) {
@@ -71,11 +212,14 @@ const handleSubmit = async () => {
   const snapshot = content.value.trim()
   const snapshotMode = publishChoice.value
   const submittedOp = operationId
+  const submittedDraftId = serverDraft.value?.id || null
+  let savedCleanly = false
   try {
     const res = await api.post('/diary', {
       content: snapshot,
       is_public: isPublic,
       operation_id: submittedOp,
+      draft_id: submittedDraftId,
     })
     if (res?.is_public !== undefined && res.is_public !== isPublic) {
       throw new Error('保存结果与所选可见性不一致，请刷新核对')
@@ -93,9 +237,18 @@ const handleSubmit = async () => {
     const unchanged = content.value.trim() === snapshot && publishChoice.value === snapshotMode
     operationId = newOperationId()
     if (!unchanged) {
+      // 提交成功已删除旧草稿；为请求期间新增的正文开启新的草稿副本。
+      serverDraft.value = null
+      draftStatus.value = 'unsaved'
+      draftStore.save(userStore.userId, content.value, publishChoice.value)
       showToast('上一份已保存，当前修改仍保留，请再保存一次')
       return
     }
+    savedCleanly = true
+    serverDraft.value = null
+    draftStatus.value = 'idle'
+    dirtySince = 0
+    clearDraftTimers()
     draftStore.clear()
     if (Array.isArray(res?.new_badges) && res.new_badges.length > 0) {
       const badgeTexts = res.new_badges.map(b => `${b.image} 解锁徽章「${b.name}」· 赠 ${b.leaves} 落叶`)
@@ -120,11 +273,26 @@ const handleSubmit = async () => {
     }
   } finally {
     submitting.value = false
+    if (!savedCleanly && content.value.trim() && !draftPromptVisible.value) {
+      dirtySince = Date.now()
+      scheduleDraftSave()
+    }
+  }
+}
+
+const fetchServerDrafts = async () => {
+  try {
+    const res = await api.get('/diary/drafts')
+    pendingDrafts.value = res?.items || []
+    if (!content.value.trim() && pendingDrafts.value.length) draftPromptVisible.value = true
+  } catch {
+    // 草稿列表失败不阻塞写作；输入后仍可尝试保存。
   }
 }
 
 onMounted(() => {
-  restoreDraft()
+  const restored = restoreDraft()
+  if (!restored) fetchServerDrafts()
   nextTick(() => {
     // 只做位移动画，不设 opacity 初始态（防动画中断后永久不可见）
     gsap.from('.write-header', { y: -20, duration: 0.6, ease: 'power2.out' })
@@ -138,6 +306,10 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearDraftTimers()
+  if (content.value.trim() && !submitting.value && dirtySince && !draftPromptVisible.value) {
+    saveDraftNow()
+  }
   if (toastTimer) clearTimeout(toastTimer)
 })
 </script>
@@ -163,7 +335,16 @@ onBeforeUnmount(() => {
       <p class="write-verse">"写下心事，让它随浪花漂去远方"</p>
     </header>
 
-    <div class="write-form card">
+    <div v-if="draftPromptVisible" class="draft-prompt card">
+      <h2>发现一篇保存在你账号里的草稿</h2>
+      <p>最近保存：{{ draftTime(pendingDrafts[0]?.updated_at) || '未知时间' }}。继续编辑不会重复新建日记，也不会发放写日记奖励。</p>
+      <div class="draft-prompt__actions">
+        <button class="btn btn--primary" @click="continueDraft">继续上次草稿</button>
+        <button class="btn btn--ghost" @click="startNewDraft">新建一篇（保留旧草稿）</button>
+      </div>
+    </div>
+
+    <div v-else class="write-form card">
       <!-- 日记内容（明文，无 emoji 选择，无密码加密） -->
       <div class="form-group">
         <label class="form-label">日记内容</label>
@@ -174,7 +355,7 @@ onBeforeUnmount(() => {
           rows="10"
         ></textarea>
         <div class="content-hint content-hint--row">
-          <span>日记将以明文保存，可随时回看</span>
+          <span>日记将以明文保存，可随时回看 · {{ draftStatusText }}</span>
           <span :class="{ 'is-over': [...content].length > 5000 }">{{ [...content].length }} / 5000</span>
         </div>
       </div>
@@ -457,6 +638,13 @@ onBeforeUnmount(() => {
   opacity: 0;
   transform: translateX(-50%) translateY(10px);
 }
+.draft-prompt {
+  padding: 28px 24px;
+  text-align: center;
+}
+.draft-prompt h2 { margin: 0 0 10px; color: var(--color-text-primary); }
+.draft-prompt p { color: var(--color-text-muted); line-height: 1.7; }
+.draft-prompt__actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
 
 /* ── 移动端（≤768px）：差异化布局 ── */
 @media (max-width: 768px) {

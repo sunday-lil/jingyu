@@ -15,7 +15,7 @@ jobs:
       - name: Compile
         run: python -m compileall -q app start.py
       - name: Isolated backend regression
-        run: python -m pytest -q tests/test_a_backend.py tests/test_start.py tests/test_a_rework.py tests/test_b_trash.py
+        run: python -m pytest -q tests/test_a_backend.py tests/test_start.py tests/test_a_rework.py tests/test_b_trash.py tests/test_b_drafts.py
   frontend:
     runs-on: ubuntu-latest
     steps:
@@ -55,6 +55,7 @@ jobs:
         run: |
           python tests/e2e/a_ui_smoke.py
           python tests/e2e/b_ui_smoke.py
+          python tests/e2e/b_draft_smoke.py
   windows:
     runs-on: windows-latest
     steps:
@@ -66,4 +67,4 @@ jobs:
         run: |
           python -m pip install -r requirements.txt pytest
       - name: Windows backend and stop/restart tests
-        run: python -m pytest -q tests/test_a_backend.py tests/test_start.py tests/test_a_rework.py tests/test_b_trash.py
+        run: python -m pytest -q tests/test_a_backend.py tests/test_start.py tests/test_a_rework.py tests/test_b_trash.py tests/test_b_drafts.py

@@ -15,9 +15,11 @@ from sqlalchemy.exc import IntegrityError
 from app.database import get_db
 from app.deps import get_current_user
 from app.models.user import User
-from app.models.diary import Diary
+from app.models.diary import Diary, DiaryDraft
 from app.schemas.diary import (
     DiaryCreateIn,
+    DiaryDraftIn,
+    DiaryDraftUpdateIn,
     EncouragementIn,
 )
 from app.services.diary_service import (
@@ -36,9 +38,29 @@ from app.services.diary_service import (
     TRASH_RETENTION_DAYS,
 )
 from app.services.energy_service import grant_energy, check_achievements
+from app.utils import timeutil
 
 
 router = APIRouter(prefix="/api/diary", tags=["diary"])
+
+
+def _draft_out(d: DiaryDraft) -> dict:
+    return {
+        "id": d.id,
+        "content": d.content,
+        "mode": d.mode,
+        "revision": d.revision,
+        "created_at": d.created_at.isoformat() if d.created_at else None,
+        "updated_at": d.updated_at.isoformat() if d.updated_at else None,
+    }
+
+
+def _drop_owned_draft(db: Session, user: User, draft_id: int | None) -> None:
+    if not draft_id:
+        return
+    draft = db.get(DiaryDraft, draft_id)
+    if draft is not None and draft.user_id == user.id:
+        db.delete(draft)
 
 
 @router.post("", status_code=201)
@@ -66,6 +88,11 @@ def create_my_diary(
                 or (existing.mood_type or None) != (body.mood_type or None)):
             raise HTTPException(status_code=409, detail="这个操作号已用于另一份日记，请重新提交当前修改")
         total, leaves, version = db.query(User.total_energy, User.leaves, User.resource_version).filter(User.id == user.id).one()
+        if body.draft_id:
+            draft = db.get(DiaryDraft, body.draft_id)
+            if draft is not None and draft.user_id == user.id:
+                db.delete(draft)
+                db.commit()
         return {"id": existing.id, "created_at": existing.created_at.isoformat() if existing.created_at else None,
                 "is_public": bool(existing.is_public),
                 "granted_energy": 0, "new_total_energy": total or 0, "new_leaves": 0,
@@ -74,11 +101,18 @@ def create_my_diary(
     existing = _existing_by_op()
     if existing is not None:
         return _replay_or_conflict(existing)
+    draft = None
+    if body.draft_id:
+        draft = db.get(DiaryDraft, body.draft_id)
+        if draft is None or draft.user_id != user.id:
+            raise HTTPException(status_code=404, detail="草稿不存在")
     try:
         diary = create_diary(
             db, user, content=body.content, mood_type=body.mood_type,
             is_public=body.is_public, operation_id=body.operation_id,
         )
+        if draft is not None:
+            db.delete(draft)
         # 写日记发 +2 露水（达到每日上限时 granted_energy 为 0）
         energy_record = grant_energy(db, user, amount=2, source="write_diary", note="写日记")
         achievement = check_achievements(db, user)
@@ -103,6 +137,86 @@ def create_my_diary(
         "resource_version": version or 0,
         "idempotent_replay": False,
     }
+
+
+@router.get("/drafts")
+def list_drafts(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """B03 服务端草稿列表；草稿保存不产生奖励。"""
+    rows = (
+        db.query(DiaryDraft)
+        .filter(DiaryDraft.user_id == user.id)
+        .order_by(DiaryDraft.updated_at.desc(), DiaryDraft.id.desc())
+        .limit(20)
+        .all()
+    )
+    return {"items": [_draft_out(d) for d in rows]}
+
+
+@router.post("/drafts", status_code=201)
+def create_draft(
+    body: DiaryDraftIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    now = timeutil.now_utc_naive()
+    d = DiaryDraft(
+        user_id=user.id, content=body.content, mode=body.mode,
+        revision=1, created_at=now, updated_at=now,
+    )
+    db.add(d)
+    db.commit()
+    db.refresh(d)
+    return _draft_out(d)
+
+
+@router.put("/drafts/{draft_id}")
+def update_draft(
+    draft_id: int,
+    body: DiaryDraftUpdateIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """只接受当前 revision 的写入；两端冲突返回 409，由客户端另存副本。"""
+    now = timeutil.now_utc_naive()
+    updated = (
+        db.query(DiaryDraft)
+        .filter(
+            DiaryDraft.id == draft_id,
+            DiaryDraft.user_id == user.id,
+            DiaryDraft.revision == body.revision,
+        )
+        .update({
+            DiaryDraft.content: body.content,
+            DiaryDraft.mode: body.mode,
+            DiaryDraft.revision: DiaryDraft.revision + 1,
+            DiaryDraft.updated_at: now,
+        }, synchronize_session=False)
+    )
+    if not updated:
+        exists = db.get(DiaryDraft, draft_id)
+        if exists is None or exists.user_id != user.id:
+            raise HTTPException(status_code=404, detail="草稿不存在")
+        raise HTTPException(status_code=409, detail="草稿已在另一处更新，请另存副本")
+    db.commit()
+    db.refresh(db.get(DiaryDraft, draft_id))
+    return _draft_out(db.get(DiaryDraft, draft_id))
+
+
+@router.delete("/drafts/{draft_id}", status_code=204)
+def discard_draft(
+    draft_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    d = db.get(DiaryDraft, draft_id)
+    if d is None or d.user_id != user.id:
+        raise HTTPException(status_code=404, detail="草稿不存在")
+    db.delete(d)
+    db.commit()
+    return None
 
 
 @router.get("/mine")

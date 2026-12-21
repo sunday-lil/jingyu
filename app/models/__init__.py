@@ -1,7 +1,7 @@
 """ORM 模型集合。"""
 
 from app.models.user import User
-from app.models.diary import Diary, DiaryPick
+from app.models.diary import Diary, DiaryPick, DiaryDraft
 from app.models.mood import MoodCheckin
 from app.models.music import Music
 from app.models.energy import EnergyRecord, RewardClaim, MusicListenReward
@@ -14,6 +14,7 @@ __all__ = [
     "User",
     "Diary",
     "DiaryPick",
+    "DiaryDraft",
     "MoodCheckin",
     "Music",
     "EnergyRecord",

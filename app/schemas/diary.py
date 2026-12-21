@@ -4,7 +4,7 @@ v2.3：日记改明文。
 v2.6.4：is_public=False 统一进入「时光胶囊」，入口在日记海岸内。
 """
 
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
@@ -14,6 +14,7 @@ class DiaryCreateIn(BaseModel):
     mood_type: Optional[str] = Field(None, max_length=20)
     is_public: bool = Field(False, description="True=放入漂流瓶（公开）；False=埋进时光胶囊（仅自己可见）")
     operation_id: Optional[str] = Field(None, max_length=80, description="客户端幂等操作号")
+    draft_id: Optional[int] = Field(None, ge=1, description="从服务端草稿提交时附带，成功后删除该草稿")
 
     @model_validator(mode="before")
     @classmethod
@@ -40,6 +41,15 @@ class DiaryOut(BaseModel):
     is_public: bool
     created_at: str
     encouragement_count: int = 0
+
+
+class DiaryDraftIn(BaseModel):
+    content: str = Field(..., min_length=1, max_length=5000)
+    mode: Literal["private", "capsule", "bottle"] = "private"
+
+
+class DiaryDraftUpdateIn(DiaryDraftIn):
+    revision: int = Field(..., ge=1, description="客户端持有的草稿版本，旧版本返回 409")
 
 
 class DiaryPublicOut(BaseModel):
