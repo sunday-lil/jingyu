@@ -13,7 +13,12 @@ from app.models.energy import EnergyRecord
 from app.models.music import Music
 from app.models.user import User
 from app.schemas.music import MusicOut, ListenCompleteIn
-from app.services.energy_service import grant_energy, check_achievements, claim_music_window
+from app.services.energy_service import (
+    grant_energy,
+    check_achievements,
+    claim_music_window,
+    release_music_window,
+)
 from app.utils import timeutil
 from app.services.music_service import is_playable_music
 
@@ -117,16 +122,32 @@ def listen_complete(
         note=f"听完《{music.title}》", music_id=body.music_id,
     )
     if record is None:
+        # The nested unique-window claim has already been released from the
+        # surrounding request transaction, so a capped attempt is retryable.
+        release_music_window(db, user, body.music_id, now)
+        db.commit()
         return {"granted": False, "reason": "今日露水已达上限"}
     # v2.4.2：听满 10 首 → 琴音知音徽章
     achievement = check_achievements(db, user)
     db.commit()
     # expire_on_commit=False，user.total_energy 仍是旧值，必须重新查 DB
-    new_total = db.query(User.total_energy).filter(User.id == user.id).scalar()
+    new_total, leaves, version = db.query(
+        User.total_energy, User.leaves, User.resource_version
+    ).filter(User.id == user.id).one()
     return {
         "granted": True,
         "amount": 1,
-        "new_total_energy": new_total,
+        "new_total_energy": new_total or 0,
+        "leaves_balance": leaves or 0,
+        "resource_version": version or 0,
+        "reward": {
+            "dew_delta": 1,
+            "leaves_delta": achievement.get("new_leaves", 0),
+            "dew_balance": new_total or 0,
+            "leaves_balance": achievement.get("leaves_balance", 0) or 0,
+            "resource_version": version or 0,
+            "new_badges": achievement.get("new_badges", []),
+        },
         # v2.4.2：附加资源变动信息
         "new_leaves": achievement.get("new_leaves", 0),
         "leaves_balance": achievement.get("leaves_balance", 0),

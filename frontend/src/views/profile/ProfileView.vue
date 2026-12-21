@@ -190,6 +190,7 @@ const fetchProfile = async () => {
       userStore.updateResources({
         total_energy: p.total_energy,
         leaves: p.leaves,
+        resource_version: p.resource_version,
       })
     }
     if (p?.avatar && userStore.user) {

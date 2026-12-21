@@ -317,7 +317,7 @@ const doCheckin = async () => {
       userStore.updateResources({ leaves: res.leaves_balance, resource_version: res.resource_version })
     }
     if (Array.isArray(res?.new_badges) && res.new_badges.length > 0) {
-      const badgeTexts = res.new_badges.map(b => `${b.image} 解锁徽章「${b.name}」· 赠 ${res.new_leaves} 落叶`)
+      const badgeTexts = res.new_badges.map(b => `${b.image} 解锁徽章「${b.name}」· 赠 ${b.leaves} 落叶`)
       showToast(badgeTexts.join('  '), 4000)
       // 徽章 toast 优先，跳过治愈语
       selectedMoods.value = []

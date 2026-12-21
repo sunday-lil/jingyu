@@ -104,7 +104,9 @@ def my_profile(
     db: Session = Depends(get_db),
 ):
     """我自己的主页。"""
-    return _build_profile(db, user, is_self=True)
+    data = _build_profile(db, user, is_self=True)
+    data["resource_version"] = user.resource_version or 0
+    return data
 
 
 @router.patch("")

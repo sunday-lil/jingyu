@@ -86,6 +86,19 @@ def claim_music_window(db: Session, user: User, music_id: int, now, cutoff) -> b
         return False
 
 
+def release_music_window(db: Session, user: User, music_id: int, granted_at) -> None:
+    """Roll back a newly reserved window when the energy award is capped.
+
+    The timestamp predicate makes release safe if another transaction has
+    already advanced the same track window.
+    """
+    db.query(MusicListenReward).filter(
+        MusicListenReward.user_id == user.id,
+        MusicListenReward.music_id == music_id,
+        MusicListenReward.last_granted_at == granted_at,
+    ).delete(synchronize_session=False)
+
+
 def claim_once(db: Session, user: User, kind: str, claim_key: str) -> bool:
     """在同一事务中占用一次性奖励键；并发重复时只有一方返回 True。"""
     exists = (
@@ -391,6 +404,7 @@ def check_achievements(db: Session, user: User) -> dict:
                     "name": item.name,
                     "image": item.image,
                     "description": item.description,
+                    "leaves": reward,
                 })
         if new_leaves_total > 0:
             db.query(User).filter(User.id == user.id).update(

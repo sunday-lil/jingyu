@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.database import SessionLocal, engine
 from app.models.diary import DiaryPick
-from app.models.energy import EnergyRecord
+from app.models.energy import EnergyRecord, MusicListenReward
 from app.models.garden import UserFlower
 from app.models.user import User
 from app.config import settings
@@ -110,33 +110,98 @@ def test_music_rolling_window_uses_same_injected_clock():
         assert call(base + timedelta(seconds=86401)) is False
 
 
+def test_music_limit_does_not_reserve_window_without_reward(client):
+    """R04: daily cap rejection must not occupy a rolling track window."""
+    from datetime import datetime
+    from app.models.energy import MusicListenReward
+    from app.models.user import User
+    from app.models.music import Music
+    from app.config import settings
+    from app.utils import timeutil
+
+    nick = "rw_cap_" + uuid.uuid4().hex[:6]
+    data = register(client, nick)
+    s = SessionLocal()
+    try:
+        user = s.get(User, data["id"])
+        user.total_energy = 0
+        track = s.query(Music).first()
+        path = settings.static_dir / track.audio_url.removeprefix("/static/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x" * 12000)
+        now = datetime(2026, 12, 20, 12, 0, 0)
+        for i in range(20):
+            s.add(EnergyRecord(
+                user_id=user.id, amount=1, source="listen_music",
+                music_id=9000 + i, created_at=now,
+            ))
+        s.commit()
+        mid = track.id
+    finally:
+        s.close()
+
+    with patch("app.utils.timeutil.now_utc_naive", return_value=now):
+        response = client.post("/api/music/listen-complete", json={"music_id": mid, "progress": 0.9})
+    assert response.status_code == 200
+    assert response.json()["granted"] is False
+
+    # A fresh Session verifies state after the request transaction has ended.
+    s = SessionLocal()
+    try:
+        assert s.query(MusicListenReward).filter_by(user_id=data["id"], music_id=mid).count() == 0
+        assert s.query(EnergyRecord).filter_by(user_id=data["id"], music_id=mid, source="listen_music").count() == 0
+        assert s.get(User, data["id"]).total_energy == 0
+    finally:
+        s.close()
+
+    # Once the Shanghai calendar day changes, the same track can be rewarded.
+    tomorrow = now + timedelta(days=1)
+    with patch("app.utils.timeutil.now_utc_naive", return_value=tomorrow):
+        retry = client.post("/api/music/listen-complete", json={"music_id": mid, "progress": 0.9})
+    assert retry.status_code == 200 and retry.json()["granted"] is True
+    s = SessionLocal()
+    try:
+        assert s.query(MusicListenReward).filter_by(user_id=data["id"], music_id=mid).count() == 1
+        assert s.query(EnergyRecord).filter_by(user_id=data["id"], music_id=mid, source="listen_music").count() == 1
+        assert s.get(User, data["id"]).total_energy == 1
+    finally:
+        s.close()
+
+
 def test_music_concurrent_window_grants_once():
     c = _client()
     with c:
         name = "rw_race_" + uuid.uuid4().hex[:6]
         uid = c.post("/api/auth/register", json={"nickname": name, "password": "test-pass-123456"}).json()["id"]
-    # 用同一账号的两个独立客户端和屏障卡在发奖前。
     c1, c2 = _client(), _client()
     with c1, c2:
-        # 登录到两个独立会话
         for x in (c1, c2):
             assert x.post("/api/auth/login", json={"nickname": name, "password": "test-pass-123456"}).status_code == 200
         s = SessionLocal()
         try:
             m = s.query(Music).first()
-            p = settings.static_dir / m.audio_url.removeprefix("/static/")
-            p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b"x" * 12000)
+            path = settings.static_dir / m.audio_url.removeprefix("/static/")
+            path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(b"x" * 12000)
             mid = m.id
         finally:
             s.close()
+        import threading
+        from app.services import energy_service
+        original = energy_service.claim_music_window
+        barrier = threading.Barrier(2)
+        def synchronized(*args, **kwargs):
+            barrier.wait(timeout=5)
+            return original(*args, **kwargs)
         def one(client):
             return client.post("/api/music/listen-complete", json={"music_id": mid, "progress": 0.9}).json()["granted"]
-        with ThreadPoolExecutor(2) as pool:
-            flags = list(pool.map(one, [c1, c2]))
+        with patch.object(energy_service, "claim_music_window", side_effect=synchronized):
+            with ThreadPoolExecutor(2) as pool:
+                flags = list(pool.map(one, [c1, c2]))
         assert flags.count(True) == 1
         s = SessionLocal()
         try:
             assert s.query(EnergyRecord).filter_by(user_id=uid, music_id=mid, source="listen_music").count() == 1
+            assert s.query(MusicListenReward).filter_by(user_id=uid, music_id=mid).count() == 1
         finally:
             s.close()
 
@@ -172,13 +237,19 @@ def test_water_has_ledger_and_therapy_cross_day_resets():
 def test_pid_identity_checks_real_creation_time():
     import start, os, json, tempfile
     from pathlib import Path
-    meta = Path(tempfile.mkdtemp()) / "pid.json"
+    folder = Path(tempfile.mkdtemp())
+    monkeypatch = __import__('pytest').MonkeyPatch()
+    monkeypatch.setattr(start, 'RUN_DIR', folder)
+    monkeypatch.setattr(start, 'PID_META', folder / 'healing.pid.json')
+    monkeypatch.setattr(start, 'VITE_META', folder / 'vite.pid.json')
+    meta = start.PID_META
     start._write_pid_meta(meta, os.getpid())
     assert start._pid_identity_ok(os.getpid(), meta) is True
     data = json.loads(meta.read_text())
     data["creation_time"] = "1"
     meta.write_text(json.dumps(data))
     assert start._pid_identity_ok(os.getpid(), meta) is False
+    monkeypatch.undo()
 
 
 def test_test_fixture_rejects_explicit_non_temp_database(tmp_path):
@@ -189,3 +260,17 @@ def test_test_fixture_rejects_explicit_non_temp_database(tmp_path):
     r = subprocess.run([sys.executable, "-c", "import runpy;runpy.run_path('tests/conftest.py')"], env=env, capture_output=True)
     assert r.returncode != 0
     assert outside.read_bytes() == b"sentinel"
+
+
+def test_idempotency_conflict_vs_replay_api_contract(client):
+    d=register(client,'rw_contract_'+uuid.uuid4().hex[:6]); op='contract-'+uuid.uuid4().hex
+    first=client.post('/api/diary',json={'content':'snapshot','is_public':False,'operation_id':op}).json()
+    replay=client.post('/api/diary',json={'content':'snapshot','is_public':False,'operation_id':op})
+    assert replay.status_code==201 and replay.json()['idempotent_replay'] is True
+    assert replay.json()['is_public'] is False and 'resource_version' in replay.json()
+    conflict=client.post('/api/diary',json={'content':'snapshot','is_public':True,'operation_id':op})
+    assert conflict.status_code==409
+    s=SessionLocal()
+    try:
+            assert s.query(EnergyRecord).filter_by(user_id=d['id'],source='write_diary').count()==1
+    finally:s.close()
