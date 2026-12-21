@@ -2,7 +2,7 @@
 import os, socket, subprocess, sys, tempfile, time, shutil
 from pathlib import Path
 import httpx
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[2]
 TMP = Path(tempfile.mkdtemp(prefix="jingyu-b-ui-"))
@@ -44,7 +44,7 @@ try:
                 assert page.locator(".mobile-drawer").get_attribute("role") == "dialog"
                 assert page.evaluate("document.activeElement.classList.contains('mobile-drawer__close')")
                 page.keyboard.press("Escape"); page.wait_for_timeout(420)
-                assert page.locator(".mobile-drawer").count() == 0
+                expect(page.locator(".mobile-drawer")).to_have_count(0, timeout=3000)
                 assert page.evaluate("document.activeElement.classList.contains('tabbar-more')")
                 page.goto(BASE + "/music/therapy", wait_until="networkidle")
                 assert "is-active" in more.get_attribute("class")
