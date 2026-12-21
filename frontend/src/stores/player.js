@@ -49,9 +49,11 @@ function coveredSeconds(intervals) {
 function ensureAudio(store) {
   const audio = getAudioElement()
   if (!audio) return null
+  // The application shell/visualizer may attach before a Pinia store exists.
+  // Always refresh the active store reference even when listeners are already wired.
+  attachedStore = store
   if (attachedAudio !== audio) {
     attachedAudio = audio
-    attachedStore = store
     audio.addEventListener('timeupdate', () => attachedStore?.handleTimeUpdate())
     audio.addEventListener('durationchange', () => attachedStore?.handleDurationChange())
     audio.addEventListener('loadedmetadata', () => attachedStore?.handleMetadata())
@@ -71,6 +73,7 @@ function ensureAudio(store) {
 export const usePlayerStore = defineStore('player', {
   state: () => ({
     ownerId: null,
+    ownerLoadToken: 0,
     current: null,
     queue: [],
     queueIndex: -1,
@@ -103,6 +106,8 @@ export const usePlayerStore = defineStore('player', {
     shuffleRemaining: [],
     playToken: 0,
     restoredPosition: 0,
+    recentSaveInFlight: false,
+    pendingRecentSave: null,
   }),
 
   getters: {
@@ -134,6 +139,7 @@ export const usePlayerStore = defineStore('player', {
         audio.load()
       }
       this.ownerId = uid
+      const loadToken = ++this.ownerLoadToken
       this.current = null; this.queue = []; this.queueIndex = -1
       this.playing = false; this.loading = false; this.ready = false
       this.currentTime = 0; this.duration = 0; this.progress = 0
@@ -144,22 +150,46 @@ export const usePlayerStore = defineStore('player', {
       this.lastTime = 0; this.lastSavedAt = 0; this.pendingSeek = null; this.shuffleRemaining = []
       if (!uid) { try { localStorage.removeItem(storageKey(null)) } catch { /* ignore */ } return }
       const saved = readSaved(uid)
-      if (!saved || !saved.current) return
-      this.current = saved.current
-      this.queue = Array.isArray(saved.queue) ? saved.queue : [saved.current]
-      this.queueIndex = Math.max(0, this.queue.findIndex((x) => x.id === saved.current.id))
-      this.volume = typeof saved.volume === 'number' ? saved.volume : 0.8
-      this.mode = saved.mode || 'order'
-      this.recent = Array.isArray(saved.recent) ? saved.recent : []
-      this.favorites = Array.isArray(saved.favorites) ? saved.favorites : []
-      this.positions = saved.positions || {}
-      this.currentTime = this.positions[saved.current.id] || 0
-      this.restoredPosition = this.currentTime
-      this.duration = saved.current.duration || 0
-      this.progress = this.duration ? Math.min(1, this.currentTime / this.duration) : 0
-      this.ready = true
-      this.playing = false
-      this.notice = '继续上次播放'
+      if (saved) {
+        this.current = saved.current || null
+        this.queue = Array.isArray(saved.queue) ? saved.queue : (saved.current ? [saved.current] : [])
+        this.queueIndex = this.current ? Math.max(0, this.queue.findIndex((x) => x.id === this.current.id)) : -1
+        this.volume = typeof saved.volume === 'number' ? saved.volume : 0.8
+        this.mode = saved.mode || 'order'
+        this.recent = Array.isArray(saved.recent) ? saved.recent : []
+        this.positions = saved.positions || {}
+        if (this.current) {
+          this.currentTime = this.positions[this.current.id] || 0
+          this.restoredPosition = this.currentTime
+          this.duration = this.current.duration || 0
+          this.progress = this.duration ? Math.min(1, this.currentTime / this.duration) : 0
+          this.ready = true
+          this.playing = false
+          this.notice = '继续上次播放'
+        }
+      }
+      api.get('/music/library').then((library) => {
+        if (this.ownerId !== uid || this.ownerLoadToken !== loadToken) return
+        this.favorites = Array.isArray(library?.favorites) ? library.favorites.map(trackSnapshot) : []
+        const recents = Array.isArray(library?.recent) ? library.recent : []
+        for (const track of recents) this.positions[track.id] = Number(track.position_seconds) || 0
+        if (!this.current && recents.length) {
+          const recent = recents[0]
+          this.current = trackSnapshot(recent)
+          this.queue = [this.current]
+          this.queueIndex = 0
+          this.currentTime = Number(recent.position_seconds) || 0
+          this.restoredPosition = this.currentTime
+          this.duration = recent.duration || 0
+          this.progress = this.duration ? Math.min(1, this.currentTime / this.duration) : 0
+          this.ready = true
+          this.notice = '继续上次播放'
+        }
+        this.persist()
+      }).catch(() => {
+        // Offline/library failure does not block playback or reveal another user.
+        if (this.ownerId === uid && this.ownerLoadToken === loadToken) this.favorites = []
+      })
     },
 
     persist() {
@@ -172,9 +202,28 @@ export const usePlayerStore = defineStore('player', {
       } catch { /* storage can be unavailable; playback still works */ }
     },
 
+    async flushPosition() {
+      if (!this.current || !this.ownerId) return
+      const owner = this.ownerId
+      const musicId = this.current.id
+      const position = this.currentTime
+      this.positions[musicId] = position
+      this.persist()
+      try {
+        await api.put(`/music/recents/${musicId}`, { position_seconds: position })
+      } catch {
+        // Local snapshot remains available; next play/pause retries the sync.
+      }
+      if (this.ownerId !== owner) return
+    },
+
     applyTrack(track, startAt = 0, autoplay = true) {
       const audio = ensureAudio(this)
       if (!audio || !track) return Promise.resolve(false)
+      if (track.playable === false || !track.audio_url) {
+        this.errorMessage = '这首曲目音频准备中，暂不可播放'
+        return Promise.resolve(false)
+      }
       this.playToken += 1
       const token = this.playToken
       this.errorMessage = ''; this.notice = ''
@@ -191,7 +240,7 @@ export const usePlayerStore = defineStore('player', {
       this.reportRetryAt = 0
       this.reportOpId = `listen-${this.current.id}-${Date.now()}-${++opCounter}`
       this.lastTime = this.currentTime
-      this.lastSavedAt = this.currentTime
+      this.lastSavedAt = Date.now()
       this.pendingSeek = this.currentTime
       audio.src = this.current.audio_url
       audio.volume = this.volume
@@ -267,6 +316,7 @@ export const usePlayerStore = defineStore('player', {
     },
     close() {
       const audio = ensureAudio(this)
+      this.flushPosition()
       this.playToken += 1
       if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load() }
       this.cancelTimer()
@@ -295,11 +345,11 @@ export const usePlayerStore = defineStore('player', {
         }
         idx = this.shuffleRemaining.shift()
       } else {
-        idx += 1
-        if (idx >= total) {
-          if (this.mode === 'repeat-all' || !auto) idx = 0
+        const nextIndex = idx + 1
+        if (nextIndex >= total) {
+          if (this.mode === 'repeat-all') idx = 0
           else { this.stopAtEnd(); return false }
-        }
+        } else idx = nextIndex
       }
       if (idx === undefined || idx < 0) return false
       this.queueIndex = idx
@@ -375,15 +425,25 @@ export const usePlayerStore = defineStore('player', {
       const userStore = useUserStore()
       if (!userStore.isLoggedIn) { this.notice = '登录后可收藏曲目，不会打断当前播放'; return }
       const idx = this.favorites.findIndex((x) => x.id === track.id)
-      if (idx >= 0) { this.favorites.splice(idx, 1); this.notice = '已取消收藏' }
-      else { this.favorites.unshift(trackSnapshot(track)); this.notice = '已收藏'; }
-      this.persist()
+      const removing = idx >= 0
+      const owner = this.ownerId
+      const promise = removing
+        ? api.delete(`/music/favorites/${track.id}`)
+        : api.put(`/music/favorites/${track.id}`)
+      return promise.then(() => {
+        if (this.ownerId !== owner) return
+        const current = this.favorites.findIndex((x) => x.id === track.id)
+        if (removing && current >= 0) this.favorites.splice(current, 1)
+        else if (!removing && current < 0) this.favorites.unshift(trackSnapshot(track))
+        this.notice = removing ? '已取消收藏' : '已收藏'
+        this.persist()
+      }).catch((e) => { this.notice = e.message || '收藏同步失败' })
     },
     isFavorite(track) { return !!track && this.favorites.some((x) => x.id === track.id) },
 
     setTimer(mode) {
       const audio = ensureAudio(this)
-      if (this.timerMode !== 'off' && this.timerOriginalVolume !== null && audio) audio.volume = this.timerOriginalVolume
+      if (this.timerMode !== 'off' && this.timerOriginalVolume !== null && audio) audio.volume = this.volume
       this.timerOriginalVolume = null
       this.timerMode = mode || 'off'
       this.timerEndsAt = 0
@@ -392,7 +452,7 @@ export const usePlayerStore = defineStore('player', {
       if (this.timerMode === 'end') { this.notice = '将在本首播完后停止'; return }
       const minutes = Number(this.timerMode)
       if (!minutes) { this.timerMode = 'off'; return }
-      this.timerOriginalVolume = audio ? audio.volume : this.volume
+      this.timerOriginalVolume = this.volume
       this.timerEndsAt = Date.now() + minutes * 60000
       this.timerRemaining = minutes * 60
       this.notice = `将在 ${new Date(this.timerEndsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} 停止`
@@ -404,22 +464,30 @@ export const usePlayerStore = defineStore('player', {
         this.timerRemaining = Math.max(0, Math.ceil(remaining / 1000))
         const audio = attachedAudio
         if (remaining <= 0) {
-          const original = this.timerOriginalVolume ?? this.volume
-          if (audio) { audio.pause(); audio.volume = original }
+          if (audio) { audio.pause(); audio.volume = this.volume }
           this.playing = false; this.loading = false
           this.timerMode = 'off'; this.timerEndsAt = 0; this.timerRemaining = 0; this.timerOriginalVolume = null
           this.notice = '已按定时停止'
         } else if (remaining <= 8000 && audio) {
           const base = this.timerOriginalVolume ?? this.volume
           audio.volume = base * (remaining / 8000)
+        } else if (audio) {
+          audio.volume = this.timerOriginalVolume ?? this.volume
         }
       }
+    },
+
+    handleVisibilityChange() {
+      if (!this.timerEndsAt) return
+      // Reconcile the absolute deadline immediately after sleep/tab suspension.
+      this.tickTimer()
     },
 
     savePosition() {
       if (!this.current) return
       this.positions[this.current.id] = this.currentTime
       this.persist()
+      this.queuePositionSync()
     },
     handleDurationChange() {
       const audio = ensureAudio(this)
@@ -428,13 +496,15 @@ export const usePlayerStore = defineStore('player', {
     handleMetadata() {
       const audio = ensureAudio(this)
       if (!audio) return
+      const token = this.playToken
       if (isFinite(audio.duration)) this.duration = audio.duration
       if (this.pendingSeek !== null) {
-        const target = Math.max(0, Math.min(this.pendingSeek, Math.max(0, (audio.duration || 0) - 0.2)))
+        const requested = this.pendingSeek
+        const target = Math.max(0, Math.min(requested, Math.max(0, (audio.duration || 0) - 0.2)))
         if (target > 0) audio.currentTime = target
         this.currentTime = audio.currentTime
         this.lastTime = audio.currentTime
-        this.pendingSeek = null
+        if (token === this.playToken && requested === this.pendingSeek) this.pendingSeek = null
       }
     },
     handleSeeking() {
@@ -462,12 +532,34 @@ export const usePlayerStore = defineStore('player', {
       }
       this.lastTime = t
       if (dur) this.progress = Math.min(1, t / dur)
-      if (t - this.lastSavedAt >= 15) {
-        this.lastSavedAt = t
+      if (Date.now() - this.lastSavedAt >= 15000) {
+        this.lastSavedAt = Date.now()
         this.positions[this.current.id] = t
         this.persist()
+        this.queuePositionSync()
       }
       this.maybeReport()
+    },
+    queuePositionSync() {
+      if (!this.current || !this.ownerId) return
+      if (this.recentSaveInFlight) {
+        this.pendingRecentSave = { ownerId: this.ownerId, musicId: this.current.id, position: this.currentTime }
+        return
+      }
+      this.recentSaveInFlight = true
+      const owner = this.ownerId
+      const musicId = this.current.id
+      const position = this.currentTime
+      api.put(`/music/recents/${musicId}`, { position_seconds: position }).catch(() => {}).finally(() => {
+        this.recentSaveInFlight = false
+        const pending = this.pendingRecentSave
+        this.pendingRecentSave = null
+        if (pending && pending.ownerId === this.ownerId && pending.musicId === this.current?.id && pending.ownerId === owner) {
+          this.currentTime = pending.position
+          this.positions[pending.musicId] = pending.position
+          this.queuePositionSync()
+        }
+      })
     },
     maybeReport() {
       if (!this.current || this.reported || this.reportInFlight) return
@@ -489,12 +581,16 @@ export const usePlayerStore = defineStore('player', {
       const dur = this.duration || this.current?.duration || 0
       const ratio = dur ? Math.min(1, coveredSeconds(this.intervals) / dur) : 0
       if (!this.current || ratio < 0.9) return
+      const token = this.playToken
+      const operationId = this.reportOpId
+      const trackId = this.current.id
       this.reportInFlight = true
       this.reportAttempts += 1
       this.reportRetryAt = Date.now() + 2000
       api.post('/music/listen-complete', {
-        music_id: this.current.id, progress: ratio, operation_id: this.reportOpId,
+        music_id: trackId, progress: ratio, operation_id: operationId,
       }).then((res) => {
+        if (token !== this.playToken || trackId !== this.current?.id) return
         this.reportInFlight = false
         this.reported = true
         if (res?.granted) {
@@ -505,6 +601,7 @@ export const usePlayerStore = defineStore('player', {
           } else this.notice = '+1 露水 💧'
         } else if (res?.reason) this.notice = res.reason
       }).catch(() => {
+        if (token !== this.playToken || trackId !== this.current?.id) return
         this.reportInFlight = false
         if (this.reportAttempts < 3) this.reportRetryAt = Date.now() + 2000
         else { this.reported = true; this.notice = '听完奖励稍后可在网络恢复后重试' }
@@ -518,10 +615,16 @@ export const usePlayerStore = defineStore('player', {
         this.maybeReport()
         this.positions[this.current.id] = 0
         this.currentTime = 0; this.progress = 0; this.lastTime = 0
+        this.lastSavedAt = Date.now()
+        this.queuePositionSync()
         this.persist()
       }
       if (this.timerMode === 'end') { this.finishEndTimer(); return }
       if (this.mode === 'repeat-one') { this.restartCurrent(); return }
+      if (this.timerEndsAt && Date.now() >= this.timerEndsAt) {
+        this.finishEndTimer()
+        return
+      }
       this.next(true)
     },
     handleError() {

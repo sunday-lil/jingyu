@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Integer, String, Float
+from datetime import datetime
+from sqlalchemy import Integer, String, Float, DateTime, ForeignKey, UniqueConstraint, Index, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -34,3 +35,32 @@ class Music(Base):
     def tag_list(self) -> list[str]:
         """解析 tags 字符串为列表。"""
         return [t.strip() for t in self.tags.split(",") if t.strip()]
+
+
+class MusicFavorite(Base):
+    """Per-account saved track, synced across signed-in devices."""
+    __tablename__ = "music_favorites"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    music_id: Mapped[int] = mapped_column(Integer, ForeignKey("musics.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.current_timestamp(), nullable=False)
+
+    __table_args__ = (UniqueConstraint("user_id", "music_id", name="uq_music_favorite_user_music"),)
+
+
+class MusicRecent(Base):
+    """Per-account recent track and last playback position, one row per track."""
+    __tablename__ = "music_recents"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    music_id: Mapped[int] = mapped_column(Integer, ForeignKey("musics.id", ondelete="CASCADE"), nullable=False, index=True)
+    position_seconds: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    played_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "music_id", name="uq_music_recent_user_music"),
+        Index("ix_music_recent_user_played", "user_id", "played_at"),
+    )

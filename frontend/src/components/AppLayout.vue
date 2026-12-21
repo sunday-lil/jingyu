@@ -45,14 +45,20 @@ watch(() => userStore.userId, (uid) => {
 onMounted(() => {
   fetchUnread()
   notifTimer = setInterval(() => { if (!document.hidden) fetchUnread() }, 60_000)
+  document.addEventListener('visibilitychange', onPlayerVisibilityChange)
   document.addEventListener('visibilitychange', onVisibilityChange)
   window.addEventListener('notifications-changed', onNotificationsChanged)
 })
 onBeforeUnmount(() => {
   if (notifTimer) clearInterval(notifTimer)
+  document.removeEventListener('visibilitychange', onPlayerVisibilityChange)
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('notifications-changed', onNotificationsChanged)
 })
+
+function onPlayerVisibilityChange() {
+  if (!document.hidden) player.handleVisibilityChange()
+}
 
 function onVisibilityChange() {
   if (!document.hidden) fetchUnread()

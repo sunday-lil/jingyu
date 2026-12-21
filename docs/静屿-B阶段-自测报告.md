@@ -1,7 +1,8 @@
 # 静屿 B 阶段（v2.7.0）自测报告
 
-**基线**：A 阶段验收通过的 `cbd4421`（本地验收 + GitHub Actions 四项 CI 绿）。  
-**B 阶段最终提交**：`0562174 feat(player): add global single player for B02`。  
+**基线**：A 阶段验收通过的 `cbd4421`（本地验收 + GitHub Actions 四项 CI 绿）。
+**B 阶段最终提交**：待本轮 B02 复核修正提交。
+
 **原则**：本报告是开发自测，不是独立验收结论；正式上线仍需另行审批。
 
 ## 已落地范围
@@ -66,6 +67,30 @@ python tests/e2e/b_player_smoke.py   → B_PLAYER_SMOKE_OK
 ```
 
 GitHub Actions run **50739553077** 在 `0562174` 上 `backend/frontend/e2e/windows` 四个 job 全部 `success`。
+
+## B02 独立复核补充（本地检查后修正）
+
+独立逐项复核发现旧自测有遗漏：收藏/最近记录只保存在 localStorage，不符合“登录用户跨设备同步”；B02 播放器提交了 `operation_id` 但后端 schema 未接受该字段；全新 SPA 页面只靠 localStorage 恢复，没有请求服务端库；定时暂停/用户改音量后的取消恢复语义、过期曲结束后续播及换曲时奖励晚到响应保护需补强。
+
+本轮已在本地补充：
+- 音乐最近/收藏两张账号表与 owner-scoped API，positions 限定在曲长范围；favorites 幂等；library 由用户会话读取。
+- ListenCompleteIn 接受 operation_id（当前滚动窗口唯一键仍是主去重保障）；播放世代 token 丢弃切曲后旧 reward response。
+- 最近位置以 wall-clock 15 秒同步而非曲内 currentTime 的 15 秒差；暂停/关闭同步位置；最近记录有限 20 条。
+- 定时修改音量以 store 用户值为基准，淡出结束/取消恢复当前用户音量；可见页恢复时重核绝对截止；自然 ended 发生在定时截止之后不跳下一曲。
+- 新增 `tests/test_b_player_api.py` 覆盖跨客户端收藏同步、他人隔离、撤销、位置同步/边界、完播操作号重放仅一次。
+
+复测：完整 pytest **36 passed**；前端生产构建通过；A/B/B03/B05/B02 五个浏览器 smoke 均通过。修正尚未提交/推送，正在准备审查证据与同步 CI。
+
+## B02 独立复核补充
+
+独立复核确认本轮实际工作树原先有 6 个未提交 B02 补丁，不可把旧提交 `e560e05` 的 smoke/CI 直接替代这些本地差异。复核发现收藏/最近列表虽加了服务端表，但没有测试或完整核对跨客户端行为；首次插入存在 `SELECT` 后 `INSERT` 的竞态且未处理唯一约束；播放完播前端传 `operation_id`，后端 schema 不接受该字段；timer/seek/end 与最近位置的回包世代边界需要加强。补充的本地修正包含：
+
+- 后端 `MusicFavorite` / `MusicRecent` 新表、登录用户 library/收藏/最近位置 API；收藏/最近首次插入 race 以唯一约束 + savepoint 处理；最近位置拒绝越过曲长，并按 updated_at 防旧写回退。
+- ListenCompleteIn 接受 operation_id；播放奖励回调按 token 与曲目 id 校验晚到响应。
+- B02 store 修正全局 audio graph/store 首次 attach 时 store 引用、hidden→visible 定时截止复核、定时暂停/音量修改与结束边界、队列末尾 order 不自动回到第一曲。
+- 新增 `tests/test_b_player_api.py`，覆盖跨客户端服务端收藏/最近同步、其他用户隔离、重复收藏、删除收藏、位置越界、完播重放、并发首次收藏与最近记录只落一行。
+
+最终本地后端 **37 passed**，构建通过，`b_player_smoke.py` 通过；其他五项既有浏览器 smoke 上轮均通过。上述复核后修改尚未提交/推送，不能把原 GitHub run `50739553077` 说成覆盖修正后的工作树。
 
 ## 已知限制（不冒充已完成独立验收）
 

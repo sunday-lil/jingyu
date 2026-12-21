@@ -56,7 +56,7 @@ const seek = (event) => {
         <button class="btn btn--ghost" @click="player.setTimer('15')">15 分钟</button>
         <button class="btn btn--ghost" @click="player.setTimer('30')">30 分钟</button>
         <button class="btn btn--ghost" @click="player.setTimer('60')">60 分钟</button>
-        <button class="btn btn--ghost" @click="player.setTimer('end')">播完本首</button>
+        <button class="btn btn--ghost" @click="player.setTimer('end')">播完当前曲目</button>
       </div>
       <div class="global-player__row">
         <span>{{ timerLabel }}</span>

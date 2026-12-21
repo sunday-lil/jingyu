@@ -6,11 +6,12 @@ from datetime import timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.database import get_db
 from app.deps import get_current_user_optional, get_current_user
 from app.models.energy import EnergyRecord
-from app.models.music import Music
+from app.models.music import Music, MusicFavorite, MusicRecent
 from app.models.user import User
 from app.schemas.music import MusicOut, ListenCompleteIn
 from app.services.energy_service import (
@@ -71,6 +72,74 @@ def list_music_by_yin(yin: str, db: Session = Depends(get_db)):
     return {"musics": [_music_out(m) for m in rows]}
 
 
+@router.get("/library")
+def get_music_library(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.query(MusicRecent).filter(MusicRecent.user_id == user.id).order_by(
+        MusicRecent.played_at.desc(), MusicRecent.id.desc()
+    ).limit(20).all()
+    favorite_ids = {
+        row[0] for row in db.query(MusicFavorite.music_id).filter(MusicFavorite.user_id == user.id).all()
+    }
+    return {
+        "recent": [
+            {**_music_out(track).model_dump(), "position_seconds": row.position_seconds, "played_at": row.played_at.isoformat()}
+            for row in rows if (track := db.get(Music, row.music_id)) is not None
+        ],
+        "favorites": [_music_out(track).model_dump() for mid in favorite_ids if (track := db.get(Music, mid)) is not None],
+    }
+
+
+@router.put("/recents/{music_id}")
+def save_music_recent(music_id: int, body: dict, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    track = db.get(Music, music_id)
+    if track is None:
+        raise HTTPException(status_code=404, detail="曲子不存在")
+    position = body.get("position_seconds", 0)
+    if not isinstance(position, (int, float)) or not 0 <= position <= max(track.duration, 0) + 5:
+        raise HTTPException(status_code=422, detail="播放位置无效")
+    now = timeutil.now_utc_naive()
+    row = db.query(MusicRecent).filter_by(user_id=user.id, music_id=music_id).first()
+    if row is None:
+        try:
+            with db.begin_nested():
+                db.add(MusicRecent(user_id=user.id, music_id=music_id, position_seconds=position, played_at=now, updated_at=now))
+                db.flush()
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            row = db.query(MusicRecent).filter_by(user_id=user.id, music_id=music_id).first()
+    if row is not None:
+        # An older in-flight beacon/request must not move the resume point back.
+        if now >= row.updated_at:
+            row.position_seconds = position
+            row.played_at = now
+            row.updated_at = now
+        db.commit()
+    return {"success": True, "music_id": music_id, "position_seconds": position}
+
+
+@router.put("/favorites/{music_id}")
+def add_music_favorite(music_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    track = db.get(Music, music_id)
+    if track is None:
+        raise HTTPException(status_code=404, detail="曲子不存在")
+    try:
+        with db.begin_nested():
+            db.add(MusicFavorite(user_id=user.id, music_id=music_id))
+            db.flush()
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+    return {"success": True, "music_id": music_id, "favorited": True}
+
+
+@router.delete("/favorites/{music_id}")
+def remove_music_favorite(music_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    db.query(MusicFavorite).filter_by(user_id=user.id, music_id=music_id).delete(synchronize_session=False)
+    db.commit()
+    return {"success": True, "music_id": music_id, "favorited": False}
+
+
 @router.get("/{music_id}", response_model=MusicOut)
 def get_music(music_id: int, db: Session = Depends(get_db)):
     m = db.get(Music, music_id)
@@ -114,6 +183,13 @@ def listen_complete(
     )
     if existing is not None:
         return {"granted": False, "reason": "这首 24 小时内已经听过了"}
+
+    # UI playback interval checks are client-side; server enforces the same
+    # daily cap. Check before claiming a rolling window so the denied request
+    # can never reserve the track's next 24-hour slot.
+    from app.services.energy_service import can_grant_today
+    if not can_grant_today(db, user.id, "listen_music", 1):
+        return {"granted": False, "reason": "今日露水已达上限"}
     if not claim_music_window(db, user, body.music_id, now, cutoff):
         return {"granted": False, "reason": "这首 24 小时内已经听过了"}
 
