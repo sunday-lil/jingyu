@@ -13,6 +13,9 @@ const route = useRoute()
 const userStore = useUserStore()
 const player = usePlayerStore()
 watch(() => userStore.userId, (uid) => player.setOwner(uid), { immediate: true })
+const writingFocus = ref(false)
+const hidePlayerVisual = computed(() => route.name === 'diary-write' && writingFocus.value)
+const reservePlayerSpace = computed(() => !!player.current && !hidePlayerVisual.value)
 
 // 移动端「更多」抽屉
 const mobileMenuOpen = ref(false)
@@ -45,12 +48,16 @@ watch(() => userStore.userId, (uid) => {
 onMounted(() => {
   fetchUnread()
   notifTimer = setInterval(() => { if (!document.hidden) fetchUnread() }, 60_000)
+  document.addEventListener('focusin', onFocusIn, true)
+  document.addEventListener('focusout', onFocusOut, true)
   document.addEventListener('visibilitychange', onPlayerVisibilityChange)
   document.addEventListener('visibilitychange', onVisibilityChange)
   window.addEventListener('notifications-changed', onNotificationsChanged)
 })
 onBeforeUnmount(() => {
   if (notifTimer) clearInterval(notifTimer)
+  document.removeEventListener('focusin', onFocusIn, true)
+  document.removeEventListener('focusout', onFocusOut, true)
   document.removeEventListener('visibilitychange', onPlayerVisibilityChange)
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('notifications-changed', onNotificationsChanged)
@@ -113,7 +120,18 @@ const isMoreActive = computed(() => tabbarMore.value.some((item) => item.name ==
 // 路由变化时关闭抽屉
 watch(() => route.fullPath, () => {
   closeMoreMenu(false)
+  writingFocus.value = false
 })
+
+function setWritingFocus(target) {
+  if (route.name !== 'diary-write') return
+  writingFocus.value = !!target && (
+    target.matches?.('textarea, input, [contenteditable="true"]')
+    || target.closest?.('[contenteditable="true"]')
+  )
+}
+function onFocusIn(event) { setWritingFocus(event.target) }
+function onFocusOut() { setTimeout(() => setWritingFocus(document.activeElement), 0) }
 
 // 锁定背景滚动（抽屉打开时）
 const toggleBodyScroll = (lock) => {
@@ -297,11 +315,17 @@ onBeforeUnmount(() => {
         <template v-else>
           <router-link to="/login" class="mobile-topbar__login">登录</router-link>
         </template>
+        <button
+          v-if="hidePlayerVisual && player.current"
+          class="mobile-topbar__sound"
+          :aria-label="player.playing ? '暂停音乐' : '继续音乐'"
+          @click="player.toggle()"
+        >{{ player.playing ? '⏸' : '▶' }} {{ player.current.title }}</button>
       </div>
     </header>
 
     <!-- 主内容区 -->
-    <main class="main-content" :class="{ 'main-content--fullscreen': isFullscreen }">
+    <main class="main-content" :class="{ 'main-content--fullscreen': isFullscreen, 'main-content--player': reservePlayerSpace }">
       <slot />
     </main>
 
@@ -369,7 +393,7 @@ onBeforeUnmount(() => {
       </div>
     </Transition>
 
-    <GlobalPlayer />
+    <GlobalPlayer :hidden="hidePlayerVisual" />
   </div>
 </template>
 
@@ -586,6 +610,19 @@ onBeforeUnmount(() => {
     padding-top: 0;
     padding-bottom: 0;
   }
+  .main-content--player:not(.main-content--fullscreen) {
+    padding-bottom: calc(136px + env(safe-area-inset-bottom));
+  }
+  .mobile-topbar__sound {
+    max-width: 148px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    border: 1px solid var(--color-border); border-radius: 999px;
+    min-height: 36px; padding: 0 8px; background: rgba(255,255,255,.7);
+    color: var(--color-text-primary); font-size: 11px;
+  }
+}
+
+@media (min-width: 769px) {
+  .main-content--player:not(.main-content--fullscreen) { padding-bottom: 82px; }
 }
 
 /* ════════════════════════════════════════

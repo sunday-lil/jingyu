@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePlayerStore } from '@/stores/player'
 
+const props = defineProps({ hidden: { type: Boolean, default: false } })
 const router = useRouter()
 const player = usePlayerStore()
 const expanded = ref(false)
@@ -32,7 +33,7 @@ const seek = (event) => {
 
 <template>
   <div v-if="player.current" class="global-player" role="region" aria-label="全站播放器">
-    <div class="global-player__bar">
+    <div v-show="!props.hidden" class="global-player__bar">
       <button class="global-player__control" :aria-label="player.playing ? '暂停' : '播放'" @click="player.toggle()">
         {{ player.loading ? '…' : (player.playing ? '⏸' : '▶') }}
       </button>
@@ -49,7 +50,7 @@ const seek = (event) => {
       <button class="global-player__control" :aria-label="expanded ? '收起播放器控制' : '展开播放器控制'" :aria-expanded="expanded" @click="expanded = !expanded">⚙</button>
       <button class="global-player__control" aria-label="关闭播放器" @click="player.close()">×</button>
     </div>
-    <div v-if="expanded" class="global-player__panel">
+    <div v-if="expanded && !props.hidden" class="global-player__panel">
       <div class="global-player__row">
         <button class="btn btn--ghost" @click="player.cycleMode()">播放模式：{{ modeLabel }}</button>
         <button class="btn btn--ghost" @click="player.setTimer('off')">关闭定时</button>
@@ -90,7 +91,7 @@ const seek = (event) => {
 .global-player__notice { font-size: 12px; color: var(--color-accent-dark); }
 .global-player__toast { bottom: 76px; }
 @media (max-width: 768px) {
-  .global-player { bottom: calc(78px + env(safe-area-inset-bottom)); width: calc(100vw - 16px); padding: 6px 8px; }
+  .global-player { bottom: calc(72px + env(safe-area-inset-bottom)); width: calc(100vw - 16px); padding: 6px 8px; }
   .global-player__progress, .global-player__time { display: none; }
   .global-player__control { min-width: 44px; min-height: 44px; }
 }

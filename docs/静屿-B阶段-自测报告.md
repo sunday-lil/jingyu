@@ -90,7 +90,7 @@ GitHub Actions run **50739553077** 在 `0562174` 上 `backend/frontend/e2e/windo
 - B02 store 修正全局 audio graph/store 首次 attach 时 store 引用、hidden→visible 定时截止复核、定时暂停/音量修改与结束边界、队列末尾 order 不自动回到第一曲。
 - 新增 `tests/test_b_player_api.py`，覆盖跨客户端服务端收藏/最近同步、其他用户隔离、重复收藏、删除收藏、位置越界、完播重放、并发首次收藏与最近记录只落一行。
 
-最终本地后端 **37 passed**，构建通过，`b_player_smoke.py` 通过；其他五项既有浏览器 smoke 上轮均通过。上述复核后修改尚未提交/推送，不能把原 GitHub run `50739553077` 说成覆盖修正后的工作树。
+最终本地后端 **37 passed**，构建通过，`b_player_smoke.py` 通过；其他五项既有浏览器 smoke 上轮均通过。随后 owner guest→login 的保护被提交为 `c43a1b5`，本地全量 **38 passed**，五个浏览器 smoke 通过，GitHub Actions run **50819304347** 四 job success。独立复核报告为 [review/B-local-e6f3403/B阶段独立复核报告.md](../review/B-local-e6f3403/B阶段独立复核报告.md)。
 
 ## 已知限制（不冒充已完成独立验收）
 
