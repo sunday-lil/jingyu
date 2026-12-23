@@ -92,6 +92,10 @@ GitHub Actions run **50739553077** 在 `0562174` 上 `backend/frontend/e2e/windo
 
 最终本地后端 **37 passed**，构建通过，`b_player_smoke.py` 通过；其他五项既有浏览器 smoke 上轮均通过。随后 owner guest→login 的保护被提交为 `c43a1b5`，本地全量 **38 passed**，五个浏览器 smoke 通过，GitHub Actions run **50819304347** 四 job success。独立复核报告为 [review/B-local-e6f3403/B阶段独立复核报告.md](../review/B-local-e6f3403/B阶段独立复核报告.md)。
 
+## B 阶段独立复核结论
+
+复核报告见 [B阶段独立复核报告](../review/B-local-e6f3403/B阶段独立复核报告.md)。最新提交 `6ac8513` 已推送，CI run `51316316612` 四项通过；报告保留 B12/B22/B23/B32/B41/B53/B61 未全矩阵或未实机项，未声称正式发布/所有场景无条件通过。
+
 ## 已知限制（不冒充已完成独立验收）
 
 - B 阶段尚未由独立验收人按手册 §9 的 B11–B61 全矩阵逐条签署；本轮是开发实现 + 自动化自测 + CI。
