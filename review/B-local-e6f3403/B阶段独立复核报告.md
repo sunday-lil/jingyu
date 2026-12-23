@@ -32,7 +32,7 @@
 ## B11–B61 状态
 
 - **B11** 导航/抽屉：桌面/平板/320/390 宽度；Esc、焦点往返、Tab 循环、唯一 active、无水平溢出自动 smoke 通过。
-- **B12** 实机键盘/横屏/200%/reduced motion：未测完整真实设备矩阵；本地响应式只覆盖四个 Playwright viewport。
+- **B12** 新增 `tests/e2e/b12_layout_smoke.py`：四个 viewport、resize、CSS 200% zoom、reduced motion 和末尾长中文输入自动 smoke 通过；依旧不是实体键盘/OS 软键盘实测。
 - **B21** 跨路由共用音频、single DOM element、下一曲/控制面板/关闭：Playwright smoke 通过；没有声卡双声道实机测量。
 - **B22** 截止计时、暂停计时、休眠、淡出/恢复、播完本首：代码按绝对 deadline 复核；未注入浏览器 fake timer 逐秒测 15/30/60 分钟及真实 OS sleep，仍是 P1 证据缺口。
 - **B23** 本轮无独立真实音频区间表：播放器 merge intervals 跳过 seek，检视逻辑 + 后端 progress 阈值，但还没有完整 fake-media interval regression（P1 未充分证明）。
