@@ -17,33 +17,27 @@ const userStore = useUserStore()
 // 岛上指南手风琴展开状态（v2.5.0：复用共享指南数据，与个人主页一致）
 const guideOpen = ref(null)
 
-// 七个功能板块入口（v2.3：四字文艺命名 + 岛屿图标）
-// v2.4.2：花坊 → 落叶花坊
-// v2.5.3：漂流日记 → 日记海岸（入口统一 📖）；情绪日历 🌙 → 🗓；新增「我的」入口
-// v2.5.0：reward「怎么玩」一行 —— 与 islandGuide.js 的 reward 字段保持同步
+// 首屏先给三个常见意图；低频功能按用途分组，不把所有入口平铺成同等优先级。
+const quickActions = [
+  { label: '先听一首', desc: '挑一首已上线的古琴曲', icon: '🎵', to: '/music/gong', tone: 'quick-action--listen' },
+  { label: '写一篇日记', desc: '默认仅自己可见', icon: '📖', to: '/diary/write', tone: 'quick-action--write' },
+  { label: '记下今天心情', desc: '记录一条，不会自动提交', icon: '🗓', to: '/calendar', tone: 'quick-action--mood' },
+]
+
+// 次级探索入口按目的分组；“我的 / 通知”继续留在全局导航，不重复做大卡片。
 const modules = [
   {
-    label: '琴音疗心',
-    desc: '宫商角徵羽 · 古琴五音调情志',
-    reward: '每听一曲 +1 露水 · 听满 10 首解锁「琴音知音」徽章',
-    icon: '🎵',
-    to: '/music',
-    color: 'linear-gradient(135deg, #E8D5A8 0%, #D4C18A 100%)',
-  },
-  {
     label: '日记海岸',
-    desc: '把心事写进瓶子 · 让它漂向远方',
-    reward: '每写一篇 +2 露水 · 拾瓶与留鼓励亦有露水',
-    icon: '📖',
-    to: '/diary',
+    desc: '写下心事，也可以拾瓶或回看私密内容',
+    reward: '普通私密、公开漂流瓶与未来信各有清晰去向',
+    icon: '📖', to: '/diary',
     color: 'linear-gradient(135deg, #A8C5E8 0%, #C5D5E8 100%)',
   },
   {
     label: '情绪日历',
     desc: '记录每天的心情轨迹',
-    reward: '每次打卡 +1 露水 · 连续 7 天解锁「七日静心」徽章',
-    icon: '🗓',
-    to: '/calendar',
+    reward: '按日回看，不把缺失的日子当成低落',
+    icon: '🗓', to: '/calendar',
     color: 'linear-gradient(135deg, #C5C5E8 0%, #E8D5E8 100%)',
   },
   {
@@ -70,14 +64,10 @@ const modules = [
     to: '/garden',
     color: 'linear-gradient(135deg, #E8B8C5 0%, #F5D5C5 100%)',
   },
-  {
-    label: '我的',
-    desc: '岛上足迹 · 资源与物件一览',
-    reward: '日记/打卡/听曲/花朵数据 · 头像昵称可在此修改',
-    icon: '👤',
-    to: '/profile',
-    color: 'linear-gradient(135deg, #D5D8E8 0%, #E8E0D5 100%)',
-  },
+]
+const groupedModules = [
+  { title: '记录与舒缓', hint: '日记、心情与身心调理', items: modules.slice(0, 3) },
+  { title: '照料这座岛', hint: '花田与种植物件', items: modules.slice(3) },
 ]
 
 // ─── 模块卡片 3D 鼠标倾斜 ───
@@ -109,8 +99,8 @@ onMounted(() => {
   tl.from('.hero-verse', { y: 20, duration: 1, ease: 'power3.out' })
     .from('.hero-title', { y: 30, duration: 1.2, ease: 'power4.out' }, '-=0.6')
     .from('.hero__intro', { y: 26, duration: 1, ease: 'power3.out' }, '-=0.9')
-    .from('.module-card', {
-      y: 30, duration: 0.7, stagger: 0.08, ease: 'power3.out'
+    .from('.quick-action', {
+      y: 26, duration: 0.65, stagger: 0.07, ease: 'power3.out'
     }, '-=0.4')
     .from('.guide-card', {
       y: 24, duration: 0.6, stagger: 0.06, ease: 'power3.out'
@@ -155,27 +145,67 @@ onMounted(() => {
       </button>
     </section>
 
-    <!-- v2.3：功能板块入口（v2.5.3：七张卡，含「我的」） -->
-    <section class="module-section">
-      <h2 class="section-title">岛上各处</h2>
-      <p class="section-subtitle">七个去处 · 任选一处歇脚</p>
-      <div class="module-grid">
+    <!-- 高频入口：首屏后紧接三个主任务，减少“先进模块再找动作” -->
+    <section class="quick-section" aria-labelledby="quick-title">
+      <div class="quick-section__heading">
+        <div>
+          <h2 id="quick-title" class="section-title">现在想做什么？</h2>
+          <p class="section-subtitle">常用的三件事，直接开始</p>
+        </div>
+        <router-link to="/profile" class="quiet-link">查看我的岛屿 →</router-link>
+      </div>
+      <div class="quick-grid">
         <router-link
-          v-for="m in modules"
-          :key="m.label"
-          :to="m.to"
-          class="module-card"
-          @mousemove="onModuleCardMove"
-          @mouseleave="onModuleCardLeave"
+          v-for="action in quickActions"
+          :key="action.label"
+          :to="action.to"
+          class="quick-action card"
+          :class="action.tone"
         >
-          <div class="module-card__icon" :style="{ background: m.color }">{{ m.icon }}</div>
-          <div class="module-card__body">
-            <div class="module-card__title">{{ m.label }}</div>
-            <div class="module-card__desc">{{ m.desc }}</div>
-            <div class="module-card__reward">✦ {{ m.reward }}</div>
-          </div>
-          <div class="module-card__arrow">→</div>
+          <span class="quick-action__icon" aria-hidden="true">{{ action.icon }}</span>
+          <span class="quick-action__copy">
+            <span class="quick-action__label">{{ action.label }}</span>
+            <span class="quick-action__desc">{{ action.desc }}</span>
+          </span>
+          <span class="quick-action__arrow" aria-hidden="true">→</span>
         </router-link>
+      </div>
+    </section>
+
+    <!-- 探索入口分组：不再把七个目的地做成同等重量的大卡 -->
+    <section class="module-section" aria-labelledby="explore-title">
+      <div class="module-section__heading">
+        <div>
+          <h2 id="explore-title" class="section-title">继续探索</h2>
+          <p class="section-subtitle">按此刻需要选择，不必记住入口藏在哪里</p>
+        </div>
+        <span class="module-section__aside">日记海岸内可进入拾瓶、未来信和回收站</span>
+      </div>
+      <div class="module-groups">
+        <section v-for="group in groupedModules" :key="group.title" class="module-group" :aria-label="group.title">
+          <div class="module-group__heading">
+            <h3>{{ group.title }}</h3>
+            <span>{{ group.hint }}</span>
+          </div>
+          <div class="module-grid">
+            <router-link
+              v-for="m in group.items"
+              :key="m.label"
+              :to="m.to"
+              class="module-card"
+              @mousemove="onModuleCardMove"
+              @mouseleave="onModuleCardLeave"
+            >
+              <div class="module-card__icon" :style="{ background: m.color }">{{ m.icon }}</div>
+              <div class="module-card__body">
+                <div class="module-card__title">{{ m.label }}</div>
+                <div class="module-card__desc">{{ m.desc }}</div>
+                <div class="module-card__reward">✦ {{ m.reward }}</div>
+              </div>
+              <div class="module-card__arrow">→</div>
+            </router-link>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -185,14 +215,19 @@ onMounted(() => {
       <p class="section-subtitle">每个去处怎么玩 · 一目了然</p>
       <div class="guide-list">
         <div v-for="(s, i) in GUIDE_SECTIONS" :key="i" class="guide-card card">
-          <div class="guide-card__head" @click="guideOpen = guideOpen === i ? null : i">
+          <button
+            class="guide-card__head"
+            type="button"
+            :aria-expanded="guideOpen === i"
+            @click="guideOpen = guideOpen === i ? null : i"
+          >
             <span class="guide-card__icon">{{ s.icon }}</span>
             <div class="guide-card__body">
               <div class="guide-card__title">{{ s.title }}</div>
               <div class="guide-card__desc">{{ s.desc }}</div>
             </div>
             <span class="guide-card__arrow" :class="{ 'guide-card__arrow--open': guideOpen === i }">›</span>
-          </div>
+          </button>
           <transition name="guide-expand">
             <div v-if="guideOpen === i" class="guide-card__details">
               <p v-for="(d, j) in s.details" :key="j" class="guide-card__detail">{{ d }}</p>
@@ -372,10 +407,35 @@ onMounted(() => {
   letter-spacing: 0.1em;
 }
 
-/* 模块入口 */
-.module-section {
-  margin: 60px 0;
-}
+/* 先给意图动作，后给分组目录；避免同时出现两套同权入口。 */
+.quick-section { margin: 22px 0 52px; }
+.quick-section__heading,
+.module-section__heading { display:flex; justify-content:space-between; align-items:end; gap:16px; }
+.quick-section__heading .section-title,
+.module-section__heading .section-title { text-align:left; }
+.quick-section__heading .section-subtitle,
+.module-section__heading .section-subtitle { text-align:left; margin-bottom:18px; }
+.module-section__aside { color:var(--color-text-muted); font-size:12px; max-width:260px; text-align:right; line-height:1.5; padding-bottom:18px; }
+.quiet-link { color:var(--color-accent-dark); font-size:13px; white-space:nowrap; padding:9px 0; }
+.quick-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.quick-action { display:flex; align-items:center; gap:14px; padding:20px; min-height:96px; text-decoration:none; transition:transform .2s var(--ease-apple), box-shadow .2s var(--ease-apple); }
+.quick-action:hover { transform:translateY(-2px); box-shadow:var(--shadow-md); }
+.quick-action__icon { width:44px; height:44px; flex:0 0 44px; display:grid; place-items:center; border-radius:14px; background:rgba(184,165,144,.15); font-size:23px; }
+.quick-action__copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:4px; }
+.quick-action__label { color:var(--color-text-primary); font-family:var(--font-serif); font-size:16px; font-weight:600; }
+.quick-action__desc { color:var(--color-text-muted); font-size:12px; line-height:1.45; }
+.quick-action__arrow { color:var(--color-accent-dark); font-size:17px; }
+.quick-action--listen .quick-action__icon { background:linear-gradient(135deg,#E8D5A8,#D4C18A); }
+.quick-action--write .quick-action__icon { background:linear-gradient(135deg,#A8C5E8,#C5D5E8); }
+.quick-action--mood .quick-action__icon { background:linear-gradient(135deg,#C5C5E8,#E8D5E8); }
+
+/* 按“照顾此刻 / 照料这座岛”分组，入口仍可直接到达。 */
+.module-section { margin:0 0 52px; }
+.module-groups { display:grid; gap:28px; }
+.module-group__heading { display:flex; align-items:baseline; gap:12px; margin:0 0 12px; }
+.module-group__heading h3 { margin:0; font-family:var(--font-serif); font-size:16px; font-weight:600; color:var(--color-text-primary); }
+.module-group__heading span { font-size:12px; color:var(--color-text-muted); }
+.quick-action:focus-visible,.quiet-link:focus-visible { outline:2px solid var(--color-accent-dark); outline-offset:3px; }
 .module-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -592,6 +652,9 @@ onMounted(() => {
     grid-template-columns: repeat(2, 1fr);
     gap: 14px;
   }
+  .quick-grid { gap:12px; }
+  .quick-action { padding:16px 14px; gap:10px; }
+  .quick-action__icon { width:40px; height:40px; flex-basis:40px; }
   .module-card {
     padding: 18px 20px;
   }
@@ -660,10 +723,24 @@ onMounted(() => {
     margin-bottom: 20px;
   }
 
-  /* 模块入口：单列大卡片，移动端展示更详细信息 */
+  .quick-section { margin:18px 0 34px; }
+  .quick-section__heading,
+  .module-section__heading { align-items:flex-start; }
+  .quiet-link { font-size:12px; padding-top:6px; }
+  .quick-grid { grid-template-columns:1fr; gap:10px; }
+  .quick-action { min-height:76px; padding:14px 16px; }
+  .quick-action__label { font-size:15px; }
+  .quick-action__desc { font-size:12px; }
+  .module-section__heading { display:block; }
+  .module-section__aside { display:block; text-align:left; padding-bottom:12px; }
+
+  /* 分组内入口保持可扫描；主要动作已在首屏提供直接入口。 */
   .module-section {
     margin: 32px 0;
   }
+  .module-groups { gap:20px; }
+  .module-group__heading { margin-bottom:9px; }
+  .module-card__reward { display:none; }
   .module-grid {
     grid-template-columns: 1fr;
     gap: 12px;

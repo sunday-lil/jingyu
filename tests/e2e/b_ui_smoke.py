@@ -35,6 +35,13 @@ try:
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(BASE + "/", wait_until="networkidle")
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            assert page.get_by_role("heading", name="现在想做什么？").count() == 1
+            assert page.get_by_role("link", name="先听一首 挑一首已上线的古琴曲").get_attribute("href") == "/music/gong"
+            assert page.get_by_role("link", name="写一篇日记 默认仅自己可见").get_attribute("href") == "/diary/write"
+            assert page.get_by_role("link", name="记下今天心情 记录一条，不会自动提交").get_attribute("href") == "/calendar"
+            assert page.get_by_role("heading", name="记录与舒缓").count() == 1
+            assert page.get_by_role("heading", name="照料这座岛").count() == 1
+            assert page.get_by_role("link", name="日记海岸 写下心事，也可以拾瓶或回看私密内容").get_attribute("href") == "/diary"
             if width <= 768:
                 assert page.locator(".mobile-tabbar .tabbar-item__label").all_inner_texts() == ["首页", "听曲", "日记", "心情", "更多"]
                 more = page.locator(".tabbar-more")
