@@ -1,7 +1,9 @@
 <script setup>
-import { onMounted, ref, defineAsyncComponent } from 'vue'
+import { onMounted, ref, computed, defineAsyncComponent } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { usePlayerStore } from '@/stores/player'
+import api from '@/api'
 import { gsap } from 'gsap'
 import { prefersReducedMotion } from '@/utils/visual'
 import { GUIDE_SECTIONS } from '@/data/islandGuide'
@@ -13,16 +15,32 @@ const HeroScene = defineAsyncComponent(() =>
 
 const router = useRouter()
 const userStore = useUserStore()
+const player = usePlayerStore()
 
 // 岛上指南手风琴展开状态（v2.5.0：复用共享指南数据，与个人主页一致）
 const guideOpen = ref(null)
 
 // 首屏先给三个常见意图；低频功能按用途分组，不把所有入口平铺成同等优先级。
 const quickActions = [
-  { label: '先听一首', desc: '挑一首已上线的古琴曲', icon: '🎵', to: '/music/gong', tone: 'quick-action--listen' },
+  { label: '先听一首', desc: '点一下就播放已上线古琴曲', icon: '🎵', command: 'play', tone: 'quick-action--listen' },
   { label: '写一篇日记', desc: '默认仅自己可见', icon: '📖', to: '/diary/write', tone: 'quick-action--write' },
   { label: '记下今天心情', desc: '记录一条，不会自动提交', icon: '🗓', to: '/calendar', tone: 'quick-action--mood' },
 ]
+const listenActionLabel = computed(() => {
+  if (player.current && player.playing) return '正在播放 · 点按暂停'
+  if (player.current && !player.playing) return '继续上次播放'
+  return '先听一首'
+})
+const listenActionDesc = computed(() => {
+  if (quickTrackLoading.value) return '正在准备可播放曲目…'
+  if (quickTrackError.value) return '打开曲库查看可播放曲目'
+  if (player.current && player.playing) return player.current.title || '正在播放'
+  if (player.current) return `${player.current.title || '上次曲目'} · 保留上次位置`
+  return '挑一首已上线的古琴曲'
+})
+const quickTrack = ref(null)
+const quickTrackLoading = ref(true)
+const quickTrackError = ref(false)
 
 // 次级探索入口按目的分组；“我的 / 通知”继续留在全局导航，不重复做大卡片。
 const modules = [
@@ -69,6 +87,52 @@ const groupedModules = [
   { title: '记录与舒缓', hint: '日记、心情与身心调理', items: modules.slice(0, 3) },
   { title: '照料这座岛', hint: '花田与种植物件', items: modules.slice(3) },
 ]
+const guideShortcuts = {
+  '琴音疗心': [
+    { label: '先听一首', to: '/music/gong' },
+    { label: '西洋曲谱', to: '/music/western' },
+    { label: '身心调理', to: '/music/therapy' },
+  ],
+  '日记海岸': [
+    { label: '写日记', to: '/diary/write' },
+    { label: '拾瓶', to: '/diary/pick' },
+    { label: '时光胶囊', to: '/diary/capsule' },
+    { label: '回收站', to: '/diary/trash' },
+  ],
+  '情绪日历': [{ label: '打开日历', to: '/calendar' }],
+  '身心调理': [{ label: '开始调理', to: '/music/therapy' }],
+  '落叶花坊': [{ label: '去花坊', to: '/shop' }],
+  '屿上花田': [{ label: '去花田', to: '/garden' }],
+  '我的': [{ label: '查看我的岛屿', to: '/profile' }],
+}
+
+const prepareQuickTrack = async () => {
+  quickTrackLoading.value = true
+  quickTrackError.value = false
+  try {
+    const rows = await api.get('/music')
+    const tracks = Array.isArray(rows) ? rows : (rows?.items || [])
+    quickTrack.value = tracks.find((track) => track.category === 'classic' && track.playable !== false) || null
+    if (!quickTrack.value) quickTrackError.value = true
+  } catch {
+    quickTrackError.value = true
+  } finally {
+    quickTrackLoading.value = false
+  }
+}
+
+const playQuickTrack = () => {
+  if (player.current) {
+    player.toggle()
+    return
+  }
+  if (!quickTrack.value) {
+    router.push('/music/gong')
+    return
+  }
+  // Trigger play directly in the click gesture so browser autoplay policy permits it.
+  player.playQueue([quickTrack.value], 0)
+}
 
 // ─── 模块卡片 3D 鼠标倾斜 ───
 const TILT_MAX = 6
@@ -87,13 +151,14 @@ const onModuleCardLeave = (e) => {
 
 // 点击滚动提示 → 平滑滚到「岛上各处」板块
 const scrollToModules = () => {
-  document.querySelector('.module-section')?.scrollIntoView({
+  document.querySelector('.quick-section')?.scrollIntoView({
     behavior: 'smooth',
     block: 'start',
   })
 }
 
 onMounted(() => {
+  prepareQuickTrack()
   // Hero 入场动效（只做位移，不设 opacity/scale 初始态，防动画中断后永久不可见）
   const tl = gsap.timeline({ delay: 0.2 })
   tl.from('.hero-verse', { y: 20, duration: 1, ease: 'power3.out' })
@@ -137,10 +202,10 @@ onMounted(() => {
       <button
         type="button"
         class="hero__scroll-hint"
-        aria-label="向下滚动到岛上各处"
+        aria-label="查看常用入口"
         @click="scrollToModules"
       >
-        <span>向下，遇见岛上的去处</span>
+        <span>向下，找到常用入口</span>
         <span class="hero__scroll-arrow">↓</span>
       </button>
     </section>
@@ -155,20 +220,24 @@ onMounted(() => {
         <router-link to="/profile" class="quiet-link">查看我的岛屿 →</router-link>
       </div>
       <div class="quick-grid">
-        <router-link
+        <component
           v-for="action in quickActions"
           :key="action.label"
+          :is="action.to ? 'router-link' : 'button'"
           :to="action.to"
+          type="button"
           class="quick-action card"
           :class="action.tone"
+          :disabled="action.command === 'play' && quickTrackLoading"
+          @click="action.command === 'play' ? playQuickTrack() : undefined"
         >
           <span class="quick-action__icon" aria-hidden="true">{{ action.icon }}</span>
           <span class="quick-action__copy">
-            <span class="quick-action__label">{{ action.label }}</span>
-            <span class="quick-action__desc">{{ action.desc }}</span>
+            <span class="quick-action__label">{{ action.command === 'play' ? listenActionLabel : action.label }}</span>
+            <span class="quick-action__desc">{{ action.command === 'play' ? listenActionDesc : action.desc }}</span>
           </span>
           <span class="quick-action__arrow" aria-hidden="true">→</span>
-        </router-link>
+        </component>
       </div>
     </section>
 
@@ -231,6 +300,11 @@ onMounted(() => {
           <transition name="guide-expand">
             <div v-if="guideOpen === i" class="guide-card__details">
               <p v-for="(d, j) in s.details" :key="j" class="guide-card__detail">{{ d }}</p>
+              <nav v-if="guideShortcuts[s.title]?.length" class="guide-card__actions" :aria-label="`${s.title}快捷入口`">
+                <router-link v-for="action in guideShortcuts[s.title]" :key="action.to" :to="action.to" class="guide-card__action">
+                  {{ action.label }} <span aria-hidden="true">→</span>
+                </router-link>
+              </nav>
             </div>
           </transition>
         </div>
@@ -592,6 +666,10 @@ onMounted(() => {
 .guide-card__details {
   padding: 0 20px 18px 62px;
 }
+.guide-card__actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.guide-card__action { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:8px 12px; border:1px solid var(--color-border); border-radius:999px; background:rgba(255,255,255,.58); color:var(--color-accent-dark); font-size:12px; text-decoration:none; }
+.guide-card__action span { color:var(--color-text-muted); }
+.guide-card__head:focus-visible,.guide-card__action:focus-visible { outline:2px solid var(--color-accent-dark); outline-offset:3px; }
 .guide-card__detail {
   font-size: 12.5px;
   line-height: 1.8;

@@ -72,11 +72,6 @@ const recommendMusic = async () => {
 // 入场动画：卡片 stagger 浮入（只做位移，不设 opacity 初始态，防动画中断后永久不可见）
 onMounted(() => {
   nextTick(() => {
-    gsap.from('.ai-section', {
-      y: -20,
-      duration: 0.6,
-      ease: 'power2.out',
-    })
     gsap.from('.yin-card', {
       y: 30,
       duration: 0.8,
@@ -92,30 +87,6 @@ onMounted(() => {
 
 <template>
   <div class="music-list-view">
-    <!-- AI 帮我选音入口 -->
-    <section class="ai-section">
-      <div class="ai-section__inner">
-        <h2 class="ai-section__title">AI 帮我选音</h2>
-        <p class="ai-section__subtitle">描述一下你此刻的状态，让 AI 为你择一音疗愈</p>
-        <div class="ai-section__input-row">
-          <input
-            v-model="userInput"
-            class="ai-section__input"
-            type="text"
-            placeholder="例如：焦虑睡不着 / 心烦气躁 / 疲惫乏力"
-            @keyup.enter="recommendMusic"
-          />
-          <button
-            class="ai-section__btn"
-            :disabled="loading"
-            @click="recommendMusic"
-          >
-            {{ loading ? '推荐中…' : '为我选音' }}
-          </button>
-        </div>
-      </div>
-    </section>
-
     <!-- 五音 + 西洋曲谱六宫格（v2.5.3：西洋卡与五音卡同款外形） -->
     <section class="yin-grid">
       <div
@@ -139,6 +110,28 @@ onMounted(() => {
         </div>
         <p class="yin-card__desc">{{ item.description }}</p>
         <div class="yin-card__enter">进入 →</div>
+      </div>
+    </section>
+
+    <!-- 先展示可直接选择的曲库，再提供可选的 AI 辅助，不把 AI 表单当成必经入口。 -->
+    <section class="ai-section">
+      <div class="ai-section__inner">
+        <div class="ai-section__copy">
+          <h2 class="ai-section__title">不知道选哪首？</h2>
+          <p class="ai-section__subtitle">也可以描述此刻状态，请 AI 给一个五音方向；不使用 AI 时，直接选上方曲库。</p>
+        </div>
+        <div class="ai-section__input-row">
+          <input
+            v-model="userInput"
+            class="ai-section__input"
+            type="text"
+            placeholder="例如：焦虑睡不着 / 心烦气躁 / 疲惫乏力"
+            @keyup.enter="recommendMusic"
+          />
+          <button class="ai-section__btn" :disabled="loading" @click="recommendMusic">
+            {{ loading ? '推荐中…' : '给我一个方向' }}
+          </button>
+        </div>
       </div>
     </section>
 
