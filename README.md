@@ -8,7 +8,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Status](https://img.shields.io/badge/status-v2.7.1-success)]()
 
-**English** — Jingyu (静屿, "Quiet Isle") is a non-commercial healing web app: guqin five-tone music, a body-mind therapy recommender (Baduanjin / sachet / bracelet / food), drifting diary bottles, a private island corner, a Russell-circumplex mood calendar, and a garden that grows with your daily check-ins. Built with FastAPI + Vue 3 + Three.js. Self-host in two commands.
+**English** — Jingyu (静屿, "Quiet Isle") is a non-commercial healing web app: guqin five-tone music, a body-mind therapy guide, private diaries, public diary bottles, scheduled future letters, mood calendar, and a garden that grows with check-ins. Built with FastAPI + Vue 3 + Three.js. Self-host in two commands.
 
 **每一种情绪，都值得温柔安放。** 静屿是一座只属于你的心灵港湾：古琴五音疗愈、身心调理、日记海岸、时光胶囊、情绪日历，还有一座随你心情慢慢生长的花田。无广告、无内购、无算法推荐。
 
@@ -56,9 +56,9 @@ python start.py    # 浏览器打开 http://127.0.0.1:5000
 
 ## 0. 一句话速览
 
-**FastAPI（纯 API 后端）+ Vue 3 SPA + SQLite** 的中文治愈系 Web 应用。七大去处：琴音疗心、身心调理、日记海岸（含时光胶囊）、情绪日历、落叶花坊、屿上花田、我的，另有通知中心 / 秘密后台。前端 Vue 3 `<script setup>` + Vite 5 + Vue Router 4 + Pinia + Tailwind CSS + GSAP + @vueuse/motion + Three.js + axios；后端约 3 000 行 Python。无商业元素、无广告、无内购。
+**FastAPI（纯 API 后端）+ Vue 3 SPA + SQLite** 的中文治愈系 Web 应用。前台由 AppLayout 承载统一导航和常驻单播放器；首页按“常用动作 → 功能分组 → 展开指南内直达”引导。七大去处：琴音疗心、身心调理、日记海岸（含时光胶囊）、情绪日历、落叶花坊、屿上花田、我的，另有通知中心 / 秘密后台。前端 Vue 3 `<script setup>` + Vite 5 + Vue Router 4 + Pinia + Tailwind CSS + GSAP + @vueuse/motion + Three.js + axios；后端约 3 000 行 Python。无商业元素、无广告、无内购。
 
-**当前规模**：22 首曲目（16 首真实 + 6 首静音占位）、28 件商店物品、15 张表、17 条业务路由 + 旧书签重定向 + 404、18 个 Vue 视图。
+**当前规模**：22 首曲目（16 首用户确认可用的古典古筝 + 6 首西洋音频占位）、28 件商店物品、18 张 ORM 表、18 条可访问业务路由 + `/corner` 旧书签重定向 + catch-all 404、19 个 Vue 视图。首页入口层级为常用动作→功能分组→展开指南内的具体去向。
 
 **AI（可选）**：NVIDIA NIM API（OpenAI 兼容），当前模型 `z-ai/glm-5.3-flash`，3 个场景——漂流瓶鼓励语、情绪日历治愈语、音乐推荐。未配置 `QI_NVIDIA_API_KEY` 时这些端点返回 200 + `available:false` + 友好提示，业务不中断。AI 输出不写数据库。
 
@@ -137,7 +137,7 @@ webwrold/
 │   ├── deps.py                   # current_user / current_admin / db
 │   ├── security.py               # 会话签名 + cookie
 │   ├── seed.py                   # 曲目/商店/管理员种子 + 时长校准
-│   ├── models/                   # 15 张表（含 diary_picks / reward_claims / music_listen_rewards）
+│   ├── models/                   # 18 张表（含 diary_drafts / music_favorites / music_recents）
 │   ├── schemas/                  # Pydantic v2 入参/出参
 │   ├── routers/                  # auth/music/diary/mood/energy/garden/ai/therapy/profile/notification/admin
 │   ├── services/                 # energy/diary/mood/flower/therapy/ai
@@ -149,7 +149,7 @@ webwrold/
 │       ├── data/islandGuide.js
 │       ├── components/           # AppLayout + 4 个视觉组件 + SceneHint/SceneControls/EmojiIcon
 │       ├── utils/                # visual.js / three-helpers.js
-│       └── views/                # 18 个视图（home/auth/music/diary/mood/garden/profile/notification）
+│       └── views/                # 19 个视图（含 TrashView 回收站）
 ├── templates/admin/              # 后台 Jinja2 SSR（仅 /admin/*）
 ├── static/
 │   ├── dist/                     # 前端构建产物（git 忽略）
@@ -183,23 +183,26 @@ webwrold/
 - **日记隐私**：v2.3 起 `diaries.content` 为明文；`content_encrypted` / `encryption_salt` 仅兼容老库。后台 API 只返回统计、不返回正文，但数据库无加密。
 - **v2.6.7 A 阶段**：普通写作默认仅自己可见；公开需确认；401 后同账号内存草稿恢复；拾瓶不再自动发送正文给外部 AI；奖励按上海自然日与幂等键结算；静音曲目标记 `playable=false`。详见 [A 阶段自测报告](docs/静屿-A阶段-自测报告.md)。
 
-### 3.3 数据表（15 张）
+### 3.3 数据表（18 张）
 
 | 表 | 关键字段 | 说明 |
 |---|---|---|
 | `users` | id, nickname, password_hash, encryption_salt（遗留）, total_energy（露水）, leaves（落叶）, resource_version, is_admin, avatar | 用户 |
-| `diaries` | id, user_id, content（明文）, content_encrypted（遗留）, mood_type, is_public, operation_id | 日记 / 漂流瓶 / 时光胶囊（is_public=False），operation_id 幂等 |
+| `diaries` | id, user_id, content（明文）, kind, title, unlock_at, opened_at, deleted_at, revision, operation_id | 普通私密 / 漂流瓶 / 未来信 / 30 天回收站，乐观 revision 与 operation_id 幂等 |
+| `diary_drafts` | id, user_id, content, mode, revision, updated_at | 服务端草稿，不产生奖励；revision 冲突返回 409 |
 | `mood_checkins` | id, user_id, check_date, mood_emoji, note | 心情打卡（一天可多条） |
 | `musics` | id, title, audio_url, cover_image, yin_type, category, duration, tags | 曲目 |
 | `energy_records` | id, user_id, amount, source, note, music_id, created_at | 能量流水 |
 | `reward_claims` | id, user_id, kind, claim_key, created_at | 一次性奖励领取去重（v2.6.7） |
 | `music_listen_rewards` | id, user_id, music_id, last_granted_at | 同曲 24h 滚动奖励窗口（v2.6.8） |
+| `music_favorites` | id, user_id, music_id, created_at | 登录用户跨设备收藏，用户+曲目唯一 |
+| `music_recents` | id, user_id, music_id, position_seconds, played_at, updated_at | 登录用户最近曲目与断点位置，用户+曲目唯一 |
 | `diary_picks` | id, user_id, diary_id, created_at | 用户拾取过的不同公开瓶（v2.6.7） |
 | `shop_items` | id, name, item_type, cost, cost_currency, image, description, trigger | 商店物品（28 件） |
 | `garden_items` | id, user_id, item_id, obtained_at | 用户持有（装扮/徽章） |
 | `user_flowers` | id, user_id, flower_type, stage, watered_count, planted_at, ..., version | 花朵生命周期（version 乐观锁，v2.6.7） |
 | `encouragements` | id, from_user_id, to_user_id, diary_id, content | 匿名鼓励 |
-| `notifications` | id, user_id, type, content, related_id, is_read, created_at | 站内通知 |
+| `notifications` | id, user_id, type, content, event, object_type, object_id, round, related_id, is_read, created_at | 站内通知；事件+对象+轮次去重，未来信到期补发 |
 | `baduanjin_checkins` | id, user_id, check_date, move_key, created_at | 八段锦跟练打卡（每天一次） |
 | `therapy_interests` | id, user_id, product_key, product_name, created_at | 好物预约/意向 |
 
@@ -224,7 +227,7 @@ webwrold/
 ### 3.5 前端架构（Vue 3 SPA）
 
 - **入口**：[frontend/src/main.js](frontend/src/main.js)；根组件 [App.vue](frontend/src/App.vue) = `AppLayout` + `<router-view>` + transition。
-- **路由**：[frontend/src/router/index.js](frontend/src/router/index.js) 17 条业务路由 + 旧书签重定向 + 404；`meta.requiresAuth` 守卫。
+- **路由**：[frontend/src/router/index.js](frontend/src/router/index.js) 18 条访问路由（含 `/corner` 重定向）+ 404；`meta.requiresAuth` 守卫。
 - **API 客户端**：[frontend/src/api/index.js](frontend/src/api/index.js) axios，`baseURL=/api` + `withCredentials=true` + 401 自动跳登录；**拦截器已解包 `response.data`**，视图里不要再取 `res.data`。
 - **状态**：[frontend/src/stores/user.js](frontend/src/stores/user.js) 只缓存 user 对象到 localStorage，不存 token。
 - **布局**：[AppLayout.vue](frontend/src/components/AppLayout.vue) 桌面顶部导航 / 平板紧凑 / 移动端 topbar + tabbar + 「更多」抽屉。

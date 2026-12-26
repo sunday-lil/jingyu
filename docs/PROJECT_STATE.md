@@ -9,26 +9,30 @@
 |---|---|---|
 | 可运行 | ✅ | `python start.py`（生产模式，FastAPI :5000）；`python start.py --dev`（Vite :5000 + FastAPI :5001） |
 | 前端构建 | ✅ | `static/dist/` 已构建；改 `frontend/src/` 后必须重新 `npm run build` |
-| 后端 | ✅ | FastAPI + SQLAlchemy + SQLite，约 3k 行 Python |
-| 数据库 | ✅ | `data/healing.db`，15 张表，启动自动建表 + 轻量迁移 + 种子 |
-| 前端 | ✅ | Vue 3 SPA，17 条业务路由 + 旧书签重定向 + 404，18 个 `.vue` 视图 |
-| AI（可选） | ✅ | 3 个场景：漂流瓶鼓励语 / 情绪日历治愈语 / 音乐推荐；树洞对话已删除 |
+| 后端 | ✅ | FastAPI + SQLAlchemy + SQLite；路由在 `app/routers/`、复用逻辑在 `app/services/` |
+| 数据库 | ✅ | SQLite；18 张 ORM 表，`create_all` + `_migrate_legacy_columns()`；真实库为用户数据，pytest 禁止连接 |
+| 前端 | ✅ | Vue 3 SPA，约 18 条可访问业务路由 + `/corner` 旧书签重定向 + 404；19 个 Vue 视图 |
+| AI（可选） | ✅ | 3 个可选场景；未配置 key 优雅降级；树洞对话已移除 |
 | 身心调理 | ✅ | 问题输入 → 曲 / 八段锦 / 香囊 / 手串 / 食疗；八段锦跟练打卡 +1 露水/日 |
+| 音乐 | ✅ | 唯一全局 player/store/controller；服务端收藏/最近记录；16 首古典可用，6 首西洋占位 |
+| 日记 | ✅ | note/bottle/capsule 状态；服务端草稿 revision；30 天回收站；未来信未开启不返回正文 |
+| 通知 | ✅ | 事件+对象+轮次唯一；未来信到期通知可重放补发，通知不含封存正文 |
 | 商品 | 🟡 橱窗 | 好物展示 + 预约/外链；**未接支付、库存、发货** |
 | 后台 | ✅ | `/admin/login`（Jinja2 SSR，6 个页面 + 13 个 API） |
-| 测试 | ✅ | 隔离临时库 pytest（A 阶段 23 项）+ A/B 浏览器 smoke；CI 四 job |
+| 测试 | ✅ | 38 项隔离 pytest + A/B/E2E smoke + 播放区间 Node 单测；CI backend/frontend/e2e/windows 四 job |
+| 入口 IA | ✅ | 首页三主动作→按意图分组→指南内直达；B01 全局导航仍保留全部现有路由 |
 | HTTPS | ❌ | 本地 HTTP；生产需 Nginx + Let's Encrypt |
 
-> **本机环境验证（2026-12-20）**：Python 3.15.2 / Node 26.13.1 / npm 11.20.0；`python -m compileall app`、`npm run build`、`python start.py restart` / `python start.py stop`、浏览器 smoke（首页/音乐/调理/登录/忘记密码/404）均通过，`logs/healing.log` 无 ERROR。
+> **本机环境验证**：Python 3.15.2 / Node 26.13.1；B01–B06 功能与独立复核修正均已推送。历史本地验证记录见 B 阶段报告与 review 目录；本文件不把某次构建产物存在当作最新源码已构建。
 
 ## 2. 模块矩阵
 
 | 模块 | 路由 | 前端视图 | 后端 | 状态 |
 |---|---|---|---|---|
 | 首页 | `/` | [HomeView.vue](../frontend/src/views/HomeView.vue) | SPA fallback | ✅ |
-| 琴音疗心 | `/music`、`/music/western`、`/music/:yin` | `views/music/MusicListView / MusicWesternView / MusicDetailView` | [music.py](../app/routers/music.py) | ✅ 22 首（16 真实 + 6 静音占位） |
+| 琴音疗心 | `/music`、`/music/western`、`/music/:yin` | `views/music/MusicListView / MusicWesternView / MusicDetailView` | [music.py](../app/routers/music.py) | ✅ 全站单播放器；16 首用户确认可用，6 首西洋音频有意占位 |
 | 身心调理 | `/music/therapy` | [TherapyView.vue](../frontend/src/views/music/TherapyView.vue) | [therapy.py](../app/routers/therapy.py) / [therapy_service.py](../app/services/therapy_service.py) | ✅ 推荐 + 八段锦打卡 + B 站跟练视频 + 好物橱窗 |
-| 日记海岸 | `/diary`、`/diary/write`、`/diary/pick`、`/diary/capsule` | `views/diary/*` | [diary.py](../app/routers/diary.py) | ✅ 明文日记 + 漂流瓶 + 时光胶囊 |
+| 日记海岸 | `/diary`、`/diary/write`、`/diary/pick`、`/diary/capsule`、`/diary/trash` | `views/diary/*` | [diary.py](../app/routers/diary.py) | ✅ 三态日记 + 服务端草稿 + 回收站/未来信 |
 | 情绪日历 | `/calendar` | [MoodCalendarView.vue](../frontend/src/views/mood/MoodCalendarView.vue) | [mood.py](../app/routers/mood.py) | ✅ 一天多条 + 罗素环 + 今日可删 |
 | 落叶花坊 | `/shop` | [ShopView.vue](../frontend/src/views/garden/ShopView.vue) | [garden.py](../app/routers/garden.py) / [energy.py](../app/routers/energy.py) | ✅ 28 件商品 |
 | 屿上花田 | `/garden` | [GardenView.vue](../frontend/src/views/garden/GardenView.vue) | [flower_service.py](../app/services/flower_service.py) | ✅ 5 阶段生长 |
@@ -37,42 +41,36 @@
 | 登录/注册/找回 | `/login`、`/register`、`/forgot-password` | `views/auth/*` | [auth.py](../app/routers/auth.py) | ✅ cookie session + 恢复码重置 |
 | 后台 | `/admin/*` | `templates/admin/*` | [admin.py](../app/routers/admin.py) / [admin_pages.py](../app/routers/admin_pages.py) | ✅ 秘密入口 |
 
-## 3. 数据快照（2026-11-08 本地库）
+## 3. 数据与状态边界
 
-| 表 | 行数 | 备注 |
-|---|---|---|
-| `users` | 4 | admin + 3 个测试账号 |
-| `musics` | 22 | 16 classic（真实音频）+ 6 western（5338 字节静音占位） |
-| `shop_items` | 28 | 11 花种 + 12 装扮 + 5 徽章（树洞徽章已移除） |
-| `diaries` / `mood_checkins` | 0 / 0 | 测试数据已清理 |
-| `baduanjin_checkins` / `therapy_interests` | 0 / 0 | v2.6.0 新表 |
-| `energy_records` | 3 | 测试期间产生 |
-
-> 种子：`SEED_MUSIC` 22 首、`DEFAULT_SHOP_ITEMS` 28 件；启动时按 title/name 幂等补齐。
+- 当前工程模型定义 **18 张 ORM 表**；本地真实 `data/healing.db` 不在此处盘点行数，也不作为测试库。
+- 用户库：`data/healing.db`；自动化测试必须使用 `tests/conftest.py` 创建的隔离临时 SQLite。
+- 种子：`SEED_MUSIC` 22 首、`DEFAULT_SHOP_ITEMS` 28 件；重复启动按 title/name 幂等补齐。
+- 6 首西洋曲无音源，静音占位是预期状态，不得报告为已获得音源或可播放。
 
 ## 4. 已知问题（按优先级）
 
 1. **6 首西洋曲仍是静音占位**：每个 5338 字节（ID3 + 静音帧），播放无声。需要真实音频；用户同名覆盖 `static/audio/tracks/{曲名}.mp3` 后重启即可自动校准时长。
 2. **商品未接支付/发货**：当前只有橱窗 + 预约意向，不产生订单；购买赠露水也尚未实现（等真正交易闭环后再定）。
 3. **八段锦未接视频验证**：当前是跟练打卡（每天一次 +1 露水）+ 内嵌 B 站演示视频，没有用户视频上传/审核/防作弊。
-4. **无自动化测试**：没有 `tests/`；新增的 therapy / 日记 / 能量规则靠手工冒烟。
-5. **AI 依赖外部模型**：NVIDIA NIM 模型可能下架（v2.5.3 已从 llama 切到 glm）；换模型需同时改 `.env` 与 [app/config.py](../app/config.py)。
+4. **B 阶段实体设备矩阵未完结**：B12 真实 OS 软键盘/输入法/横屏，B22 实机休眠/锁屏 Media Session，B23 fake-media 细密跳播区间，B32 双端/断网冲突，B53 双物理时区、B61 系统通知权限/桌面预览仍需要按手册补证。
+5. **AI 依赖外部模型**：NVIDIA NIM 模型可能下架；换模型需同时改 `.env` 与 [app/config.py](../app/config.py)。
 6. **健康/食品合规**：香囊、手串、食疗目前只做展示与预约；真正售卖前需资质、标签、过敏原、售后与广告合规。
-7. **音频版权**：现有 16 首真实录音来自用户自备；公开部署前需确认授权。
+7. **音频来源**：16 首古典古筝由项目所有者口述确认可用；授权凭证未在仓库逐曲归档。6 首西洋曲为占位。
 
 ## 5. 待办（建议顺序）
 
 ### P0
 
 - [ ] 补 6 首西洋曲真实音频（或明确下架该板块）
-- [ ] 加 `tests/`：therapy_service、日记权限、能量规则、迁移
+- [x] 添加隔离 pytest、迁移/权限/能量/B 阶段回归和多 viewport E2E；尚未覆盖实体设备完整矩阵
 - [ ] 给八段锦打卡补一个 7 日徽章（可选，当前只有露水）
 
 ### P1
 
 - [ ] 商品接入真实购买/预约通知（需主体资质、支付、发货、售后）
 - [ ] 八段锦视频上传 + 审核/防作弊（需存储与隐私策略）
-- [ ] 首页第二期：小岛等级系统（等 [HOME_REDESIGN_PROPOSAL.md](HOME_REDESIGN_PROPOSAL.md) 拍板）
+- [x] 首页按常用意图→功能分组→指南内直达重整；小岛等级系统仍未实现
 - [ ] 生产部署加 HTTPS + 备份定时任务
 
 ### P2

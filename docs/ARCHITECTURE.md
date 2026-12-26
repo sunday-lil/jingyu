@@ -102,24 +102,24 @@
 |---|---|---|---|
 | 框架 | Vue 3 `<script setup>` | [frontend/package.json](../frontend/package.json) | ^3.4，组合式 API |
 | 构建 | Vite 5 | [frontend/vite.config.js](../frontend/vite.config.js) | dev HMR + build Rollup；dev 监听 :5000（用户入口）；dev proxy /api、/static、/admin、/docs、/openapi.json → FastAPI :5001（详见 [§1.2](#12-开发生产模式切换2026-07-19-v20-加)） |
-| 路由 | Vue Router 4 | [frontend/src/router/index.js](../frontend/src/router/index.js) | 17 条业务路由 + 旧书签重定向 + 404，`meta.requiresAuth` 守卫 |
-| 状态 | Pinia 2 | [frontend/src/stores/user.js](../frontend/src/stores/user.js) | user store；cookie session 模式，**不存 token**，只缓存 user 对象到 localStorage |
+| 路由 | Vue Router 4 | [frontend/src/router/index.js](../frontend/src/router/index.js) | 18 条访问路由（含 `/corner` 重定向）+ 404，`meta.requiresAuth` 守卫 |
+| 状态 | Pinia 2 | [frontend/src/stores/user.js](../frontend/src/stores/user.js) / [player.js](../frontend/src/stores/player.js) | User store + Player store；cookie session 不存 token；player 保存串行化快照，唯一 Audio/AudioContext 由 [controller.js](../frontend/src/player/controller.js) 持有 |
 | 样式 | Tailwind CSS 3.4 | [frontend/tailwind.config.js](../frontend/tailwind.config.js) | 治愈系色彩 token（mist/ink/五音色/accent）+ 动画（breathe/float/fade-up） |
 | 动效 | GSAP 3.12 + @vueuse/motion 2.2 | 各 .vue 视图 | 入场 stagger + 呼吸动效；`prefers-reduced-motion` 自动降级 |
 | 3D | Three.js 0.168 | [frontend/src/components/FlowerField.vue](../frontend/src/components/FlowerField.vue) | 治愈系 3D 花田场景（60 朵花 × 5 瓣 = 300 InstancedMesh），异步加载（详见 [§1.1.5](#115-3d-花田组件-flowerfieldvue2026-07-19-v201-加)） |
 | HTTP | axios 1.7 | [frontend/src/api/index.js](../frontend/src/api/index.js) | `baseURL=/api`，`withCredentials=true`，401 自动跳 `/login` |
 
-### 1.1.2 17 条业务路由 + 旧书签重定向 + 404（[frontend/src/router/index.js](../frontend/src/router/index.js)）
+### 1.1.2 18 条访问路由（含 `/corner` 重定向）+ 404（[frontend/src/router/index.js](../frontend/src/router/index.js)）
 
 | 路径 | 视图 | requiresAuth | 说明 |
 |---|---|---|---|
-| `/` | HomeView.vue | 否 | 首页：Hero + 模块卡 + 岛上指南 |
+| `/` | HomeView.vue | 否 | 首页：Hero → 三项常用动作 → 按意图分组 → 指南内具体去向 |
 | `/login` / `/register` / `/forgot-password` | auth/LoginView.vue / RegisterView.vue / ForgotPasswordView.vue | 否 | 登录 / 注册 / 恢复码重置密码 |
-| `/music` | music/MusicListView.vue | 否 | 五音 + 西洋曲谱六宫格 + AI 选音 |
+| `/music` | music/MusicListView.vue | 否 | 五音/西洋曲库直达；可选 AI 选音（在曲库之后）在曲库之后为可选辅助 |
 | `/music/western` | music/MusicWesternView.vue | 否 | 西洋曲谱独立列表（必须排在 `:yin` 前） |
 | `/music/therapy` | music/TherapyView.vue | 否 | 身心调理：问题 → 曲/八段锦/香囊/手串/食疗 |
-| `/music/:yin` | music/MusicDetailView.vue | 否 | 单音曲目 + 播放器 + 90% 发放露水 |
-| `/diary` / `/diary/write` / `/diary/pick` / `/diary/capsule` | diary/* | 是 | 时间线 / 写日记 / 拾瓶 / 时光胶囊 |
+| `/music/:yin` | music/MusicDetailView.vue | 否 | 选曲后操作全局 player store；一个 Audio 节点跨路由保持 |
+| `/diary` / `/diary/write` / `/diary/pick` / `/diary/capsule` / `/diary/trash` | diary/* | 是 | note / bottle / capsule / 服务端草稿 / 回收站 |
 | `/calendar` | mood/MoodCalendarView.vue | 是 | 日历 + 罗素情绪环 + 今日打卡删除 |
 | `/corner` | 重定向 → `/diary/capsule` | 否 | 旧书签兼容，不再是独立板块 |
 | `/garden` / `/shop` | garden/* | 是 | 花田 / 落叶花坊 |
@@ -777,7 +777,11 @@ shop_items 1:N garden_items
 | `users.is_admin` / `avatar` | bool / str | 后台管理员 / 头像（emoji 或上传图片 URL） |
 | `diaries.content` | text | **明文日记**（v2.3 起） |
 | `diaries.content_encrypted` | str? | **遗留字段**，仅兼容老库，新数据不写 |
-| `diaries.is_public` | bool | True=漂流瓶；False=时光胶囊（仅自己可见） |
+| `diaries.kind/title/unlock_at/opened_at/deleted_at/revision` | string/time/int | note/bottle/capsule、封存状态、回收站软删与编辑乐观版本 |
+| `diary_drafts` | id, user_id, content, mode, revision | 按用户隔离的服务端草稿；保存无奖励 |
+| `music_favorites` / `music_recents` | user_id, music_id, position_seconds | 按账号同步收藏和播放断点 |
+| `notifications.event/object_id/round` | event, object, round | 到期通知去重键；通知列表不带未来信正文 |
+| `diaries.is_public` | bool | 兼容公开语义；由 `kind` 拆分普通私密 note / 公开 bottle / 封存 capsule |
 | `mood_checkins.check_date` | date | 一天可多条（v2.4 移除唯一约束） |
 | `energy_records.source` | str | `listen_music` / `write_diary` / `checkin` / `streak_7` / `encourage` / `baduanjin` / `exchange` / `admin_adjust` |
 | `garden_items.item_id` | int | FK → `shop_items.id` |

@@ -126,7 +126,7 @@ python start.py stop
 
 ## 1.9 前端开发模式（Vue 3 SPA，2026-07-19 v2.0 加，v2.0.1 端口策略调整，v2.3.2 默认生产模式）
 
-> 2026-07-19 v2.0 全站 Vue 3 重构后，前台迁移到 Vue 3 SPA（当前 18 个视图）。本节讲**怎么开发前端**，不是讲铁律。架构看 [ARCHITECTURE §1.1](ARCHITECTURE.md)，部署看 [DEPLOYMENT 前端构建](DEPLOYMENT.md)。
+> 2026-07-19 v2.0 全站 Vue 3 重构后，前台迁移到 Vue 3 SPA（当前 19 个视图）。本节讲**怎么开发前端**，不是讲铁律。架构看 [ARCHITECTURE §1.1](ARCHITECTURE.md)，部署看 [DEPLOYMENT 前端构建](DEPLOYMENT.md)。
 
 > 2026-07-19 v2.0.1 端口策略调整：开发模式 Vite 占 :5000（用户入口）+ FastAPI 退到 :5001（API），**用户始终访问 :5000**。理由见 [HANDOFF §6.16](HANDOFF.md)（FastAPI 反代 Vite 内部路径含 null 字节转义 + 冒号失败）。
 
@@ -215,7 +215,7 @@ frontend/
 └── src/
     ├── main.js               ← createApp + Pinia + Router + MotionPlugin
     ├── App.vue               ← AppLayout + router-view + transition
-    ├── router/index.js       ← 17 条业务路由 + 旧书签重定向 + 404 + requiresAuth 守卫
+    ├── router/index.js       ← 18 条访问路由（含 `/corner` 重定向）+ 404 + requiresAuth 守卫
     ├── stores/user.js        ← Pinia user store（cookie session，不存 token）
     ├── api/index.js          ← axios 实例（baseURL=/api，withCredentials，401 拦截，已解包 response.data）
     ├── data/islandGuide.js   ← 首页指南 / 模块奖励 / 个人主页指南共享文案
@@ -1006,7 +1006,7 @@ class AuthOut(BaseModel):
 - 改完**立即**用浏览器 DevTools → Network 看 Response body，确认字段没被吃掉
 
 **如何在团队里防**：
-- 加一个 `tests/test_schemas.py`：断言 `Out(...)` 字段 ⊇ `to_public_dict()` 字段（项目里还没有 pytest，next agent 可加）
+- 加一个 `tests/test_schemas.py`：断言 `Out(...)` 字段 ⊇ `to_public_dict()` 字段（字段契约已有隔离 pytest，请新增契约变化时补回归用例）
 
 ---
 
@@ -1136,9 +1136,9 @@ curl -b c.txt -X POST http://127.0.0.1:5000/api/ai/healing \
 
 ### 3.20 A 阶段回归与排障（v2.6.7）
 
-- 运行后端测试必须 `python -m pytest -q tests/test_a_backend.py tests/test_start.py`；`tests/conftest.py` 会在 import app 前强制临时 SQLite，并断言引擎路径不是 `data/healing.db`。
+- 运行完整隔离测试 `python -m pytest -q tests`；`tests/conftest.py` 在 import app 前设随机临时 SQLite，并断言引擎不指向 `data/healing.db`；`tests/conftest.py` 会在 import app 前强制临时 SQLite，并断言引擎路径不是 `data/healing.db`。
 - 前端改完必须 `cd frontend && npm run build`；浏览器 smoke 脚本 `python tests/e2e/a_ui_smoke.py` 自建临时 DB 和独立端口，不写真实库。
-- 401 不走整页跳转：`api/index.js` 发 `jingyu:auth-expired`，`main.js` 用 SPA router 跳登录；编辑器草稿只存当前 Pinia 内存，不写 localStorage。
+- 401 不走整页跳转：`api/index.js` 发 `jingyu:auth-expired`，`main.js` 用 SPA router 跳登录；B03 写作草稿保存到服务端并用 revision 检测双端冲突；正文失败同步时必须提示“请先不要关闭”。
 - 奖励/日期改动先看 `docs/HANDOFF.md §6.31`；不要再用 `date.today()` 或裸 `datetime.now()` 做业务日判断。
 
 ---

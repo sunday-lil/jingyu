@@ -1,9 +1,13 @@
 # 静屿 B 阶段（v2.7.0）自测报告
 
 **基线**：A 阶段验收通过的 `cbd4421`（本地验收 + GitHub Actions 四项 CI 绿）。
-**B 阶段最终提交**：`6ac8513`（B02 独立复核修正）；本报告/复核结论归档提交 `d54d557`。
+**B 阶段代码复核提交**：`c43a1b5` → `6ac8513` → `711c543`（B02 API/并发/账号切换/播放区间与 B12 模拟布局证据）；本报告在 `5294344` 更新，完整独立复核细目见报告。
 
 **原则**：本报告是开发自测，不是独立验收结论；正式上线仍需另行审批。
+
+## v2.7.1 主文档同步
+
+README、PROJECT_STATE、ARCHITECTURE、DEVELOPMENT、DEPLOYMENT、HANDOFF 与 CHANGELOG 已按 B01–B06 实际代码更新：路由/表/视图数量改为当前值，补充草稿、回收站、未来信、通知、播放器及首页信息架构；移除“没有 pytest / 17 路由 / 15 表”的过时表述。详细入口图和数据字段见各模块章节。
 
 ## 已落地范围
 
@@ -90,11 +94,11 @@ GitHub Actions run **50739553077** 在 `0562174` 上 `backend/frontend/e2e/windo
 - B02 store 修正全局 audio graph/store 首次 attach 时 store 引用、hidden→visible 定时截止复核、定时暂停/音量修改与结束边界、队列末尾 order 不自动回到第一曲。
 - 新增 `tests/test_b_player_api.py`，覆盖跨客户端服务端收藏/最近同步、其他用户隔离、重复收藏、删除收藏、位置越界、完播重放、并发首次收藏与最近记录只落一行。
 
-初轮 B02 修正后本地 **38 passed**，随后补充 API/并发与播放器深审后全套 **38 passed**；生产构建通过。五项 A/B 浏览器 smoke 与新增 `b_player_deep_smoke.py` 均通过；`node tests/test_player_intervals.mjs` 输出 `PLAYER_INTERVALS_OK`。GitHub Actions run **51316316612** 在 `6ac8513`、run **51324995095** 在最终证据提交 `711c543` 均四 job success。独立复核报告为 [review/B-local-e6f3403/B阶段独立复核报告.md](../review/B-local-e6f3403/B阶段独立复核报告.md)。
+按本地最新复核工作树复跑：完整 pytest **38 passed**；前端 production build 通过；A/B/B03/B05/B02/B12 六个浏览器 smoke 通过；播放区间 Node 单测 `PLAYER_INTERVALS_OK`。最终复核摘要和 CI 事实见 [独立复核报告](../review/B-local-e6f3403/B阶段独立复核报告.md)；注意该摘要保留未测实机矩阵。
 
 ## B 阶段独立复核结论
 
-复核报告见 [B阶段独立复核报告](../review/B-local-e6f3403/B阶段独立复核报告.md)。最终工作区 SHA `711c543` 已推送，CI run `51324995095` 四项通过；报告保留 B12/B22/B23/B32/B41/B53/B61 未全矩阵或未实机项，未声称正式发布/所有场景无条件通过。
+复核报告见 [B阶段独立复核报告](../review/B-local-e6f3403/B阶段独立复核报告.md)。最终独立复核代码 SHA `711c543` 已推送；随后只更新该报告与状态的 SHA/log 信息到 `5294344`，CI run `51326162792` 四项通过；报告保留 B12/B22/B23/B32/B41/B53/B61 未全矩阵或未实机项，未声称正式发布/所有场景无条件通过。
 
 ## 已知限制（不冒充已完成独立验收）
 
