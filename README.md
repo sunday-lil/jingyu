@@ -6,7 +6,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-sunday--lil%2Fjingyu-181717?logo=github)](https://github.com/sunday-lil/jingyu)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Status](https://img.shields.io/badge/status-v2.7.2-success)]()
+[![Status](https://img.shields.io/badge/status-v2.7.3-success)]()
 
 **English** — Jingyu (静屿, "Quiet Isle") is a non-commercial healing web app: guqin five-tone music, a body-mind therapy guide, private diaries, public diary bottles, scheduled future letters, mood calendar, and a garden that grows with check-ins. Built with FastAPI + Vue 3 + Three.js. Self-host in two commands.
 
@@ -52,7 +52,8 @@ python start.py    # 浏览器打开 http://127.0.0.1:5000
 # 以下为开发者参考，普通用户可跳过
 
 > 🤖 **接手项目先读**：[AGENTS.md](AGENTS.md)（工作规则）→ [docs/HANDOFF.md](docs/HANDOFF.md)（交接）→ [docs/README.md](docs/README.md)（文档地图）。
-> 📜 **版本更新历史**：[docs/CHANGELOG.md](docs/CHANGELOG.md)（v2.2.2 → v2.7.2）。
+> 📜 **版本更新历史**：[docs/CHANGELOG.md](docs/CHANGELOG.md)（v2.2.2 → v2.7.3）。
+> 🎨 **视觉契约（v2.7.3）**：[DESIGN.md](DESIGN.md) 定义「雾海编辑风」：暖白纸面、墨绿主行动、旧金编号与宋体大字。首页、琴音页、全局导航与播放器已完成升级；纯 Vue/CSS 实现，不新增运行时依赖。
 
 ## 0. 一句话速览
 
@@ -230,11 +231,11 @@ webwrold/
 - **路由**：[frontend/src/router/index.js](frontend/src/router/index.js) 18 个命名页面路由（含首页）+ `/corner` 兼容重定向 + catch-all 404；`meta.requiresAuth` 守卫。
 - **API 客户端**：[frontend/src/api/index.js](frontend/src/api/index.js) axios，`baseURL=/api` + `withCredentials=true` + 401 自动跳登录；**拦截器已解包 `response.data`**，视图里不要再取 `res.data`。
 - **状态**：[frontend/src/stores/user.js](frontend/src/stores/user.js) 只缓存 user 对象到 localStorage，不存 token。
-- **布局**：[AppLayout.vue](frontend/src/components/AppLayout.vue) 桌面顶部导航 / 平板紧凑 / 移动端 topbar + tabbar + 「更多」抽屉。
+- **布局**：[AppLayout.vue](frontend/src/components/AppLayout.vue) 桌面纸面顶栏（墨绿方印 + 七个文字链接）/ 平板紧凑 / 移动端固定顶栏 + 浮起纸面胶囊 tabbar + 手账式「更多」抽屉。导航交互图形用单色字标/SVG，不用彩色 emoji。
 - **入口层级（v2.7.2）**：首页先给「先听一首 / 写一篇日记 / 记下今天心情」三个动作；首个可播古典曲由 `/api/music` 选择，若接口失败则回退 `/music`。已有曲目时按钮按 `player.loading / playing` 切换加载、暂停、继续文案，不重选曲目。探索区按「记录与舒缓 / 照料这座岛」分组，指南展开后给出各功能具体去向；指南标题为全宽键盘按钮，链接触控区 ≥44px。
 - **3D / 视觉**：4 个组件（FlowerField / AmbientBackground / HeroScene / AudioVisualizer）+ 共享 [three-helpers.js](frontend/src/utils/three-helpers.js) PBR 工具集 + [SceneHint](frontend/src/components/SceneHint.vue) / [SceneControls](frontend/src/components/SceneControls.vue)；能力检测与 `smartRAF` 在 [visual.js](frontend/src/utils/visual.js)。
 - **跨浏览器 emoji**：[EmojiIcon.vue](frontend/src/components/EmojiIcon.vue) 使用 Iconify + twemoji 离线 SVG；前台新增 emoji 优先用它。
-- **样式**：Tailwind + [main.css](frontend/src/assets/styles/main.css) 系统字体栈（零网络请求）；治愈系 token 在 [tailwind.config.js](frontend/tailwind.config.js)。
+- **样式**：Tailwind + [main.css](frontend/src/assets/styles/main.css) 系统字体栈（零网络请求）；v2.7.3 视觉契约见 [DESIGN.md](DESIGN.md)，「雾海编辑风」颜色/字体/间距 token 在 `main.css` 与 [tailwind.config.js](frontend/tailwind.config.js) 同步。
 
 **后台 = Jinja2 SSR**：`/admin/*` 用 [templates/admin/](templates/admin/) + [static/css/07-admin.css](static/css/07-admin.css) + `static/js/pages/admin_*.js`，与前台 SPA 完全隔离。
 
@@ -350,6 +351,9 @@ curl -I http://127.0.0.1:5000/music/therapy   # 200（SPA fallback）
 
 # 3. 前端改动必须重新构建
 cd frontend && npm run build
+# 3b. UI 改版额外检查：首页/导航/音律/播放器（320~1440 宽度）
+python tests/e2e/b_ui_smoke.py
+python tests/e2e/b_player_smoke.py
 
 # 4. 看日志
 tail -n 50 logs/healing.log

@@ -4,7 +4,6 @@ import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { usePlayerStore } from '@/stores/player'
 import AmbientBackground from '@/components/AmbientBackground.vue'
-import EmojiIcon from '@/components/EmojiIcon.vue'
 import GlobalPlayer from '@/components/GlobalPlayer.vue'
 import api from '@/api'
 
@@ -84,15 +83,17 @@ function onNotificationsChanged(event) {
 // v2.4.2：静屿 🏝️ → 🌊；花坊 → 落叶花坊
 // v2.5.3：漂流日记 → 日记海岸；情绪日历 🌙 → 🗓
 // 入口按 route name 声明，避免用数组下标维护导航。
+// v2.8：导航文字去掉彩色 emoji，改用统一的单色字标（glyph）+ 短注（en）。
+// emoji 只保留在内容卡片里，避免顶栏/底栏变成"表情包拼贴"。
 const navItems = [
-  { name: 'home', label: '静屿', short: '静屿', tab: '首页', path: '/', icon: '🌊' },
-  { name: 'music-list', label: '琴音疗心', short: '琴音', tab: '听曲', path: '/music', icon: '🎵' },
-  { name: 'diary-list', label: '日记海岸', short: '日记', tab: '日记', path: '/diary', icon: '📖' },
-  { name: 'calendar', label: '情绪日历', short: '日历', tab: '心情', path: '/calendar', icon: '🗓' },
-  { name: 'music-therapy', label: '身心调理', short: '调理', tab: '调理', path: '/music/therapy', icon: '🌿' },
-  { name: 'shop', label: '落叶花坊', short: '花坊', tab: '花坊', path: '/shop', icon: '🍂' },
-  { name: 'garden', label: '屿上花田', short: '花田', tab: '花田', path: '/garden', icon: '🌸' },
-  { name: 'profile', label: '我的', short: '我的', tab: '我的', path: '/profile', icon: '👤' },
+  { name: 'home', label: '静屿', short: '静屿', tab: '首页', path: '/', glyph: '屿', en: 'Home' },
+  { name: 'music-list', label: '琴音疗心', short: '琴音', tab: '听曲', path: '/music', glyph: '琴', en: 'Music' },
+  { name: 'diary-list', label: '日记海岸', short: '日记', tab: '日记', path: '/diary', glyph: '记', en: 'Diary' },
+  { name: 'calendar', label: '情绪日历', short: '日历', tab: '心情', path: '/calendar', glyph: '心', en: 'Mood' },
+  { name: 'music-therapy', label: '身心调理', short: '调理', tab: '调理', path: '/music/therapy', glyph: '养', en: 'Care', hint: '古琴 · 八段锦 · 好物' },
+  { name: 'shop', label: '落叶花坊', short: '花坊', tab: '花坊', path: '/shop', glyph: '坊', en: 'Shop', hint: '落叶换花种' },
+  { name: 'garden', label: '屿上花田', short: '花田', tab: '花田', path: '/garden', glyph: '田', en: 'Garden', hint: '种下你的花' },
+  { name: 'profile', label: '我的', short: '我的', tab: '我的', path: '/profile', glyph: '我', en: 'Me', hint: '岛屿与统计' },
 ]
 const navByName = Object.fromEntries(navItems.map((item) => [item.name, item]))
 const navByNames = (names) => names.map((name) => navByName[name]).filter(Boolean)
@@ -206,8 +207,9 @@ onBeforeUnmount(() => {
     <header class="desktop-nav safe-top">
       <div class="nav-inner nav-inner--desktop">
         <router-link to="/" class="nav-brand" :class="{ 'is-active': activeNav === 'home' }" :aria-current="activeNav === 'home' ? 'page' : undefined">
-          <EmojiIcon emoji="🌊" class="nav-brand__icon" />
+          <span class="nav-brand__seal" aria-hidden="true">静</span>
           <span class="nav-brand__name">静屿</span>
+          <span class="nav-brand__en" aria-hidden="true">Jingyu</span>
         </router-link>
 
         <nav class="nav-links">
@@ -217,8 +219,8 @@ onBeforeUnmount(() => {
             :to="item.path"
             class="nav-link"
             :class="{ 'is-active': activeNav === item.name }"
+            :aria-current="activeNav === item.name ? 'page' : undefined"
           >
-            <EmojiIcon :emoji="item.icon" class="nav-link__icon" />
             <span class="nav-link__label">{{ item.label }}</span>
           </router-link>
         </nav>
@@ -231,16 +233,18 @@ onBeforeUnmount(() => {
               :title="`未读通知 ${unreadCount} 条`"
               aria-label="通知"
             >
-              <EmojiIcon emoji="🔔" /><span v-if="unreadCount > 0" class="nav-bell__badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
+              <svg class="nav-bell__glyph" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M10 21h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg><span v-if="unreadCount > 0" class="nav-bell__badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
             </button>
-            <div class="nav-energy" :title="`露水: ${userStore.energy}`">
-              <EmojiIcon emoji="💧" class="nav-energy__icon" />
+            <div class="nav-energy" :title="`露水: ${userStore.energy}`" aria-label="露水余额">
+              <span class="nav-energy__dot" aria-hidden="true"></span>
+              <span class="nav-energy__word">露水</span>
               <span class="nav-energy__num">{{ userStore.energy }}</span>
             </div>
             <button class="nav-user__btn" @click="handleLogout">离开</button>
           </template>
           <template v-else>
-            <router-link to="/login" class="btn btn--ghost nav-user__login">登录</router-link>
+            <router-link to="/login" class="nav-user__login">登录</router-link>
+            <router-link to="/register" class="nav-user__signup">开启小岛</router-link>
           </template>
         </div>
       </div>
@@ -250,7 +254,7 @@ onBeforeUnmount(() => {
     <header class="tablet-nav safe-top">
       <div class="nav-inner nav-inner--tablet">
         <router-link to="/" class="nav-brand" :class="{ 'is-active': activeNav === 'home' }" :aria-current="activeNav === 'home' ? 'page' : undefined">
-          <EmojiIcon emoji="🌊" class="nav-brand__icon" />
+          <span class="nav-brand__seal" aria-hidden="true">静</span>
           <span class="nav-brand__name">静屿</span>
         </router-link>
 
@@ -262,8 +266,8 @@ onBeforeUnmount(() => {
             class="nav-link nav-link--compact"
             :class="{ 'is-active': activeNav === item.name }"
             :title="item.label"
+            :aria-current="activeNav === item.name ? 'page' : undefined"
           >
-            <EmojiIcon :emoji="item.icon" class="nav-link__icon" />
             <span class="nav-link__label--compact">{{ item.short || item.label }}</span>
           </router-link>
         </nav>
@@ -276,10 +280,10 @@ onBeforeUnmount(() => {
               :title="`未读通知 ${unreadCount} 条`"
               aria-label="通知"
             >
-              <EmojiIcon emoji="🔔" /><span v-if="unreadCount > 0" class="nav-bell__badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
+              <svg class="nav-bell__glyph" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M10 21h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg><span v-if="unreadCount > 0" class="nav-bell__badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
             </button>
-            <div class="nav-energy" :title="`露水: ${userStore.energy}`">
-              <EmojiIcon emoji="💧" class="nav-energy__icon" />
+            <div class="nav-energy" :title="`露水: ${userStore.energy}`" aria-label="露水余额">
+              <span class="nav-energy__dot" aria-hidden="true"></span>
               <span class="nav-energy__num">{{ userStore.energy }}</span>
             </div>
             <button class="nav-user__btn nav-user__btn--compact" @click="handleLogout">离开</button>
@@ -294,7 +298,7 @@ onBeforeUnmount(() => {
     <!-- ── 移动端（≤768px）顶部精简状态栏（fullscreen 模式隐藏） ── -->
     <header v-if="!isFullscreen" class="mobile-topbar safe-top">
       <router-link to="/" class="mobile-topbar__brand">
-        <EmojiIcon emoji="🏝️" class="mobile-topbar__icon" />
+        <span class="mobile-topbar__seal" aria-hidden="true">静</span>
         <span class="mobile-topbar__name">静屿</span>
       </router-link>
       <div class="mobile-topbar__right">
@@ -304,10 +308,10 @@ onBeforeUnmount(() => {
             @click="router.push('/notifications')"
             aria-label="通知"
           >
-            <EmojiIcon emoji="🔔" /><span v-if="unreadCount > 0" class="mobile-topbar__bell-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
+            <svg class="nav-bell__glyph" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M10 21h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg><span v-if="unreadCount > 0" class="mobile-topbar__bell-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
           </button>
           <div class="mobile-topbar__energy">
-            <EmojiIcon emoji="💧" />
+            <span class="nav-energy__dot" aria-hidden="true"></span>
             <span>{{ userStore.energy }}</span>
           </div>
           <button class="mobile-topbar__logout" @click="handleLogout">离开</button>
@@ -339,7 +343,7 @@ onBeforeUnmount(() => {
         :class="{ 'is-active': activeNav === item.name }"
         :aria-current="activeNav === item.name ? 'page' : undefined"
       >
-        <EmojiIcon :emoji="item.icon" class="tabbar-item__icon" />
+        <span class="tabbar-item__icon" aria-hidden="true">{{ item.glyph }}</span>
         <span class="tabbar-item__label">{{ item.tab }}</span>
       </router-link>
 
@@ -385,8 +389,9 @@ onBeforeUnmount(() => {
               :aria-current="activeNav === item.name ? 'page' : undefined"
               @click="closeMoreMenu(false)"
             >
-              <EmojiIcon :emoji="item.icon" class="mobile-drawer__icon" />
+              <span class="mobile-drawer__icon" aria-hidden="true">{{ item.glyph }}</span>
               <span class="mobile-drawer__label">{{ item.label }}</span>
+              <span class="mobile-drawer__hint">{{ item.hint }}</span>
             </router-link>
           </div>
         </nav>
@@ -406,7 +411,7 @@ onBeforeUnmount(() => {
 }
 
 /* ════════════════════════════════════════
- * 桌面端（≥1025px）：完整顶部导航
+ * 桌面端（≥1025px）：纸面顶栏 + 细线分区 + 单色字标
  * ════════════════════════════════════════ */
 .desktop-nav { display: none; }
 .tablet-nav { display: none; }
@@ -419,160 +424,238 @@ onBeforeUnmount(() => {
     position: sticky;
     top: 0;
     z-index: 50;
-    background: rgba(249, 246, 240, 0.85);
-    backdrop-filter: blur(20px);
+    background: rgba(246, 242, 234, 0.82);
+    backdrop-filter: blur(18px) saturate(120%);
+    -webkit-backdrop-filter: blur(18px) saturate(120%);
     border-bottom: 1px solid var(--color-border);
   }
 }
 
 .nav-inner {
-  max-width: 1200px;
+  max-width: 1320px;
   margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
 }
-.nav-inner--desktop { padding: 14px 32px; }
-.nav-inner--tablet { padding: 10px 20px; gap: 16px; }
+.nav-inner--desktop { padding: 12px 40px; }
+.nav-inner--tablet { padding: 10px 22px; gap: 16px; }
 
+/* 品牌：墨绿印章 + 宋体字 + 极小的拉丁名 */
 .nav-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-family: var(--font-serif);
-  font-size: 20px;
-  font-weight: 500;
+  gap: 10px;
   color: var(--color-text-primary);
-  letter-spacing: 0.1em;
   flex-shrink: 0;
 }
-.nav-brand__icon { font-size: 22px; }
-.nav-brand.is-active { color: var(--color-accent-dark); }
+.nav-brand__seal {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  background: var(--color-accent);
+  color: #F7F3E9;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  transition: transform 0.4s var(--ease-apple);
+}
+.nav-brand:hover .nav-brand__seal { transform: rotate(-6deg); }
+.nav-brand__name {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  line-height: 1;
+}
+.nav-brand__en {
+  font-family: var(--font-latin);
+  font-size: 10px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  padding-left: 10px;
+  margin-left: 2px;
+  border-left: 1px solid var(--color-line);
+  line-height: 1.2;
+}
 
 .nav-links {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   flex: 1;
   justify-content: center;
 }
-.nav-links--compact { gap: 2px; justify-content: center; }
+.nav-links--compact { gap: 0; justify-content: center; }
 
 .nav-link {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: var(--radius-md);
+  padding: 10px 13px;
   color: var(--color-text-secondary);
   font-size: 14px;
-  transition: all 0.3s var(--ease-soft);
+  letter-spacing: 0.06em;
+  transition: color 0.25s var(--ease-soft);
   white-space: nowrap;
 }
-.nav-link:hover {
-  background: rgba(255, 255, 255, 0.6);
-  color: var(--color-text-primary);
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  bottom: 4px;
+  height: 1px;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s var(--ease-apple);
 }
-.nav-link.is-active {
-  background: rgba(184, 165, 144, 0.15);
-  color: var(--color-accent-dark);
-}
-.nav-link__icon { font-size: 16px; }
+.nav-link:hover { color: var(--color-text-primary); }
+.nav-link:hover::after { transform: scaleX(0.6); }
+.nav-link.is-active { color: var(--color-accent-dark); font-weight: 600; }
+.nav-link.is-active::after { transform: scaleX(1); }
 
-/* 平板紧凑：图标 + 极短标签，避免 7 项塞不下 */
+/* 平板紧凑：字标 + 极短标签 */
 .nav-link--compact {
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   padding: 6px 8px;
-  font-size: 11px;
 }
-.nav-link--compact .nav-link__icon { font-size: 18px; }
-.nav-link__label--compact { font-size: 11px; letter-spacing: 0.05em; }
+.nav-link__label--compact { font-size: 11px; letter-spacing: 0.06em; }
 
 .nav-user {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-shrink: 0;
 }
 
+/* 露水：细边胶囊 + 墨点，不用表情符号 */
 .nav-energy {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--radius-full, 999px);
-  background: rgba(168, 197, 160, 0.15);
-  font-size: 14px;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  font-size: 13px;
   color: var(--color-text-secondary);
+  background: rgba(255, 252, 246, 0.6);
 }
-.nav-energy__icon { font-size: 14px; }
+.nav-energy__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+.nav-energy__word {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--color-text-muted);
+}
+.nav-energy__num {
+  font-family: var(--font-latin);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
 
-/* 通知铃铛 */
+/* 通知：空心圆点计数，不再用彩色铃铛 */
 .nav-bell {
   position: relative;
-  background: rgba(255, 255, 255, 0.5);
-  border: 1px solid rgba(200, 180, 160, 0.25);
   width: 36px;
   height: 36px;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
-  font-size: 16px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.25s var(--ease-soft);
+  color: var(--color-text-secondary);
+  transition: color 0.25s var(--ease-soft), background 0.25s var(--ease-soft);
   flex-shrink: 0;
 }
-.nav-bell:hover {
-  background: rgba(255, 255, 255, 0.85);
-  transform: translateY(-1px);
-}
+.nav-bell:hover { color: var(--color-accent-dark); background: var(--color-accent-soft); }
+.nav-bell__glyph { width: 19px; height: 19px; display: block; }
 .nav-bell__badge {
   position: absolute;
-  top: -2px;
-  right: -2px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
+  top: 0;
+  right: -1px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
   border-radius: 9px;
-  background: #E89A9A;
-  color: #fff;
+  background: var(--color-ink);
+  color: #F7F3E9;
+  font-family: var(--font-latin);
   font-size: 10px;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 6px rgba(232, 154, 154, 0.4);
+  line-height: 17px;
+  text-align: center;
+  border: 1px solid var(--color-bg-primary);
 }
 
 .nav-user__btn {
-  padding: 6px 14px;
-  border-radius: var(--radius-full, 999px);
-  background: rgba(255, 255, 255, 0.5);
+  min-height: 34px;
+  padding: 0 4px;
   color: var(--color-text-muted);
   font-size: 13px;
-  transition: all 0.3s;
+  letter-spacing: 0.08em;
+  transition: color 0.25s;
 }
-.nav-user__btn:hover {
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--color-text-primary);
-}
-.nav-user__btn--compact { padding: 5px 10px; font-size: 12px; }
+.nav-user__btn:hover { color: var(--color-accent-dark); }
+.nav-user__btn--compact { padding: 0 2px; }
 
-/* ════════════════════════════════════════
- * 平板（769-1024px）：紧凑顶部导航
- * ════════════════════════════════════════ */
+.nav-user__login {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  letter-spacing: 0.08em;
+}
+.nav-user__login:hover { color: var(--color-accent-dark); }
+.nav-user__signup {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: #F7F3E9;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  transition: background 0.25s var(--ease-soft);
+}
+.nav-user__signup:hover { background: var(--color-accent-dark); }
+
+.nav-bell:focus-visible,
+.nav-user__btn:focus-visible,
+.nav-user__login:focus-visible,
+.nav-user__signup:focus-visible,
+.nav-link:focus-visible,
+.nav-brand:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+/* ── 平板（769-1024px） ── */
 @media (min-width: 769px) and (max-width: 1024px) {
   .tablet-nav {
     display: block;
     position: sticky;
     top: 0;
     z-index: 50;
-    background: rgba(249, 246, 240, 0.85);
-    backdrop-filter: blur(20px);
+    background: rgba(246, 242, 234, 0.9);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     border-bottom: 1px solid var(--color-border);
   }
+  .tablet-nav .nav-brand__name { font-size: 18px; letter-spacing: 0.2em; }
 }
 
 /* ════════════════════════════════════════
@@ -600,9 +683,9 @@ onBeforeUnmount(() => {
 /* 移动端：减去顶部 topbar（约 48px）+ 底部 tabbar（72px + safe-area） */
 @media (max-width: 768px) {
   .main-content {
-    min-height: calc(100dvh - 48px - 72px - env(safe-area-inset-bottom));
-    padding-top: 48px;       /* 顶部 topbar 占位 */
-    padding-bottom: calc(72px + env(safe-area-inset-bottom));  /* 底部 tabbar 占位 */
+    min-height: calc(100dvh - 52px - 86px - env(safe-area-inset-bottom));
+    padding-top: 52px;       /* 顶部 topbar 占位 */
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));  /* 浮起 tabbar + 间距 */
   }
   /* fullscreen 模式（如全屏阅读页）：不显示 topbar / tabbar，main 占满视口 */
   .main-content--fullscreen {
@@ -611,7 +694,7 @@ onBeforeUnmount(() => {
     padding-bottom: 0;
   }
   .main-content--player:not(.main-content--fullscreen) {
-    padding-bottom: calc(136px + env(safe-area-inset-bottom));
+    padding-bottom: calc(166px + env(safe-area-inset-bottom));
   }
   .mobile-topbar__sound {
     max-width: 148px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -626,7 +709,7 @@ onBeforeUnmount(() => {
 }
 
 /* ════════════════════════════════════════
- * 移动端（≤768px）：顶部精简状态栏 + 底部 Tabbar
+ * 移动端（≤768px）：纸面顶栏 + 浮起的胶囊底栏 + 「更多」手账抽屉
  * ════════════════════════════════════════ */
 @media (max-width: 768px) {
   .mobile-topbar {
@@ -636,99 +719,115 @@ onBeforeUnmount(() => {
     left: 0;
     right: 0;
     z-index: 50;
-    height: 48px;
-    padding: 0 16px;
-    padding-top: env(safe-area-inset-top);  /* iPhone 刘海 / 灵动岛 */
+    height: 52px;
+    padding: 0 18px;
+    padding-top: env(safe-area-inset-top);
     align-items: center;
     justify-content: space-between;
-    background: rgba(249, 246, 240, 0.9);
-    backdrop-filter: blur(16px);
+    background: rgba(246, 242, 234, 0.88);
+    backdrop-filter: blur(16px) saturate(120%);
+    -webkit-backdrop-filter: blur(16px) saturate(120%);
     border-bottom: 1px solid var(--color-border);
   }
   .mobile-topbar__brand {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-family: var(--font-serif);
-    font-size: 16px;
+    gap: 8px;
     color: var(--color-text-primary);
-    letter-spacing: 0.1em;
   }
-  .mobile-topbar__icon { font-size: 18px; }
+  .mobile-topbar__seal {
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    border-radius: 3px;
+    background: var(--color-accent);
+    color: #F7F3E9;
+    font-family: var(--font-serif);
+    font-size: 13px;
+    line-height: 1;
+  }
+  .mobile-topbar__name {
+    font-family: var(--font-serif);
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    line-height: 1;
+  }
   .mobile-topbar__right {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
   }
   .mobile-topbar__energy {
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    border-radius: var(--radius-full, 999px);
-    background: rgba(168, 197, 160, 0.18);
+    gap: 6px;
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+    background: rgba(255, 252, 246, 0.55);
     font-size: 12px;
     color: var(--color-text-secondary);
+    font-family: var(--font-latin);
   }
   .mobile-topbar__bell {
     position: relative;
-    background: rgba(255, 255, 255, 0.5);
-    border: none;
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    color: var(--color-text-secondary);
     border-radius: 50%;
-    font-size: 14px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
   }
   .mobile-topbar__bell-badge {
     position: absolute;
-    top: -1px;
-    right: -1px;
+    top: 0;
+    right: -2px;
     min-width: 15px;
     height: 15px;
-    padding: 0 3px;
     border-radius: 8px;
-    background: #E89A9A;
-    color: #fff;
+    background: var(--color-ink);
+    color: #F7F3E9;
     font-size: 9px;
-    font-weight: 500;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    line-height: 15px;
+    text-align: center;
+    padding: 0 3px;
   }
   .mobile-topbar__logout,
   .mobile-topbar__login {
-    padding: 4px 10px;
-    border-radius: var(--radius-full, 999px);
-    background: rgba(255, 255, 255, 0.5);
-    color: var(--color-text-muted);
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 7px;
+    color: var(--color-text-secondary);
     font-size: 12px;
+    letter-spacing: 0.08em;
   }
+  .mobile-topbar__login { color: var(--color-accent-dark); font-weight: 600; }
 
-  /* 底部 tabbar：4 个固定 + 1 个「更多」 */
+  /* 底部 tabbar：浮起的纸面胶囊 */
   .mobile-tabbar {
     display: flex;
     position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
+    left: 12px;
+    right: 12px;
+    bottom: 10px;
     z-index: 50;
-    background: rgba(249, 246, 240, 0.95);
-    backdrop-filter: blur(20px);
-    border-top: 1px solid var(--color-border);
-    /* iPhone home indicator 避让 */
-    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(255, 252, 246, 0.93);
+    backdrop-filter: blur(20px) saturate(125%);
+    -webkit-backdrop-filter: blur(20px) saturate(125%);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 22px;
+    box-shadow: 0 18px 44px -18px rgba(28, 34, 26, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    padding: 7px 6px calc(7px + env(safe-area-inset-bottom));
     justify-content: space-around;
     align-items: stretch;
-    transition: transform 0.3s var(--ease-soft);
+    gap: 2px;
+    transition: transform 0.3s var(--ease-soft), opacity 0.3s;
   }
-  /* 抽屉打开时 tabbar 略微下沉，让位给抽屉 */
-  .mobile-tabbar--shifted {
-    transform: translateY(8px);
-  }
+  .mobile-tabbar--shifted { transform: translateY(8px); opacity: 0.6; }
 
   .tabbar-item {
     display: flex;
@@ -736,8 +835,9 @@ onBeforeUnmount(() => {
     align-items: center;
     justify-content: center;
     gap: 2px;
-    padding: 6px 8px;
-    border-radius: var(--radius-md);
+    min-height: 48px;
+    padding: 4px 6px;
+    border-radius: 15px;
     color: var(--color-text-muted);
     font-size: 10px;
     transition: all 0.3s var(--ease-soft);
@@ -747,55 +847,67 @@ onBeforeUnmount(() => {
     border: none;
     cursor: pointer;
   }
-  .tabbar-item.is-active {
-    color: var(--color-accent-dark);
-  }
+  .tabbar-item.is-active { color: var(--color-accent-dark); background: var(--color-accent-soft); }
   .tabbar-item__icon {
-    font-size: 20px;
+    font-family: var(--font-serif);
+    font-size: 19px;
+    font-weight: 600;
     line-height: 1;
     transition: transform 0.3s var(--ease-soft);
   }
-  .tabbar-more__icon--rotated {
-    transform: rotate(135deg);
-  }
-  .tabbar-more.is-active {
-    background: rgba(184, 165, 144, 0.15);
-    color: var(--color-accent-dark);
-  }
+  .tabbar-item.is-active .tabbar-item__icon { transform: translateY(-1px); }
+  .tabbar-item__label { font-size: 10px; letter-spacing: 0.08em; }
+  .tabbar-more__icon--rotated { transform: rotate(135deg); }
+  .tabbar-more.is-active { background: var(--color-accent-soft); color: var(--color-accent-dark); }
 
-  /* 「更多」抽屉：从底部滑出，覆盖式 */
+  /* 「更多」抽屉：从底部滑出的手账面板 */
   .mobile-drawer-mask {
     position: fixed;
     inset: 0;
     z-index: 60;
-    background: rgba(61, 51, 39, 0.4);
-    backdrop-filter: blur(4px);
+    background: rgba(29, 36, 28, 0.42);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
     display: flex;
     align-items: flex-end;
   }
   .mobile-drawer {
     width: 100%;
-    background: var(--color-bg-primary);
-    border-radius: 24px 24px 0 0;
-    padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
-    box-shadow: 0 -8px 32px rgba(61, 51, 39, 0.15);
+    max-height: 82dvh;
+    overflow-y: auto;
+    background: var(--surface-paper), var(--color-bg-primary);
+    border-radius: 28px 28px 0 0;
+    padding: 10px 20px calc(24px + env(safe-area-inset-bottom));
+    box-shadow: 0 -20px 60px rgba(20, 28, 20, 0.28);
+  }
+  .mobile-drawer::before {
+    content: "";
+    display: block;
+    width: 34px;
+    height: 3px;
+    border-radius: 3px;
+    margin: 0 auto 14px;
+    background: var(--color-border-strong);
   }
   .mobile-drawer__header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    margin-bottom: 18px;
+  }
+  #mobile-more-title {
     font-family: var(--font-serif);
-    font-size: 16px;
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
     color: var(--color-text-primary);
-    margin-bottom: 16px;
-    letter-spacing: 0.1em;
   }
   .mobile-drawer__close {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.6);
-    color: var(--color-text-muted);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
     font-size: 22px;
     line-height: 1;
     display: grid;
@@ -803,38 +915,62 @@ onBeforeUnmount(() => {
   }
   .mobile-drawer__grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
   }
   .mobile-drawer__item {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 38px 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 12px;
     align-items: center;
-    gap: 8px;
-    padding: 18px 8px;
-    border-radius: var(--radius-lg);
-    background: rgba(255, 255, 255, 0.5);
+    text-align: left;
+    min-height: 76px;
+    padding: 14px;
+    border-radius: var(--radius-md);
+    background: rgba(255, 252, 246, 0.72);
     border: 1px solid var(--color-border);
     color: var(--color-text-secondary);
-    transition: all 0.3s var(--ease-soft);
-    text-decoration: none;
+    transition: border-color 0.25s, background 0.25s;
   }
   .mobile-drawer__item.is-active {
-    background: rgba(184, 165, 144, 0.15);
+    background: var(--color-accent-soft);
+    border-color: var(--color-accent);
     color: var(--color-accent-dark);
   }
   .mobile-drawer__icon {
-    font-size: 30px;
+    grid-row: 1 / span 2;
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--color-border-strong);
+    font-family: var(--font-serif);
+    font-size: 16px;
+    color: var(--color-accent-dark);
+    background: rgba(246, 242, 234, 0.7);
   }
   .mobile-drawer__label {
-    font-size: 13px;
-    letter-spacing: 0.05em;
+    align-self: end;
+    font-family: var(--font-serif);
+    font-size: 15px;
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+  }
+  .mobile-drawer__hint {
+    align-self: start;
+    font-size: 11px;
+    color: var(--color-text-muted);
+    line-height: 1.4;
   }
   .tabbar-item:focus-visible,
   .mobile-topbar__bell:focus-visible,
   .mobile-drawer__close:focus-visible,
-  .mobile-drawer__item:focus-visible {
-    outline: 2px solid var(--color-accent-dark);
+  .mobile-drawer__item:focus-visible,
+  .mobile-topbar__brand:focus-visible,
+  .mobile-topbar__login:focus-visible {
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 }

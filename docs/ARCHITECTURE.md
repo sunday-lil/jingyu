@@ -4,7 +4,7 @@
 
 > 🔒 **改了本文件涉及的代码，必须同步更新**：[HANDOFF §12](HANDOFF.md) / [AGENTS.md](../AGENTS.md) / [DEVELOPMENT §1.8](DEVELOPMENT.md) 列出的对应文档。改代码不改文档 = 改了一半。
 
-> **当前版本：v2.7.2（2026-12-26）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文件只解释当前架构与取舍。
+> **当前版本：v2.7.3（2026-12-26）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文件只解释当前架构与取舍。
 
 ---
 
@@ -104,7 +104,7 @@
 | 构建 | Vite 5 | [frontend/vite.config.js](../frontend/vite.config.js) | dev HMR + build Rollup；dev 监听 :5000（用户入口）；dev proxy /api、/static、/admin、/docs、/openapi.json → FastAPI :5001（详见 [§1.2](#12-开发生产模式切换2026-07-19-v20-加)） |
 | 路由 | Vue Router 4 | [frontend/src/router/index.js](../frontend/src/router/index.js) | 18 个命名页面路由（含首页）+ `/corner` 兼容重定向 + catch-all 404，`meta.requiresAuth` 守卫 |
 | 状态 | Pinia 2 | [frontend/src/stores/user.js](../frontend/src/stores/user.js) / [player.js](../frontend/src/stores/player.js) | User store + Player store；cookie session 不存 token；player 保存串行化快照，唯一 Audio/AudioContext 由 [controller.js](../frontend/src/player/controller.js) 持有 |
-| 样式 | Tailwind CSS 3.4 | [frontend/tailwind.config.js](../frontend/tailwind.config.js) | 治愈系色彩 token（mist/ink/五音色/accent）+ 动画（breathe/float/fade-up） |
+| 样式 | Tailwind CSS 3.4 + scoped CSS | [main.css](../frontend/src/assets/styles/main.css) / [DESIGN.md](../DESIGN.md) | v2.7.3「雾海编辑风」：纸/墨/苔/金 token、系统宋体标题、纸面卡片、统一焦点与 reduced-motion；无新运行时依赖 |
 | 动效 | GSAP 3.12 + @vueuse/motion 2.2 | 各 .vue 视图 | 入场 stagger + 呼吸动效；`prefers-reduced-motion` 自动降级 |
 | 3D | Three.js 0.168 | [frontend/src/components/FlowerField.vue](../frontend/src/components/FlowerField.vue) | 治愈系 3D 花田场景（60 朵花 × 5 瓣 = 300 InstancedMesh），异步加载（详见 [§1.1.5](#115-3d-花田组件-flowerfieldvue2026-07-19-v201-加)） |
 | HTTP | axios 1.7 | [frontend/src/api/index.js](../frontend/src/api/index.js) | `baseURL=/api`，`withCredentials=true`，401 自动跳 `/login` |
@@ -666,6 +666,21 @@ moodCounts computed（从 checkins 统计本月各心情出现次数）
 - 按 `tests/e2e/b_ui_smoke.py` 的回归约束：指南按钮必须全宽（不能因 `<button>` 收缩成内容宽）、展开时 `aria-expanded=true`、行动链接触控高度 ≥44px；琴音页 `.ai-section__inner` 必须在 `.yin-grid` 之后且间距 ≥24px；主动作真实点击会按路由守卫跳登录并携带 `next`，API 失败回退目标必须与文案一致。
 
 **为什么固定这些测试**：首页把按钮从链接换成 `component :is`、把指南标题从 `div` 换成 `button` 后，分别引入过「回退目标与文案不符」「按钮收缩、40px 触控高度不达标」；将 AI 表单从网格前移到后时漏了上间距；首页单曲队列暴露了 B02 队列末尾只改 UI 状态未暂停音频的旧缺陷。这些均已在 v2.7.2 修复并有自动回归。
+
+---
+
+### 1.1.13 雾海编辑风设计系统（v2.7.3）
+
+**定位**：面向“高级感与创新”做的一次视觉系统升级，不改变业务、路由、数据或依赖。完整人类/AI 契约见根目录 [DESIGN.md](../DESIGN.md)。
+
+- **令牌**：[main.css](../frontend/src/assets/styles/main.css) `:root` 定义纸面暖白 `#F6F2EA`、墨色 `#24281F`、青苔墨绿 `#3E5C4B`（深苔 `#2C4537`）、旧金 `#82683A`；Tailwind `mist/ink/accent` 与字体栈同步。旧浅木色 `#B8A590/#8B7B5E` 不再用于正文强调（对比度不足），旧金只做编号/细线，纸面文字对比度实测 ≥ 4.7:1。
+- **字体**：正文系统无衬线；Hero 与章节标题用 `Songti SC / STSong / Noto Serif SC / SimSun` 系统宋体，形成杂志式对比；拉丁编号用 Times/Georgia 斜体。**纯系统字体、零网络请求**。
+- **页面壳**：[AppLayout.vue](../frontend/src/components/AppLayout.vue) 桌面吸顶纸面栏（墨绿“静”方印 + 宋体字标 + 7 文字链接 + `aria-current`），平板紧凑，手机固定顶栏 + 浮动纸面 tabbar + 手账式抽屉；[GlobalPlayer.vue](../frontend/src/components/GlobalPlayer.vue) 升级纸面胶囊 + 苔绿主按钮，手机固定在 tabbar 之上。顶栏/底栏不再使用彩色 emoji，通知铃铛为内联 SVG。
+- **首页**：[HomeView.vue](../frontend/src/views/HomeView.vue) Hero 全幅 3D + 左墨绿大字/右纸面理念卡；三个主动作 = 1 张深墨绿主卡 + 2 张纸面卡；探索目录两列错落（I/II、宋体单字字标、斜体序号）；指南为整体纸面账本。`h1` 唯一，所有装饰性图形 `aria-hidden`。
+- **琴音页**：[MusicListView.vue](../frontend/src/views/music/MusicListView.vue) 页首“以音，安顿此刻。”+ 六张 `router-link.yin-card` 声音地图（顶部编号/五行，右下大字水印，描述/入口）；由 `div@click` 改为真实链接，键盘可 Tab/Enter；AI 纸面小站仍在网格之后（间距 ≥24px）；身心调理深墨横幅。
+- **氛围背景**：[AmbientBackground.vue](../frontend/src/components/AmbientBackground.vue) 粒子/雾色改为苔绿/暖沙/雾青，纸面颗粒 `::after` 留在 `z-index:-1` 背景层内部，不覆盖文字。
+- **可访问性/降级**：`:focus-visible` 全站苔绿描边；`prefers-reduced-motion` 统一缩短动画；触控 ≥44px（底栏 ≥48px）；`color-mix` 前给 `.yin-card` 备 `background-color` 回退。**不引入 React/shadcn/Astryx 运行时**；参考它们的是设计令牌、源码归属和 AI 可读契约的方法。
+- **回归约束**：`b_ui_smoke.py` 新增唯一 H1、主行动卡渐变/圆角、手机播放器不压 tabbar、六张 `.yin-card` 为可聚焦 `a[href]` 且顺序为宫/商/角/徵/羽/西洋；现有 7 smoke、38 pytest、播放区间单测全部保持通过。
 
 ---
 

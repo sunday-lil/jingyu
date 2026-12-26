@@ -34,8 +34,8 @@ const seek = (event) => {
 <template>
   <div v-if="player.current" class="global-player" role="region" aria-label="全站播放器">
     <div v-show="!props.hidden" class="global-player__bar">
-      <button class="global-player__control" :aria-label="player.playing ? '暂停' : '播放'" @click="player.toggle()">
-        {{ player.loading ? '…' : (player.playing ? '⏸' : '▶') }}
+      <button class="global-player__control global-player__control--main" :aria-label="player.playing ? '暂停' : '播放'" @click="player.toggle()">
+        <span aria-hidden="true">{{ player.loading ? '…' : (player.playing ? 'Ⅱ' : '▶') }}</span>
       </button>
       <button class="global-player__info" @click="openTrack">
         <span class="global-player__title">{{ player.current.title }}</span>
@@ -45,10 +45,10 @@ const seek = (event) => {
         <div class="global-player__progress-bar" :style="{ width: (player.progress * 100) + '%' }"></div>
       </div>
       <span class="global-player__time">{{ formatTime(player.currentTime) }} / {{ formatTime(player.duration) }}</span>
-      <button class="global-player__control" aria-label="上一首" @click="player.prev()">⏮</button>
-      <button class="global-player__control" aria-label="下一首" @click="player.next()">⏭</button>
-      <button class="global-player__control" :aria-label="expanded ? '收起播放器控制' : '展开播放器控制'" :aria-expanded="expanded" @click="expanded = !expanded">⚙</button>
-      <button class="global-player__control" aria-label="关闭播放器" @click="player.close()">×</button>
+      <button class="global-player__control global-player__control--skip" aria-label="上一首" @click="player.prev()"><span aria-hidden="true">‹</span></button>
+      <button class="global-player__control global-player__control--skip" aria-label="下一首" @click="player.next()"><span aria-hidden="true">›</span></button>
+      <button class="global-player__control global-player__control--quiet" :aria-label="expanded ? '收起播放器控制' : '展开播放器控制'" :aria-expanded="expanded" @click="expanded = !expanded"><span aria-hidden="true">⋯</span></button>
+      <button class="global-player__control global-player__control--quiet" aria-label="关闭播放器" @click="player.close()"><span aria-hidden="true">×</span></button>
     </div>
     <div v-if="expanded && !props.hidden" class="global-player__panel">
       <div class="global-player__row">
@@ -72,27 +72,117 @@ const seek = (event) => {
 
 <style scoped>
 .global-player {
-  position: fixed; z-index: 70; left: 50%; transform: translateX(-50%);
-  bottom: 16px; width: min(920px, calc(100vw - 24px));
-  background: rgba(249, 246, 240, .96); border: 1px solid var(--color-border);
-  border-radius: 18px; box-shadow: 0 8px 28px rgba(61, 51, 39, .14);
-  padding: 8px 12px; backdrop-filter: blur(16px);
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 18px;
+  width: min(880px, calc(100vw - 24px));
+  background: rgba(255, 252, 246, 0.92);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 26px;
+  box-shadow: 0 24px 60px -26px rgba(20, 28, 20, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  padding: 10px 16px;
+  backdrop-filter: blur(20px) saturate(125%);
+  -webkit-backdrop-filter: blur(20px) saturate(125%);
 }
 .global-player__bar { display: flex; align-items: center; gap: 8px; }
-.global-player__control { min-width: 36px; min-height: 36px; border: none; background: rgba(184,165,144,.14); border-radius: 50%; cursor: pointer; font-size: 16px; }
-.global-player__info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; background: none; border: none; cursor: pointer; text-align: left; }
-.global-player__title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-primary); font-size: 14px; }
-.global-player__status { color: var(--color-text-muted); font-size: 11px; }
-.global-player__progress { width: 90px; height: 4px; background: rgba(184,165,144,.25); border-radius: 4px; cursor: pointer; overflow: hidden; }
-.global-player__progress-bar { height: 100%; background: var(--color-accent-dark); }
-.global-player__time { font-size: 11px; color: var(--color-text-muted); white-space: nowrap; }
-.global-player__panel { border-top: 1px solid var(--color-border); margin-top: 8px; padding-top: 8px; display: grid; gap: 8px; }
-.global-player__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--color-text-muted); }
-.global-player__notice { font-size: 12px; color: var(--color-accent-dark); }
-.global-player__toast { bottom: 76px; }
-@media (max-width: 768px) {
-  .global-player { bottom: calc(72px + env(safe-area-inset-bottom)); width: calc(100vw - 16px); padding: 6px 8px; }
-  .global-player__progress, .global-player__time { display: none; }
-  .global-player__control { min-width: 44px; min-height: 44px; }
+.global-player__control {
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-grid;
+  place-items: center;
+  border: none;
+  background: transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  font-family: var(--font-latin);
+  font-size: 18px;
+  line-height: 1;
+  transition: background 0.25s var(--ease-soft), color 0.25s var(--ease-soft), transform 0.25s var(--ease-soft);
 }
+.global-player__control:hover { background: var(--color-accent-soft); color: var(--color-accent-dark); }
+.global-player__control--main {
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  background: var(--color-accent);
+  color: #F7F3E9;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  box-shadow: 0 8px 18px -10px rgba(28, 56, 40, 0.8);
+}
+.global-player__control--main:hover { background: var(--color-accent-dark); color: #F7F3E9; transform: scale(1.03); }
+.global-player__control--skip { font-size: 26px; font-family: var(--font-latin); padding-bottom: 3px; }
+.global-player__control--quiet { font-size: 19px; color: var(--color-text-muted); }
+.global-player__info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  padding: 2px 8px;
+}
+.global-player__title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.global-player__status { color: var(--color-text-muted); font-size: 10.5px; letter-spacing: 0.08em; }
+.global-player__progress {
+  width: 120px;
+  height: 3px;
+  background: rgba(80, 74, 56, 0.15);
+  border-radius: 4px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.global-player__progress-bar { height: 100%; background: var(--color-accent); transition: width 0.2s linear; }
+.global-player__time {
+  font-family: var(--font-latin);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  padding: 0 4px;
+}
+.global-player__panel {
+  border-top: 1px solid var(--color-border);
+  margin-top: 10px;
+  padding-top: 12px;
+  display: grid;
+  gap: 10px;
+}
+.global-player__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--color-text-muted); }
+.global-player__row .btn { padding: 7px 12px; min-height: 34px; font-size: 12px; }
+.global-player__notice { font-size: 12px; color: var(--color-accent-dark); }
+.global-player__toast { bottom: 88px; }
+@media (max-width: 768px) {
+  .global-player {
+    bottom: calc(90px + env(safe-area-inset-bottom));
+    width: calc(100vw - 20px);
+    padding: 8px 10px;
+    border-radius: 22px;
+  }
+  .global-player__progress,
+  .global-player__time { display: none; }
+  .global-player__control { min-width: 40px; min-height: 40px; }
+  .global-player__control--main { min-width: 44px; min-height: 44px; }
+  .global-player__info { padding: 2px 4px; }
+  .global-player__title { font-size: 14px; }
+  .global-player__toast { bottom: 154px; }
+}
+.global-player__control:focus-visible,
+.global-player__info:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 </style>

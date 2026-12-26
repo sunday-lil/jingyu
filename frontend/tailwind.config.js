@@ -4,18 +4,18 @@ export default {
   theme: {
     extend: {
       colors: {
-        // 治愈系色彩系统（延续原项目视觉语言）
+        // v2.8 雾海编辑风：暖纸 + 墨色 + 青苔墨绿；与 src/assets/styles/main.css 保持同步
         mist: {
-          50: '#FAF8F4',
-          100: '#F9F6F0',
-          200: '#F0EDE5',
-          300: '#E5E0D5',
+          50: '#F8F5EE',
+          100: '#F6F2EA',
+          200: '#EFE9DE',
+          300: '#E5DED0',
         },
         ink: {
-          900: '#3D3327',
-          700: '#5C4F3E',
-          500: '#8B7B5E',
-          400: '#A89B82',
+          900: '#24281F',
+          700: '#4B4D3D',
+          500: '#67624F',
+          400: '#82796A',
           300: '#C5BCA8',
         },
         // 五音色（古琴音疗）
@@ -25,12 +25,12 @@ export default {
         zhi: '#E8A8B8',    // 徵 - 火 - 心
         yu: '#A8B8C5',     // 羽 - 水 - 肾
         // 强调色
-        accent: '#B8A590',
-        accentDark: '#8B7B5E',
+        accent: '#3E5C4B',
+        accentDark: '#2C4537',
       },
       fontFamily: {
-        serif: ['"Noto Serif SC"', '"Source Han Serif SC"', '"STSong"', 'serif'],
-        sans: ['"Noto Sans SC"', '"PingFang SC"', '"Microsoft YaHei"', '-apple-system', 'sans-serif'],
+        serif: ['"Songti SC"', '"STSong"', '"Noto Serif SC"', '"Source Han Serif SC"', '"SimSun"', 'serif'],
+        sans: ['"PingFang SC"', '"Hiragino Sans GB"', '"Microsoft YaHei"', '"Source Han Sans SC"', '-apple-system', 'sans-serif'],
       },
       borderRadius: {
         '4xl': '32px',

@@ -2,7 +2,7 @@
 
 > 改代码前**必读**。这里汇总了当前仍然有效的开发铁律 + 踩坑复现与修法；逐版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
-> **当前版本：v2.7.2（2026-12-26）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
+> **当前版本：v2.7.3（2026-12-26）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
 
 ---
 
@@ -1148,6 +1148,18 @@ curl -b c.txt -X POST http://127.0.0.1:5000/api/ai/healing \
 - **`stopAtEnd` 必须暂停真实 audio**：只设 `playing=false` 会让 UI 显示“已暂停”而 `<audio>` 继续播放。v2.7.2 在 `stopAtEnd()` 里 `audio.pause()`；首页快捷播放产生的单曲队列手动点“下一首”也要验证 `audio.paused === true`。
 - **快捷播放的标签/回退必须与真实状态一致**：先判断 `player.loading`、`current + playing`、`current + paused`，再判断首曲推荐加载/失败；无当前曲且推荐接口失败时跳 `/music`，不跳不可用单音页。按钮禁用条件用 `player.loading || (!player.current && quickTrackLoading)`，避免阻止已有暂停曲目的继续。
 - **验证脚本**：`tests/e2e/b_ui_smoke.py` 覆盖 320/390/768/1440 四宽度，还验证主动作真实点击、指南链接 `next` 查询、全宽标题与 44px 触控、音乐页网格/AI 间距、快捷播放的单曲队列下一首真实暂停、接口失败回退。完整测试用 `python -m pytest -q tests`（38 项）、7 个 `tests/e2e/*.py` smoke 与 `node tests/test_player_intervals.mjs`；不要只跑构建。
+
+---
+
+### 3.22 雾海编辑风视觉改动（v2.7.3 加）
+
+- **先读契约**：改前台 UI 前先看根目录 [DESIGN.md](../DESIGN.md) 与 `main.css` 的 `:root` 令牌；不要临时引入第二套配色/字体/组件库。静屿是 Vue 3，参考 shadcn/Astryx 的只有“源码归项目 + 显式契约 + AI 可读”，**不迁移 React、不引入新运行时依赖**。
+- **配色对比度**：旧的 `#B8A590/#8B7B5E` 只可作为历史色；纸面正文/辅助文字用 `--color-text-primary/secondary/muted`，主强调用青苔墨绿 `--color-accent (#3E5C4B)`；旧金 `#82683A` 只做编号/细线/kicker（对比度 ≥4.7:1）。深墨底文字用 `#F7F3E9/#D8C6A0`。
+- **`color-mix` 必须有回退**：`.yin-card` 的渐变使用 `color-mix(in srgb, var(--card-color) …)`，前面写 `background-color: #F3EFE6`；不支持时仍可读。不要只写一条纯 `color-mix` 背景。
+- **浮层高度联动**：手机顶栏 52px、tabbar 底部浮动 10px/高约 76px；`AppLayout` 预留 `padding-top:52px`、`padding-bottom:92px+safe-area`，有播放器时 166px+safe-area；`GlobalPlayer` 手机 `bottom:90px+safe-area`，必须在 tabbar 上方。改这些数字必须同步跑 `b_ui_smoke.py`（已有播放器与 tabbar 包围盒断言）。
+- **卡片语义**：`.yin-card` 已改为 `router-link`（a[href]），不要再写 `div@click`；首页卡片的装饰字符/编号与图形 `aria-hidden="true"`；动态 `component :is` 仍按 `action.to` 选择 `router-link` / `button`，不要为了样式丢掉真实语义。
+- **背景粒子/纸纹留在 `AmbientBackground`**：纸面颗粒是 `.ambient-bg::after`（父层 `z-index:-1`），不要挂到 `body::before` 的 `z-index:0`，否则乘色颗粒会盖在文字上。
+- **验证**：`cd frontend && npm run build` + `python tests/e2e/b_ui_smoke.py` + `b_player_smoke.py`/`b_player_deep_smoke.py`（改播放器时）；并跑全量 `python -m pytest -q tests`、7 项 smoke、`node tests/test_player_intervals.mjs`。临时布局审计脚本可做多宽度 boundingBox 检查但不得提交。
 
 ---
 

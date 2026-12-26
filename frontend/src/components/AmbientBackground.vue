@@ -44,9 +44,9 @@ const three = shallowRef(null)
 
 // 治愈系配色（与 FlowerField.vue 一致）
 const MIST_COLORS = [
-  'rgba(232, 184, 197, 0.35)',  // 藕粉
-  'rgba(168, 197, 160, 0.30)',  // 青绿
-  'rgba(168, 184, 197, 0.30)',  // 雾蓝
+  'rgba(196, 208, 188, 0.24)',  // 苔绿
+  'rgba(224, 211, 182, 0.24)',  // 暖沙
+  'rgba(176, 195, 194, 0.20)',  // 雾青
 ]
 
 // ─── 鼠标位置（全局共享，Canvas2D 和 Three.js 都用） ───
@@ -85,10 +85,10 @@ const initCanvasDust = () => {
   // 移动端粒子数减半
   const count = mobile ? 24 : 60
   const colors = [
-    [232, 184, 197],  // 藕粉
-    [232, 213, 168],  // 淡黄
-    [168, 197, 160],  // 青绿
-    [168, 184, 197],  // 雾蓝
+    [196, 208, 188],  // 苔绿
+    [224, 211, 182],  // 暖沙
+    [176, 195, 194],  // 雾青
+    [232, 220, 194],  // 纸金
     [250, 246, 242],  // 纯白
   ]
 
@@ -438,7 +438,18 @@ onBeforeUnmount(() => {
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
-  background: linear-gradient(180deg, #FAF8F4 0%, #F9F6F0 50%, #F0EDE5 100%);
+  background: linear-gradient(180deg, #F8F5EE 0%, #F6F2EA 50%, #EDE7DA 100%);
+}
+/* 纸面颗粒：留在背景层内部，永远在正文下方，不降低文字清晰度 */
+.ambient-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background-image: var(--grain);
+  opacity: 0.32;
+  mix-blend-mode: multiply;
+  pointer-events: none;
 }
 
 /* ── 第 1 层：CSS 雾气光斑 ── */
@@ -455,7 +466,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: radial-gradient(circle, var(--mist-color) 0%, transparent 70%);
   filter: blur(40px);
-  opacity: 0.6;
+  opacity: 0.48;
   animation: mistDrift 24s ease-in-out infinite;
 }
 .ambient-bg__mist:nth-child(1) {

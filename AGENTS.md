@@ -1,7 +1,7 @@
 # AGENTS.md — 静屿项目工作规则
 
 > 本文件是给所有接手本项目的 AI / 自动化开发者的**硬性约定**，优先级高于个人习惯。
-> 项目背景见 [README.md](README.md)，完整交接见 [docs/HANDOFF.md](docs/HANDOFF.md)。
+> 项目背景见 [README.md](README.md)，完整交接见 [docs/HANDOFF.md](docs/HANDOFF.md)；改前台 UI 前先读根目录 [DESIGN.md](DESIGN.md)（v2.7.3 视觉契约）。
 
 ## 两条铁律
 

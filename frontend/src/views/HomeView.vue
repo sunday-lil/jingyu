@@ -19,12 +19,23 @@ const player = usePlayerStore()
 
 // 岛上指南手风琴展开状态（v2.5.0：复用共享指南数据，与个人主页一致）
 const guideOpen = ref(null)
+// 此刻问候：给首页一点“有人在这里”的时间感，不伪造数据。
+const dayPart = computed(() => {
+  const h = new Date().getHours()
+  if (h < 5) return '夜深'
+  if (h < 9) return '晨雾'
+  if (h < 12) return '上午'
+  if (h < 14) return '午后'
+  if (h < 18) return '薄暮'
+  if (h < 23) return '入夜'
+  return '夜深'
+})
 
 // 首屏先给三个常见意图；低频功能按用途分组，不把所有入口平铺成同等优先级。
 const quickActions = [
-  { label: '先听一首', desc: '点一下就播放已上线古琴曲', icon: '🎵', command: 'play', tone: 'quick-action--listen' },
-  { label: '写一篇日记', desc: '默认仅自己可见', icon: '📖', to: '/diary/write', tone: 'quick-action--write' },
-  { label: '记下今天心情', desc: '记录一条，不会自动提交', icon: '🗓', to: '/calendar', tone: 'quick-action--mood' },
+  { label: '先听一首', desc: '点一下就播放已上线古琴曲', glyph: '听', index: '01', command: 'play', tone: 'quick-action--listen' },
+  { label: '写一篇日记', desc: '默认仅自己可见', glyph: '记', index: '02', to: '/diary/write', tone: 'quick-action--write' },
+  { label: '记下今天心情', desc: '记录一条，不会自动提交', glyph: '心', index: '03', to: '/calendar', tone: 'quick-action--mood' },
 ]
 const listenActionLabel = computed(() => {
   if (player.loading) return '正在加载曲目…'
@@ -51,39 +62,39 @@ const modules = [
     label: '日记海岸',
     desc: '写下心事，也可以拾瓶或回看私密内容',
     reward: '普通私密、公开漂流瓶与未来信各有清晰去向',
-    icon: '📖', to: '/diary',
-    color: 'linear-gradient(135deg, #A8C5E8 0%, #C5D5E8 100%)',
+    icon: '记', to: '/diary',
+    color: '#E0E9E6',
   },
   {
     label: '情绪日历',
     desc: '记录每天的心情轨迹',
     reward: '按日回看，不把缺失的日子当成低落',
-    icon: '🗓', to: '/calendar',
-    color: 'linear-gradient(135deg, #C5C5E8 0%, #E8D5E8 100%)',
+    icon: '心', to: '/calendar',
+    color: '#EAE3D8',
   },
   {
     label: '身心调理',
     desc: '说说不舒服的地方 · 配一曲、一式与温和好物',
     reward: '古琴 + 八段锦 + 香囊/手串/食疗 · 跟练打卡 +1 露水',
-    icon: '🌿',
+    icon: '养',
     to: '/music/therapy',
-    color: 'linear-gradient(135deg, #B8D8C5 0%, #D8E8C5 100%)',
+    color: '#E1EADF',
   },
   {
     label: '落叶花坊',
     desc: '落叶归根 · 化作春泥换花种',
     reward: '落叶换花种 · 露水换装扮与小动物',
-    icon: '🍂',
+    icon: '坊',
     to: '/shop',
-    color: 'linear-gradient(135deg, #E8C5A8 0%, #D5A875 100%)',
+    color: '#F0E4D3',
   },
   {
     label: '屿上花田',
     desc: '在静屿种下你的花朵',
     reward: '露水浇灌至花开 · 枯花拾取化作落叶',
-    icon: '🌸',
+    icon: '田',
     to: '/garden',
-    color: 'linear-gradient(135deg, #E8B8C5 0%, #F5D5C5 100%)',
+    color: '#EFE1DE',
   },
 ]
 const groupedModules = [
@@ -183,122 +194,153 @@ onMounted(() => {
 
 <template>
   <div class="home">
-    <!-- Hero 区：3D 浮岛雾海 + 静屿名称与理念（v2.5.0：左品牌 / 右理念卡） -->
-    <section class="hero">
-      <HeroScene class="hero__scene" height="520px" />
+    <!-- Hero：3D 浮岛雾海 + 编辑式宋体大字 + 纸面理念卡 -->
+    <section class="hero" aria-labelledby="hero-title">
+      <HeroScene class="hero__scene" height="620px" />
+      <div class="hero__veil" aria-hidden="true"></div>
       <div class="hero__content">
-        <!-- v2.4.2：海浪图标（替代原沙滩🏝️，更贴合"静屿"海意） -->
         <div class="hero__brand">
-          <div class="hero-icon">🌊</div>
-          <p class="hero-verse">"潮声不止，心安自屿。"</p>
-          <h1 class="hero-title">静屿</h1>
+          <div class="hero__eyebrow">
+            <span class="hero-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none">
+                <circle cx="24" cy="24" r="21" stroke="currentColor" stroke-width="1" opacity=".35" />
+                <path d="M7 25c5.2-4.6 10.2-4.6 15.4 0s10.2 4.6 18.6 0M7 32c5.2-4.6 10.2-4.6 15.4 0s10.2 4.6 18.6 0" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
+                <circle cx="18" cy="18" r="2" fill="currentColor" opacity=".75" />
+              </svg>
+            </span>
+            <span class="hero__eyebrow-text">JINGYU <i aria-hidden="true"></i> 心灵港湾</span>
+            <span class="hero__daypart">此刻 · {{ dayPart }}</span>
+          </div>
+          <h1 id="hero-title" class="hero-title"><span>静</span><span>屿</span></h1>
+          <p class="hero-verse">潮声不止，心安自屿。</p>
+          <div class="hero__rule" aria-hidden="true"><i></i><span>EST. 2026 · A QUIET ISLAND</span></div>
         </div>
-        <!-- v2.5.0：心灵港湾理念卡（私密 · 疗愈 · 生长三句） -->
         <div class="hero__intro">
+          <span class="hero__intro-kicker">为心，留一处留白</span>
           <p class="hero__intro-lead">建造一座只属于你的疗愈小岛。</p>
           <p class="hero__intro-body">
             用古琴五音与中医养生，<br>
             把身体和情绪，慢慢安放。
           </p>
+          <div class="hero__intro-meta" aria-hidden="true"><span>五音</span><span>手记</span><span>呼吸</span></div>
         </div>
       </div>
+      <div class="hero__side-note" aria-hidden="true">听风 · 观海 · 见自己</div>
       <button
         type="button"
         class="hero__scroll-hint"
         aria-label="查看常用入口"
         @click="scrollToModules"
       >
-        <span>向下，找到常用入口</span>
-        <span class="hero__scroll-arrow">↓</span>
+        <span>向下散步</span>
+        <span class="hero__scroll-arrow" aria-hidden="true">↓</span>
       </button>
     </section>
 
-    <!-- 高频入口：首屏后紧接三个主任务，减少“先进模块再找动作” -->
+    <!-- 高频入口：首屏后紧接三个主任务 -->
     <section class="quick-section" aria-labelledby="quick-title">
-      <div class="quick-section__heading">
-        <div>
+      <header class="section-heading">
+        <div class="section-heading__copy">
+          <span class="kicker">01 / Begin</span>
           <h2 id="quick-title" class="section-title">现在想做什么？</h2>
-          <p class="section-subtitle">常用的三件事，直接开始</p>
+          <p class="section-subtitle">常用的三件事，直接开始；不必先想清楚该去哪里。</p>
         </div>
-        <router-link to="/profile" class="quiet-link">查看我的岛屿 →</router-link>
-      </div>
+        <router-link to="/profile" class="quiet-link">我的岛屿 <span aria-hidden="true">↗</span></router-link>
+      </header>
       <div class="quick-grid">
         <component
           v-for="action in quickActions"
           :key="action.label"
           :is="action.to ? 'router-link' : 'button'"
           :to="action.to"
-          type="button"
-          class="quick-action card"
+          :type="action.to ? undefined : 'button'"
+          class="quick-action"
           :class="action.tone"
           :disabled="action.command === 'play' && listenDisabled"
           @click="action.command === 'play' ? playQuickTrack() : undefined"
         >
-          <span class="quick-action__icon" aria-hidden="true">{{ action.icon }}</span>
+          <span class="quick-action__index" aria-hidden="true">{{ action.index }}</span>
+          <span class="quick-action__glyph" aria-hidden="true">{{ action.glyph }}</span>
           <span class="quick-action__copy">
             <span class="quick-action__label">{{ action.command === 'play' ? listenActionLabel : action.label }}</span>
             <span class="quick-action__desc">{{ action.command === 'play' ? listenActionDesc : action.desc }}</span>
           </span>
-          <span class="quick-action__arrow" aria-hidden="true">→</span>
+          <span class="quick-action__arrow" aria-hidden="true">↗</span>
         </component>
       </div>
     </section>
 
-    <!-- 探索入口分组：不再把七个目的地做成同等重量的大卡 -->
+    <!-- 探索入口：按目的分组的编辑目录，不再是等权大卡 -->
     <section class="module-section" aria-labelledby="explore-title">
-      <div class="module-section__heading">
-        <div>
+      <header class="section-heading">
+        <div class="section-heading__copy">
+          <span class="kicker">02 / Explore</span>
           <h2 id="explore-title" class="section-title">继续探索</h2>
-          <p class="section-subtitle">按此刻需要选择，不必记住入口藏在哪里</p>
+          <p class="section-subtitle">按此刻需要选择，不急着一次走完。</p>
         </div>
         <span class="module-section__aside">日记海岸内可进入拾瓶、未来信和回收站</span>
-      </div>
+      </header>
       <div class="module-groups">
-        <section v-for="group in groupedModules" :key="group.title" class="module-group" :aria-label="group.title">
+        <section
+          v-for="(group, gi) in groupedModules"
+          :key="group.title"
+          class="module-group"
+          :class="`module-group--${gi + 1}`"
+          :aria-label="group.title"
+        >
           <div class="module-group__heading">
+            <span class="module-group__roman" aria-hidden="true">{{ gi === 0 ? 'I' : 'II' }}</span>
             <h3>{{ group.title }}</h3>
             <span>{{ group.hint }}</span>
           </div>
           <div class="module-grid">
             <router-link
-              v-for="m in group.items"
+              v-for="(m, idx) in group.items"
               :key="m.label"
               :to="m.to"
               class="module-card"
               @mousemove="onModuleCardMove"
               @mouseleave="onModuleCardLeave"
             >
-              <div class="module-card__icon" :style="{ background: m.color }">{{ m.icon }}</div>
-              <div class="module-card__body">
-                <div class="module-card__title">{{ m.label }}</div>
-                <div class="module-card__desc">{{ m.desc }}</div>
-                <div class="module-card__reward">✦ {{ m.reward }}</div>
-              </div>
-              <div class="module-card__arrow">→</div>
+              <span class="module-card__glyph" :style="{ background: m.color }" aria-hidden="true">{{ m.icon }}</span>
+              <span class="module-card__body">
+                <span class="module-card__title">{{ m.label }}</span>
+                <span class="module-card__desc">{{ m.desc }}</span>
+                <span class="module-card__reward"><i aria-hidden="true"></i>{{ m.reward }}</span>
+              </span>
+              <span class="module-card__num" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+              <span class="module-card__arrow" aria-hidden="true">↗</span>
             </router-link>
           </div>
         </section>
       </div>
     </section>
 
-    <!-- v2.5.0：岛上指南（复用个人主页的静屿使用指南数据，手风琴折叠） -->
-    <section class="guide-section">
-      <h2 class="section-title">岛上指南</h2>
-      <p class="section-subtitle">每个去处怎么玩 · 一目了然</p>
+    <!-- 岛上指南：一册纸面手账，展开后给具体去向 -->
+    <section class="guide-section" aria-labelledby="guide-title">
+      <header class="section-heading">
+        <div class="section-heading__copy">
+          <span class="kicker">03 / Field Notes</span>
+          <h2 id="guide-title" class="section-title">岛上指南</h2>
+          <p class="section-subtitle">每个去处怎么玩，展开就是一页手账。</p>
+        </div>
+      </header>
       <div class="guide-list">
-        <div v-for="(s, i) in GUIDE_SECTIONS" :key="i" class="guide-card card">
+        <div v-for="(s, i) in GUIDE_SECTIONS" :key="i" class="guide-card">
           <button
             class="guide-card__head"
             type="button"
             :aria-expanded="guideOpen === i"
             @click="guideOpen = guideOpen === i ? null : i"
           >
-            <span class="guide-card__icon">{{ s.icon }}</span>
+            <span class="guide-card__index" aria-hidden="true">{{ String(i + 1).padStart(2, '0') }}</span>
             <span class="guide-card__body">
               <span class="guide-card__title">{{ s.title }}</span>
               <span class="guide-card__desc">{{ s.desc }}</span>
             </span>
-            <span class="guide-card__arrow" :class="{ 'guide-card__arrow--open': guideOpen === i }">›</span>
+            <span class="guide-card__arrow" :class="{ 'guide-card__arrow--open': guideOpen === i }" aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 6l4.5 4.5L12.5 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </span>
           </button>
           <transition name="guide-expand">
             <div v-if="guideOpen === i" class="guide-card__details">
@@ -314,8 +356,9 @@ onMounted(() => {
       </div>
     </section>
 
-    <!-- 未登录引导 -->
-    <section v-if="!userStore.isLoggedIn" class="guest-cta card">
+    <!-- 未登录引导：深墨绿收束横幅 -->
+    <section v-if="!userStore.isLoggedIn" class="guest-cta">
+      <span class="guest-cta__kicker">YOUR ISLAND AWAITS</span>
       <h3 class="guest-cta__title">第一次来静屿？</h3>
       <p class="guest-cta__desc">注册一个只属于你的小岛空间</p>
       <div class="guest-cta__btns">
@@ -327,22 +370,31 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* ═══════════════════════════════════════════════════════
+   静屿 · 雾海编辑风（v2.8）
+   纸面暖白 / 墨色 / 青苔墨绿 / 旧金点缀；大字、细线、留白。
+   不再使用大面积毛玻璃与彩色圆形 emoji。
+   ═══════════════════════════════════════════════════════ */
 .home {
-  max-width: 1100px;
+  position: relative;
+  z-index: 1;
+  max-width: 1240px;
   margin: 0 auto;
+  padding: 22px 32px 100px;
 }
 
-/* Hero：3D 场景 + 文字叠加 */
+/* ── Hero ─────────────────────────────────────────────── */
 .hero {
   position: relative;
-  min-height: 520px;
+  min-height: 610px;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 16px 0 0;
-  border-radius: var(--radius-xl, 32px);
+  align-items: stretch;
+  margin: 0;
+  border-radius: 28px;
   overflow: hidden;
-  box-shadow: var(--shadow-lg, 0 12px 40px rgba(139, 123, 94, 0.15));
+  background: #E9E6DB;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 46px 90px -55px rgba(36, 40, 31, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 .hero__scene {
   position: absolute;
@@ -351,550 +403,888 @@ onMounted(() => {
   height: 100%;
   z-index: 1;
 }
-/* HeroScene 组件自身是 position: relative（可独立使用），
-   在首页必须作为整块 hero 的绝对定位背景，否则会变成 flex 子项把文案挤成三列。
-   用 :deep 提高优先级，覆盖子组件 scoped 的 .hero-scene 规则与内联高度。 */
 .hero :deep(.hero-scene) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100% !important;
   z-index: 1;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.hero__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(246, 242, 234, 0.97) 0%, rgba(246, 242, 234, 0.86) 27%, rgba(246, 242, 234, 0.34) 58%, rgba(246, 242, 234, 0) 82%),
+    linear-gradient(0deg, rgba(28, 36, 26, 0.22) 0%, rgba(28, 36, 26, 0) 32%);
 }
 .hero__content {
   position: relative;
   z-index: 2;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 350px;
   align-items: center;
-  justify-content: space-between;
-  gap: 56px;
+  gap: 40px;
   width: 100%;
-  padding: 60px 96px;
-  /* 让空白区域可以拖动/点击背后的 3D 浮岛，只有文案卡本身拦截指针 */
+  padding: 54px 60px 78px;
   pointer-events: none;
 }
 .hero__brand,
-.hero__intro {
-  pointer-events: auto;
-}
-/* 左侧品牌（🌊 + slogan + 大字），保留原文字投影保证雾海上可读 */
-.hero__brand {
-  text-align: center;
-  text-shadow: 0 2px 12px rgba(249, 246, 240, 0.6),
-               0 0 32px rgba(249, 246, 240, 0.4);
-}
-/* v2.5.0：右侧理念卡（毛玻璃半透明，心灵港湾定位 + 信任点） */
-.hero__intro {
-  max-width: 320px;
-  padding: 26px 28px;
-  border-radius: var(--radius-lg, 20px);
-  background: rgba(249, 246, 240, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow: 0 8px 32px rgba(139, 123, 94, 0.12);
-  text-align: left;
-}
-.hero__intro-lead {
-  font-family: var(--font-serif);
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  letter-spacing: 0.08em;
-  margin: 0 0 12px;
-}
-.hero__intro-body {
-  font-size: 13.5px;
-  line-height: 2;
-  color: var(--color-text-secondary);
-  margin: 0;
+.hero__intro { pointer-events: auto; }
+
+.hero__eyebrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 34px;
 }
 .hero-icon {
-  font-size: 56px;
-  display: inline-block;
-  margin-bottom: 16px;
-  filter: drop-shadow(0 4px 12px rgba(168, 197, 232, 0.5));
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-accent);
+  flex-shrink: 0;
 }
-.hero-verse {
-  font-family: var(--font-serif);
-  font-size: 15px;
+.hero-icon svg { width: 44px; height: 44px; display: block; }
+.hero__eyebrow-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
   color: var(--color-text-secondary);
-  font-style: italic;
-  margin-bottom: 16px;
-  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hero__eyebrow-text i { width: 22px; height: 1px; background: var(--color-gold); display: inline-block; }
+.hero__daypart {
+  padding-left: 14px;
+  border-left: 1px solid var(--color-border-strong);
+  font-family: var(--font-serif);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--color-accent-dark);
+  white-space: nowrap;
 }
 .hero-title {
-  font-family: var(--font-serif);
-  font-size: clamp(48px, 8vw, 80px);
-  font-weight: 400;
-  letter-spacing: 0.2em;
-  color: var(--color-text-primary);
   margin: 0;
-}
-
-/* 向下滚动提示（可点击） */
-.hero__scroll-hint {
-  position: absolute;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 3;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 16px;
-  border: none;
-  background: transparent;
+  align-items: baseline;
+  gap: 0.04em;
   font-family: var(--font-serif);
-  font-size: 12px;
-  color: var(--color-text-muted);
-  letter-spacing: 0.15em;
-  cursor: pointer;
-  animation: scrollHint 2.4s ease-in-out infinite;
-  transition: color 0.3s var(--ease-apple), opacity 0.3s var(--ease-apple);
-}
-.hero__scroll-hint:hover {
-  color: var(--color-accent-dark);
-  opacity: 1;
-}
-.hero__scroll-arrow {
-  font-size: 14px;
-}
-@keyframes scrollHint {
-  0%, 100% { transform: translateX(-50%) translateY(0); opacity: 0.55; }
-  50% { transform: translateX(-50%) translateY(4px); opacity: 0.85; }
-}
-
-/* Section 通用 */
-.section-title {
-  font-family: var(--font-serif);
-  font-size: 24px;
-  font-weight: 400;
-  letter-spacing: 0.15em;
+  font-size: clamp(88px, 11.6vw, 150px);
+  font-weight: 500;
+  line-height: 0.96;
+  letter-spacing: 0.06em;
   color: var(--color-text-primary);
-  text-align: center;
-  margin: 0 0 8px;
 }
-.section-subtitle {
-  text-align: center;
-  font-size: 13px;
-  color: var(--color-text-muted);
-  margin-bottom: 32px;
-  letter-spacing: 0.1em;
-}
-
-/* 先给意图动作，后给分组目录；避免同时出现两套同权入口。 */
-.quick-section { margin: 22px 0 52px; }
-.quick-section__heading,
-.module-section__heading { display:flex; justify-content:space-between; align-items:end; gap:16px; }
-.quick-section__heading .section-title,
-.module-section__heading .section-title { text-align:left; }
-.quick-section__heading .section-subtitle,
-.module-section__heading .section-subtitle { text-align:left; margin-bottom:18px; }
-.module-section__aside { color:var(--color-text-muted); font-size:12px; max-width:260px; text-align:right; line-height:1.5; padding-bottom:18px; }
-.quiet-link { color:var(--color-accent-dark); font-size:13px; white-space:nowrap; padding:9px 0; }
-.quick-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
-.quick-action { display:flex; align-items:center; gap:14px; padding:20px; min-height:96px; text-decoration:none; transition:transform .2s var(--ease-apple), box-shadow .2s var(--ease-apple); }
-.quick-action:hover { transform:translateY(-2px); box-shadow:var(--shadow-md); }
-.quick-action:disabled { cursor:wait; opacity:.72; }
-.quick-action__icon { width:44px; height:44px; flex:0 0 44px; display:grid; place-items:center; border-radius:14px; background:rgba(184,165,144,.15); font-size:23px; }
-.quick-action__copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:4px; }
-.quick-action__label { color:var(--color-text-primary); font-family:var(--font-serif); font-size:16px; font-weight:600; }
-.quick-action__desc { color:var(--color-text-muted); font-size:12px; line-height:1.45; }
-.quick-action__arrow { color:var(--color-accent-dark); font-size:17px; }
-.quick-action--listen .quick-action__icon { background:linear-gradient(135deg,#E8D5A8,#D4C18A); }
-.quick-action--write .quick-action__icon { background:linear-gradient(135deg,#A8C5E8,#C5D5E8); }
-.quick-action--mood .quick-action__icon { background:linear-gradient(135deg,#C5C5E8,#E8D5E8); }
-
-/* 按“照顾此刻 / 照料这座岛”分组，入口仍可直接到达。 */
-.module-section { margin:0 0 52px; }
-.module-groups { display:grid; gap:28px; }
-.module-group__heading { display:flex; align-items:baseline; gap:12px; margin:0 0 12px; }
-.module-group__heading h3 { margin:0; font-family:var(--font-serif); font-size:16px; font-weight:600; color:var(--color-text-primary); }
-.module-group__heading span { font-size:12px; color:var(--color-text-muted); }
-.quick-action:focus-visible,.quiet-link:focus-visible { outline:2px solid var(--color-accent-dark); outline-offset:3px; }
-.module-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 20px;
-}
-.module-card {
+.hero-title span:last-child { color: var(--color-accent); }
+.hero-verse {
   display: flex;
   align-items: center;
   gap: 16px;
+  margin: 30px 0 0;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  color: var(--color-text-secondary);
+}
+.hero-verse::before {
+  content: "";
+  width: 38px;
+  height: 1px;
+  background: var(--color-gold);
+  flex-shrink: 0;
+}
+.hero__rule {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 340px;
+  margin-top: 34px;
+}
+.hero__rule i { flex: 1; height: 1px; background: var(--color-border-strong); }
+.hero__rule span {
+  font-family: var(--font-latin);
+  font-size: 9.5px;
+  letter-spacing: 0.28em;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* 右侧纸面理念卡 */
+.hero__intro {
+  align-self: end;
+  max-width: 350px;
+  margin-bottom: 26px;
+  padding: 28px 28px 22px 30px;
+  background: rgba(255, 252, 246, 0.84);
+  backdrop-filter: blur(16px) saturate(115%);
+  -webkit-backdrop-filter: blur(16px) saturate(115%);
+  border: 1px solid rgba(255, 252, 246, 0.95);
+  border-radius: 4px;
+  box-shadow: 0 30px 60px -34px rgba(28, 36, 26, 0.55);
+  position: relative;
+}
+.hero__intro::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 26px;
+  bottom: 26px;
+  width: 2px;
+  background: var(--color-gold);
+  opacity: 0.75;
+}
+.hero__intro-kicker {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  color: var(--color-accent-dark);
+}
+.hero__intro-lead {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: 0.04em;
+  color: var(--color-text-primary);
+  margin: 0 0 14px;
+}
+.hero__intro-body {
+  font-size: 13px;
+  line-height: 2;
+  color: var(--color-text-secondary);
+  margin: 0 0 20px;
+}
+.hero__intro-meta {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+  font-family: var(--font-serif);
+  font-size: 11.5px;
+  letter-spacing: 0.24em;
+  color: var(--color-text-muted);
+}
+.hero__intro-meta span { display: inline-flex; align-items: center; gap: 18px; }
+.hero__intro-meta span + span::before {
+  content: "·";
+  color: var(--color-gold);
+  letter-spacing: 0;
+}
+.hero__side-note {
+  position: absolute;
+  right: 24px;
+  top: 30px;
+  z-index: 2;
+  writing-mode: vertical-rl;
+  font-family: var(--font-serif);
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  color: rgba(36, 40, 31, 0.5);
+  pointer-events: none;
+}
+.hero__scroll-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 8px 6px 16px;
+  border: 1px solid rgba(255, 252, 246, 0.65);
+  border-radius: 999px;
+  background: rgba(255, 252, 246, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-family: var(--font-serif);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--color-text-secondary);
+  transition: background 0.3s var(--ease-soft), border-color 0.3s;
+}
+.hero__scroll-hint:hover {
+  background: rgba(255, 252, 246, 0.82);
+  border-color: var(--color-border-strong);
+  color: var(--color-accent-dark);
+}
+.hero__scroll-arrow {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(36, 40, 31, 0.08);
+  font-size: 13px;
+  animation: scrollNudge 2.4s ease-in-out infinite;
+}
+@keyframes scrollNudge {
+  0%, 100% { transform: translateY(0); opacity: 0.7; }
+  50% { transform: translateY(3px); opacity: 1; }
+}
+
+/* ── 通用章节标题 ───────────────────────────────────── */
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  padding-bottom: 24px;
+  margin-bottom: 30px;
+  border-bottom: 1px solid var(--color-border-strong);
+}
+.section-heading__copy { min-width: 0; }
+.section-heading .kicker { margin-bottom: 14px; }
+.section-title {
+  font-family: var(--font-serif);
+  font-size: clamp(30px, 3vw, 42px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  color: var(--color-text-primary);
+  text-align: left;
+  margin: 0 0 10px;
+}
+.section-subtitle {
+  text-align: left;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  margin: 0;
+  letter-spacing: 0.06em;
+  line-height: 1.7;
+}
+
+/* ── 01 高频入口 ────────────────────────────────────── */
+.quick-section { margin: 76px 0 86px; }
+.quiet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 2px 0 18px;
+  color: var(--color-accent-dark);
+  font-family: var(--font-serif);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  transition: color 0.25s var(--ease-soft);
+}
+.quiet-link span { transition: transform 0.3s var(--ease-apple); }
+.quiet-link:hover { color: var(--color-accent); }
+.quiet-link:hover span { transform: translate(2px, -2px); }
+.quick-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 16px;
+}
+.quick-action {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 148px;
+  padding: 24px;
+  text-align: left;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: rgba(255, 252, 246, 0.7);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text-primary);
+  isolation: isolate;
+  transition: transform 0.4s var(--ease-apple), box-shadow 0.4s var(--ease-apple), border-color 0.3s, background 0.3s;
+}
+.quick-action:hover {
+  transform: translateY(-3px);
+  border-color: var(--color-accent-ring);
+  background: var(--color-bg-card-hover);
+  box-shadow: var(--shadow-md);
+}
+.quick-action:disabled { cursor: wait; opacity: 0.72; transform: none; }
+.quick-action__index {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  font-family: var(--font-latin);
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--color-gold);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.quick-action__glyph {
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--color-border-strong);
+  background: rgba(246, 242, 234, 0.55);
+  font-family: var(--font-serif);
+  font-size: 27px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--color-accent-dark);
+}
+.quick-action__copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 7px; padding-right: 4px; }
+.quick-action__label {
+  color: var(--color-text-primary);
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+}
+.quick-action__desc {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.65;
+  letter-spacing: 0.02em;
+}
+.quick-action__arrow {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  color: var(--color-accent-dark);
+  font-size: 16px;
+  line-height: 1;
+  transition: transform 0.35s var(--ease-apple), background 0.25s, color 0.25s, border-color 0.25s;
+}
+.quick-action:hover .quick-action__arrow {
+  transform: translate(2px, -2px);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #F7F3E9;
+}
+
+/* 第一张：墨绿主行动卡 + 潮汐同心圆 */
+.quick-action--listen {
+  background: linear-gradient(135deg, #1D241C 0%, #243228 62%, #2D4134 100%);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #F7F3E9;
+  box-shadow: 0 34px 64px -36px rgba(20, 30, 22, 0.85);
+}
+.quick-action--listen::before {
+  content: "";
+  position: absolute;
+  right: -64px;
+  top: -82px;
+  width: 250px;
+  height: 250px;
+  border-radius: 50%;
+  border: 1px solid rgba(216, 198, 160, 0.24);
+  box-shadow: 0 0 0 26px rgba(216, 198, 160, 0.055), 0 0 0 52px rgba(216, 198, 160, 0.04), 0 0 0 78px rgba(216, 198, 160, 0.028);
+  pointer-events: none;
+  z-index: -1;
+}
+.quick-action--listen:hover {
+  background: linear-gradient(135deg, #1B231B 0%, #26392D 62%, #344A3B 100%);
+  border-color: rgba(216, 198, 160, 0.35);
+  box-shadow: 0 42px 74px -34px rgba(20, 30, 22, 0.9);
+}
+.quick-action--listen .quick-action__glyph {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(216, 198, 160, 0.36);
+  color: #EBDAB8;
+}
+.quick-action--listen .quick-action__index { color: #D8C6A0; opacity: 0.65; }
+.quick-action--listen .quick-action__label { color: #FAF6EC; }
+.quick-action--listen .quick-action__desc { color: rgba(247, 243, 233, 0.66); }
+.quick-action--listen .quick-action__arrow { color: #F7F3E9; border-color: rgba(247, 243, 233, 0.34); }
+.quick-action--listen:hover .quick-action__arrow { background: #F7F3E9; border-color: #F7F3E9; color: #1D241C; }
+.quick-action:focus-visible,
+.quiet-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+
+/* ── 02 探索目录 ────────────────────────────────────── */
+.module-section { margin: 0 0 96px; }
+.module-section__aside {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  max-width: 250px;
+  text-align: right;
+  line-height: 1.75;
+  padding-bottom: 4px;
+  flex-shrink: 0;
+}
+.module-groups {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  gap: 52px;
+  align-items: start;
+}
+.module-group--2 {
+  padding-left: 44px;
+  border-left: 1px solid var(--color-border);
+  margin-top: 44px;
+}
+.module-group__heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 18px;
+}
+.module-group__roman {
+  font-family: var(--font-latin);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--color-gold);
+  min-width: 18px;
+}
+.module-group__heading h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--color-text-primary);
+}
+.module-group__heading > span:last-child {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  letter-spacing: 0.04em;
+  margin-left: 2px;
+}
+.module-grid { display: grid; gap: 14px; }
+.module-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 124px;
   padding: 22px 24px;
   text-align: left;
-  transition: transform 0.4s var(--ease-apple), box-shadow 0.4s var(--ease-apple);
-  background: var(--color-bg-card);
+  background: rgba(255, 252, 246, 0.64);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: 14px;
+  overflow: hidden;
+  transition: transform 0.4s var(--ease-apple), border-color 0.3s, background 0.3s, box-shadow 0.4s var(--ease-apple);
   transform-style: preserve-3d;
   will-change: transform;
 }
 .module-card:hover {
+  background: var(--color-bg-card-hover);
+  border-color: var(--color-accent-ring);
   box-shadow: var(--shadow-md);
   color: var(--color-text-primary);
 }
-.module-card__icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
+.module-card__glyph {
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
   display: grid;
   place-items: center;
-  font-size: 28px;
-  flex-shrink: 0;
+  border-radius: 14px;
+  border: 1px solid rgba(80, 74, 56, 0.12);
+  font-family: var(--font-serif);
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--color-accent-dark);
   transform: translateZ(12px);
 }
-.module-card__body {
-  flex: 1;
-  min-width: 0;
-  transform: translateZ(6px);
-}
+.module-card__body { flex: 1; min-width: 0; transform: translateZ(6px); padding-right: 20px; }
 .module-card__title {
+  display: block;
   font-family: var(--font-serif);
   font-size: 19px;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  margin-bottom: 4px;
+  letter-spacing: 0.09em;
+  margin-bottom: 5px;
+  color: var(--color-text-primary);
 }
 .module-card__desc {
+  display: block;
   font-size: 12.5px;
-  color: var(--color-text-muted);
-  line-height: 1.5;
+  color: var(--color-text-secondary);
+  line-height: 1.65;
+  margin-bottom: 9px;
+  max-width: 36ch;
 }
-/* v2.5.0：「怎么玩」奖励行 */
 .module-card__reward {
-  margin-top: 6px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   font-size: 11px;
   color: var(--color-text-muted);
-  opacity: 0.85;
-  line-height: 1.5;
-  letter-spacing: 0.02em;
+  opacity: 0.92;
+  line-height: 1.55;
+  letter-spacing: 0.015em;
 }
-.module-card:hover .module-card__reward {
-  color: var(--color-accent-dark);
-  opacity: 1;
+.module-card__reward i {
+  width: 4px;
+  height: 4px;
+  flex: 0 0 4px;
+  margin-top: 0.58em;
+  border-radius: 50%;
+  background: var(--color-gold);
+}
+.module-card:hover .module-card__reward { color: var(--color-accent-dark); opacity: 1; }
+.module-card__num {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  font-family: var(--font-latin);
+  font-style: italic;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--color-gold);
+  opacity: 0.65;
+  pointer-events: none;
+  transform: translateZ(4px);
 }
 .module-card__arrow {
-  color: var(--color-text-muted);
-  font-size: 18px;
-  flex-shrink: 0;
-  transition: transform 0.3s var(--ease-apple);
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  color: var(--color-accent-dark);
+  font-size: 14px;
+  line-height: 1;
+  transition: transform 0.3s var(--ease-apple), background 0.25s, color 0.25s, border-color 0.25s;
   transform: translateZ(8px);
 }
 .module-card:hover .module-card__arrow {
-  transform: translateX(4px) translateZ(8px);
-  color: var(--color-accent-dark);
+  transform: translate(2px, -2px) translateZ(8px);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #F7F3E9;
 }
+.module-card:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 
-/* 未登录引导 */
-.guest-cta {
-  text-align: center;
-  padding: 40px 28px;
-  margin: 60px 0;
-}
-.guest-cta__title {
-  font-family: var(--font-serif);
-  font-size: 22px;
-  font-weight: 400;
-  margin: 0 0 8px;
-  letter-spacing: 0.1em;
-}
-.guest-cta__desc {
-  color: var(--color-text-muted);
-  margin: 0 0 24px;
-}
-.guest-cta__btns {
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-}
-
-/* ── 岛上指南（v2.5.0：与个人主页同款手风琴）── */
-.guide-section {
-  margin: 60px 0 0;
-}
+/* ── 03 岛上指南 ────────────────────────────────────── */
+.guide-section { margin: 0 0 84px; }
 .guide-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-width: 760px;
-  margin: 0 auto;
+  max-width: 960px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 18px;
+  background: rgba(255, 252, 246, 0.66);
+  overflow: hidden;
+  box-shadow: 0 26px 60px -44px rgba(36, 40, 31, 0.42);
 }
 .guide-card {
-  padding: 0;
-  overflow: hidden;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  box-shadow: none;
 }
+.guide-card:last-child { border-bottom: 0; }
 .guide-card__head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 18px;
   width: 100%;
-  padding: 16px 20px;
+  min-height: 78px;
+  padding: 18px 24px;
   text-align: left;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 0.25s var(--ease-soft);
 }
-.guide-card__head:hover {
-  background: rgba(184, 165, 144, 0.06);
+.guide-card__head:hover { background: rgba(62, 92, 75, 0.04); }
+.guide-card__index {
+  width: 28px;
+  flex: 0 0 28px;
+  font-family: var(--font-latin);
+  font-style: italic;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: var(--color-gold);
 }
-.guide-card__icon {
-  font-size: 28px;
-  flex-shrink: 0;
-}
-.guide-card__body {
-  flex: 1;
-  min-width: 0;
-}
+.guide-card__body { flex: 1; min-width: 0; }
 .guide-card__title {
   display: block;
-  font-family: var(--font-serif, serif);
-  font-size: 15px;
+  font-family: var(--font-serif);
+  font-size: 17px;
   font-weight: 500;
   color: var(--color-text-primary);
-  margin-bottom: 2px;
-  letter-spacing: 0.05em;
+  margin-bottom: 3px;
+  letter-spacing: 0.08em;
 }
 .guide-card__desc {
   display: block;
   font-size: 12px;
   color: var(--color-text-muted);
-  line-height: 1.5;
+  line-height: 1.65;
+  max-width: 62ch;
 }
 .guide-card__arrow {
-  font-size: 20px;
-  color: var(--color-text-muted);
-  transition: transform 0.3s var(--ease-soft, ease);
-  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  color: var(--color-text-secondary);
+  transition: transform 0.35s var(--ease-apple), background 0.25s, color 0.25s, border-color 0.25s;
 }
+.guide-card__arrow svg { width: 15px; height: 15px; display: block; }
 .guide-card__arrow--open {
-  transform: rotate(90deg);
+  transform: rotate(180deg);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #F7F3E9;
 }
 .guide-card__details {
-  padding: 0 20px 18px 62px;
+  padding: 0 24px 24px 70px;
 }
-.guide-card__actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
-.guide-card__action { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:9px 13px; border:1px solid var(--color-border); border-radius:999px; background:rgba(255,255,255,.58); color:var(--color-accent-dark); font-size:12px; text-decoration:none; }
-.guide-card__action span { color:var(--color-text-muted); }
-.guide-card__head:focus-visible,.guide-card__action:focus-visible { outline:2px solid var(--color-accent-dark); outline-offset:3px; }
 .guide-card__detail {
-  font-size: 12.5px;
-  line-height: 1.8;
+  font-size: 13px;
+  line-height: 1.9;
   color: var(--color-text-secondary);
-  margin: 0 0 4px;
+  margin: 0 0 5px;
   position: relative;
-  padding-left: 14px;
+  padding-left: 16px;
 }
 .guide-card__detail::before {
-  content: '·';
+  content: "";
   position: absolute;
   left: 0;
-  color: var(--color-text-muted);
+  top: 0.86em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--color-gold);
 }
+.guide-card__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.guide-card__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 15px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: rgba(255, 252, 246, 0.72);
+  color: var(--color-accent-dark);
+  font-size: 12.5px;
+  letter-spacing: 0.03em;
+  transition: background 0.25s, color 0.25s, border-color 0.25s;
+}
+.guide-card__action span { color: var(--color-gold); transition: transform 0.3s var(--ease-apple); }
+.guide-card__action:hover { background: var(--color-accent); border-color: var(--color-accent); color: #F7F3E9; }
+.guide-card__action:hover span { color: #F7F3E9; transform: translateX(2px); }
+.guide-card__head:focus-visible,
+.guide-card__action:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
 .guide-expand-enter-active,
 .guide-expand-leave-active {
   transition: all 0.3s var(--ease-soft, ease);
   overflow: hidden;
 }
 .guide-expand-enter-from,
-.guide-expand-leave-to {
-  opacity: 0;
-  max-height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-}
-.guide-expand-enter-to,
-.guide-expand-leave-from {
-  max-height: 500px;
-}
+.guide-expand-leave-to { opacity: 0; transform: translateY(-6px); }
 
-/* 响应式：三档断点（手机 ≤768 / 平板 769-1024 / 桌面 ≥1025） */
+/* ── 未登录引导 ─────────────────────────────────────── */
+.guest-cta {
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  padding: 48px 52px;
+  margin: 24px 0 0;
+  border-radius: 24px;
+  color: #F6F1E6;
+  background: linear-gradient(120deg, #1D241C 0%, #26352B 58%, #314A3B 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 42px 80px -46px rgba(20, 30, 22, 0.85);
+}
+.guest-cta::before {
+  content: "";
+  position: absolute;
+  right: -100px;
+  top: -150px;
+  width: 430px;
+  height: 430px;
+  border-radius: 50%;
+  border: 1px solid rgba(216, 198, 160, 0.22);
+  box-shadow: 0 0 0 38px rgba(216, 198, 160, 0.055), 0 0 0 76px rgba(216, 198, 160, 0.04), 0 0 0 114px rgba(216, 198, 160, 0.026);
+  pointer-events: none;
+}
+.guest-cta__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  margin-bottom: 18px;
+  font-family: var(--font-latin);
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: #D8C6A0;
+}
+.guest-cta__kicker::before { content: ""; width: 22px; height: 1px; background: currentColor; opacity: 0.7; }
+.guest-cta__title {
+  position: relative;
+  font-family: var(--font-serif);
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 500;
+  margin: 0 0 10px;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  color: #FAF6EC;
+}
+.guest-cta__desc {
+  position: relative;
+  font-size: 13.5px;
+  color: rgba(246, 241, 230, 0.68);
+  margin: 0 0 30px;
+  letter-spacing: 0.05em;
+}
+.guest-cta__btns { position: relative; display: flex; gap: 12px; }
+.guest-cta__btns .btn--primary { background: #F4EEE1; color: #1D241C; }
+.guest-cta__btns .btn--primary:hover { background: #FFFDF7; box-shadow: 0 16px 30px -18px rgba(0, 0, 0, 0.6); }
+.guest-cta__btns .btn--ghost { color: #F6F1E6; border-color: rgba(246, 241, 230, 0.32); }
+.guest-cta__btns .btn--ghost:hover { color: #FFFDF7; border-color: #F6F1E6; background: rgba(255, 255, 255, 0.06); }
 
-/* ── 平板（769-1024px）：紧凑布局 ── */
+/* ── 平板（769–1024） ───────────────────────────────── */
 @media (min-width: 769px) and (max-width: 1024px) {
-  .home {
-    max-width: 960px;
-  }
-  .hero {
-    min-height: 440px;
-    margin: 12px 0 0;
-  }
-  .hero__content {
-    padding: 48px 20px;
-    gap: 32px;
-  }
-  .hero__intro {
-    max-width: 280px;
-    padding: 22px 24px;
-  }
-  .hero-icon {
-    font-size: 48px;
-  }
-  .hero-title {
-    font-size: clamp(44px, 7vw, 64px);
-  }
-  .module-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 14px;
-  }
-  .quick-grid { gap:12px; }
-  .quick-action { padding:16px 14px; gap:10px; }
-  .quick-action__icon { width:40px; height:40px; flex-basis:40px; }
-  .module-card {
-    padding: 18px 20px;
-  }
-  .guest-cta__btns {
-    flex-wrap: wrap;
-  }
+  .home { padding: 18px 22px 88px; }
+  .hero { min-height: 560px; }
+  .hero__content { padding: 42px 40px 70px; grid-template-columns: minmax(0, 1fr) 292px; gap: 24px; }
+  .hero-title { font-size: clamp(76px, 10.4vw, 112px); }
+  .hero-verse { font-size: 16px; letter-spacing: 0.2em; margin-top: 24px; }
+  .hero__rule { margin-top: 26px; }
+  .hero__intro { padding: 24px 22px 20px 24px; margin-bottom: 18px; }
+  .hero__intro-lead { font-size: 19px; }
+  .hero__intro-body { font-size: 12.5px; }
+  .hero__intro-meta { font-size: 10.5px; gap: 12px; letter-spacing: 0.18em; }
+  .hero__intro-meta span { gap: 12px; }
+  .hero__side-note { display: none; }
+  .quick-section { margin: 58px 0 68px; }
+  .quick-grid { grid-template-columns: 1fr 1fr; }
+  .quick-action--listen { grid-column: 1 / -1; min-height: 132px; }
+  .module-section { margin-bottom: 74px; }
+  .module-groups { grid-template-columns: 1fr; gap: 34px; }
+  .module-group--2 { padding-left: 0; border-left: 0; margin-top: 0; }
+  .module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guide-section { margin-bottom: 68px; }
+  .section-heading { padding-bottom: 20px; margin-bottom: 24px; }
+  .section-title { font-size: 34px; }
 }
 
-/* ── 移动端（≤768px）：手机竖屏，差异化布局 ── */
+/* ── 手机（≤768） ───────────────────────────────────── */
 @media (max-width: 768px) {
-  .home {
-    max-width: 100%;
-    padding: 0 12px;
-  }
-  .hero {
-    min-height: 380px;
-    min-height: min(380px, 60svh);
-    margin: 8px 0 0;
-    border-radius: var(--radius-lg, 20px);
+  .home { padding: 12px 16px 56px; }
+  .hero { min-height: 600px; border-radius: 22px; }
+  .hero__veil {
+    background:
+      linear-gradient(180deg, rgba(246, 242, 234, 0.95) 0%, rgba(246, 242, 234, 0.8) 38%, rgba(246, 242, 234, 0.25) 66%, rgba(246, 242, 234, 0.48) 100%);
   }
   .hero__content {
+    display: flex;
     flex-direction: column;
-    justify-content: center;
-    gap: 22px;
-    padding: 32px 16px;
+    align-items: flex-start;
+    gap: 26px;
+    padding: 30px 22px 76px;
   }
+  .hero__eyebrow { gap: 10px; margin-bottom: 22px; }
+  .hero-icon, .hero-icon svg { width: 36px; height: 36px; }
+  .hero__eyebrow-text { font-size: 9.5px; letter-spacing: 0.19em; gap: 8px; }
+  .hero__eyebrow-text i { width: 14px; }
+  .hero__daypart { padding-left: 10px; font-size: 10px; letter-spacing: 0.1em; }
+  .hero-title { font-size: clamp(76px, 24vw, 100px); letter-spacing: 0.04em; }
+  .hero-verse { font-size: 15.5px; letter-spacing: 0.2em; gap: 12px; margin-top: 20px; }
+  .hero-verse::before { width: 26px; }
+  .hero__rule { margin-top: 22px; max-width: 260px; }
+  .hero__rule span { font-size: 8.5px; letter-spacing: 0.18em; }
   .hero__intro {
+    width: 100%;
     max-width: 100%;
-    width: 100%;
-    padding: 20px 22px;
-    text-align: center;
+    margin: 0;
+    padding: 22px 22px 18px 24px;
+    background: rgba(255, 252, 246, 0.86);
+    box-shadow: 0 20px 42px -30px rgba(28, 36, 26, 0.55);
   }
-  .hero__intro-lead {
-    font-size: 15px;
-  }
-  .hero__intro-body {
-    font-size: 12.5px;
-    line-height: 1.9;
-  }
-  .hero-icon {
-    font-size: 40px;
-    margin-bottom: 10px;
-  }
-  .hero-verse {
-    font-size: 13px;
-    margin-bottom: 10px;
-  }
-  .hero-title {
-    font-size: clamp(36px, 11vw, 52px);
-    margin: 0 0 12px;
-  }
-  .hero__scroll-hint {
-    display: none;
-  }
-  /* 手机上 3D 控制条/提示会压住理念卡；触屏本身可拖拽，直接隐藏 */
-  .hero :deep(.scene-controls),
-  .hero :deep(.scene-hint) {
-    display: none;
-  }
+  .hero__intro-lead { font-size: 19px; margin-bottom: 10px; }
+  .hero__intro-body { font-size: 12.5px; line-height: 1.9; margin-bottom: 14px; }
+  .hero__intro-meta { padding-top: 12px; font-size: 11px; gap: 14px; letter-spacing: 0.2em; }
+  .hero__intro-meta span { gap: 14px; }
+  .hero__side-note { display: none; }
+  .hero__scroll-hint { bottom: 16px; min-height: 34px; padding: 5px 6px 5px 13px; font-size: 10.5px; }
+  .hero__scroll-arrow { width: 22px; height: 22px; font-size: 12px; }
 
-  .section-title {
-    font-size: 20px;
-  }
-  .section-subtitle {
-    font-size: 12px;
-    margin-bottom: 20px;
-  }
+  .section-heading { flex-direction: column; align-items: flex-start; gap: 12px; padding-bottom: 18px; margin-bottom: 22px; }
+  .section-heading .kicker { margin-bottom: 10px; font-size: 10px; }
+  .section-title { font-size: 30px; margin-bottom: 8px; letter-spacing: 0.06em; }
+  .section-subtitle { font-size: 12px; }
+  .quiet-link { padding-left: 0; font-size: 12px; }
 
-  .quick-section { margin:18px 0 34px; }
-  .quick-section__heading,
-  .module-section__heading { align-items:flex-start; }
-  .quiet-link { font-size:12px; padding-top:6px; }
-  .quick-grid { grid-template-columns:1fr; gap:10px; }
-  .quick-action { min-height:76px; padding:14px 16px; }
-  .quick-action__label { font-size:15px; }
-  .quick-action__desc { font-size:12px; }
-  .module-section__heading { display:block; }
-  .module-section__aside { display:block; text-align:left; padding-bottom:12px; }
+  .quick-section { margin: 44px 0 54px; }
+  .quick-grid { grid-template-columns: 1fr; gap: 12px; }
+  .quick-action { min-height: 112px; padding: 20px; gap: 14px; border-radius: 16px; }
+  .quick-action--listen { min-height: 128px; }
+  .quick-action__glyph { width: 48px; height: 48px; flex-basis: 48px; font-size: 23px; }
+  .quick-action__label { font-size: 18px; }
+  .quick-action__desc { font-size: 11.5px; }
+  .quick-action__arrow { width: 30px; height: 30px; flex-basis: 30px; font-size: 14px; }
+  .quick-action__index { top: 14px; right: 16px; font-size: 11px; }
 
-  /* 分组内入口保持可扫描；主要动作已在首屏提供直接入口。 */
-  .module-section {
-    margin: 32px 0;
-  }
-  .module-groups { gap:20px; }
-  .module-group__heading { margin-bottom:9px; }
-  .module-card__reward { display:none; }
-  .module-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .module-card {
-    padding: 16px 18px;
-    gap: 14px;
-  }
-  .module-card__icon {
-    width: 48px;
-    height: 48px;
-    font-size: 24px;
-  }
-  .module-card__title {
-    font-size: 17px;
-    margin-bottom: 2px;
-  }
-  .module-card__desc {
-    font-size: 12px;
-  }
+  .module-section { margin-bottom: 58px; }
+  .module-section__aside { display: none; }
+  .module-groups { grid-template-columns: 1fr; gap: 30px; }
+  .module-group--2 { padding-left: 0; border-left: 0; margin-top: 0; }
+  .module-group__heading { gap: 8px; margin-bottom: 14px; }
+  .module-group__heading h3 { font-size: 17px; }
+  .module-group__heading > span:last-child { font-size: 11px; }
+  .module-grid { grid-template-columns: 1fr; gap: 12px; }
+  .module-card { min-height: 112px; padding: 18px; gap: 14px; border-radius: 14px; }
+  .module-card__glyph { width: 46px; height: 46px; flex-basis: 46px; font-size: 20px; border-radius: 12px; }
+  .module-card__title { font-size: 17px; }
+  .module-card__desc { font-size: 11.8px; margin-bottom: 7px; }
+  .module-card__reward { font-size: 10.5px; }
+  .module-card__num { top: 13px; right: 15px; font-size: 11px; }
+  .module-card__arrow { right: 14px; bottom: 13px; width: 28px; height: 28px; font-size: 13px; }
 
-  /* 未登录引导：紧凑 */
-  .guest-cta {
-    padding: 28px 20px;
-    margin: 32px 0;
-  }
+  .guide-section { margin-bottom: 52px; }
+  .guide-list { border-radius: 16px; }
+  .guide-card__head { min-height: 72px; padding: 16px; gap: 12px; }
+  .guide-card__index { width: 22px; flex-basis: 22px; font-size: 12.5px; }
+  .guide-card__title { font-size: 16px; }
+  .guide-card__desc { font-size: 11.5px; }
+  .guide-card__arrow { width: 30px; height: 30px; flex-basis: 30px; }
+  .guide-card__details { padding: 0 16px 20px 50px; }
+  .guide-card__detail { font-size: 12.5px; line-height: 1.85; }
+  .guide-card__actions { gap: 8px; margin-top: 14px; }
+  .guide-card__action { padding: 8px 13px; font-size: 12px; }
 
-  /* 岛上指南：紧凑，明细缩进改平铺 */
-  .guide-section {
-    margin: 32px 0 0;
-  }
-  .guide-list {
-    gap: 10px;
-  }
-  .guide-card__head {
-    padding: 14px 16px;
-    gap: 12px;
-  }
-  .guide-card__icon {
-    font-size: 24px;
-  }
-  .guide-card__details {
-    padding: 0 16px 14px 16px;
-  }
-  .guest-cta__title {
-    font-size: 19px;
-  }
-  .guest-cta__desc {
-    font-size: 13px;
-    margin: 0 0 18px;
-  }
-  .guest-cta__btns {
-    flex-direction: column;
-    gap: 8px;
-  }
-  .guest-cta__btns .btn {
-    width: 100%;
-  }
+  .guest-cta { padding: 32px 24px; margin-top: 16px; border-radius: 20px; }
+  .guest-cta__kicker { font-size: 9px; letter-spacing: 0.24em; margin-bottom: 14px; }
+  .guest-cta__title { font-size: 27px; }
+  .guest-cta__desc { font-size: 12.5px; margin-bottom: 24px; }
+  .guest-cta__btns { flex-direction: column; gap: 9px; }
+  .guest-cta__btns .btn { width: 100%; }
 }
 
-/* reduced-motion：关 3D 倾斜 + 关滚动提示动画 */
+/* 减少动态效果：关滚动提示动画 */
 @media (prefers-reduced-motion: reduce) {
-  .module-card {
-    transition: box-shadow 0.4s;
-  }
-  .hero__scroll-hint {
-    animation: none;
-    opacity: 0.5;
-  }
+  .hero__scroll-arrow { animation: none; }
+  .quick-action:hover, .module-card:hover { transform: none; }
 }
 </style>

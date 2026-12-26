@@ -38,6 +38,17 @@ try:
             page.get_by_role("heading", name="现在想做什么？").wait_for(timeout=12000)
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
             assert page.get_by_role("heading", name="现在想做什么？").count() == 1
+            # v2.8 editorial visual contract: one clear H1, three action cards, the
+            # primary listen card is the intentional dark gradient surface (not a
+            # flat white bootstrap-style card).
+            assert page.locator("h1").count() == 1
+            assert page.locator(".hero-title").inner_text().replace("\n", "") == "静屿"
+            assert page.locator(".quick-action").count() == 3
+            listen_style = page.locator(".quick-action--listen").evaluate(
+                "el => { const s = getComputedStyle(el); return { bg: s.backgroundImage, radius: parseFloat(s.borderRadius) }; }"
+            )
+            assert "linear-gradient" in listen_style["bg"], listen_style
+            assert listen_style["radius"] >= 16, listen_style
             assert page.get_by_role("button", name="先听一首").count() == 1
             assert page.get_by_role("link", name="写一篇日记 默认仅自己可见").get_attribute("href") == "/diary/write"
             assert page.get_by_role("link", name="记下今天心情 记录一条，不会自动提交").get_attribute("href") == "/calendar"
@@ -54,6 +65,11 @@ try:
                 page.get_by_role("button", name="正在播放 · 点按暂停").click()
                 page.get_by_role("button", name="继续上次播放").wait_for(timeout=2500)
                 assert page.locator(".global-player__title").inner_text() == current_title
+                # Mobile player floats above the floating tabbar, never on top of it.
+                player_box = page.locator(".global-player").bounding_box()
+                tabbar_box = page.locator(".mobile-tabbar").bounding_box()
+                assert player_box and tabbar_box
+                assert player_box["y"] + player_box["height"] <= tabbar_box["y"] - 4, (player_box, tabbar_box)
                 page.get_by_role("button", name="继续上次播放").click()
                 page.get_by_role("button", name="正在播放 · 点按暂停").wait_for(timeout=2500)
                 assert page.locator(".global-player__title").inner_text() == current_title
@@ -105,6 +121,14 @@ try:
             page.goto(BASE + "/music", wait_until="networkidle")
             page.locator(".yin-grid").wait_for(timeout=12000)
             page.locator(".ai-section__inner").wait_for(timeout=5000)
+            # Every sound-map card is a real, keyboard-focusable link (not div@click).
+            assert page.locator(".music-header__title").inner_text() == "以音，安顿此刻。"
+            yin_cards = page.locator("a.yin-card")
+            assert yin_cards.count() == 6
+            assert yin_cards.evaluate_all("els => els.every(el => el.tabIndex >= 0 && el.getAttribute('href'))")
+            assert yin_cards.evaluate_all("els => els.map(el => el.getAttribute('href'))") == [
+                "/music/gong", "/music/shang", "/music/jue", "/music/zhi", "/music/yu", "/music/western",
+            ]
             layout = page.evaluate("""() => {
                 const grid = document.querySelector('.yin-grid');
                 const gridBox = grid.getBoundingClientRect();
