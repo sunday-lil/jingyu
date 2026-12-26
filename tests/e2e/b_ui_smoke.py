@@ -140,7 +140,8 @@ try:
                 };
             }""")
             assert layout["after"] is True, layout
-            assert layout["gap"] >= 24, layout
+            # 24px is the design minimum; allow sub-pixel layout rounding on Linux.
+            assert layout["gap"] >= 23.9, layout
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
             assert not errors, errors
             ctx.close()

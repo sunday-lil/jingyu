@@ -551,7 +551,7 @@ onMounted(() => {
   .yin-card__desc { font-size: 11px; line-height: 1.6; margin-bottom: 10px; }
   .yin-card__enter { font-size: 11px; gap: 5px; }
   .yin-card__enter i { font-size: 12px; }
-  .ai-section { margin: 24px 0 34px; }
+  .ai-section { margin: 28px 0 36px; }
   .ai-section__inner { grid-template-columns: 1fr; gap: 16px; padding: 22px 20px; border-radius: 16px; }
   .ai-section__title { font-size: 20px; }
   .ai-section__subtitle { font-size: 11.5px; }
