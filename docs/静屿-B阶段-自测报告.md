@@ -30,7 +30,8 @@
 - `python tests/e2e/b12_layout_smoke.py` → `B12_LAYOUT_SMOKE_OK`（模拟视口+CSS 缩放，**不是**实体键盘验证）
 - `node tests/test_player_intervals.mjs` → `PLAYER_INTERVALS_OK`
 - `python -m compileall -q app start.py` / `python -m py_compile app/main.py` / `git diff --check` → 通过。
-- 文档相对链接检查：全部可解析（本次文档更新后另跑）。
+- 文档相对链接检查：23 份 Markdown（README、AGENTS、全部 docs 与 review）相对链接 0 断链。
+- GitHub Actions run **51917182229**（提交 `aad3936`）：backend、frontend、e2e、windows 四个 job 全部 `success`。
 - 实测始终使用无头 Edge/Chromium + 随机临时 SQLite 与独立端口；未启动或写入正式服务器、真实用户库或真实账号。
 
 **仍保留的限制**：B12 真实软键盘/输入法/横屏、B22 实体设备休眠/Media Session、B23 完整 fake-media 边界、B32 真双端断网竞争、B41 完整视觉矩阵、B53 双物理时区、B61 系统通知权限与桌面预览未完成实机/全矩阵验收；CI 绿和自动化 smoke 不等于全部人工/实机通过。

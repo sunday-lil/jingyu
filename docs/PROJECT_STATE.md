@@ -23,7 +23,7 @@
 | 入口 IA | ✅ | 首页三主动作→按意图分组→指南内直达；B01 全局导航仍保留全部现有路由。v2.7.2 修复指南按钮宽度/触控区、AI 区间距、快捷歌单末曲“下一首”未暂停真实音频、曲库失败回退目标；详见 CHANGELOG |
 | HTTPS | ❌ | 本地 HTTP；生产需 Nginx + Let's Encrypt |
 
-> **本地复验（2026-12-26 v2.7.2）**：Python 3.15.2 / Node 26.13.1；隔离 SQLite `pytest -q tests` 38 passed；`npm run build` 通过；A、B01、B03、B05、B02、B02 deep、B12 共 7 项 Playwright smoke 全部通过；`node tests/test_player_intervals.mjs` 输出 `PLAYER_INTERVALS_OK`；`compileall` 通过。测试使用随机临时数据库和独立端口，不读写真实库；未做实体设备矩阵。
+> **本地复验（2026-12-26 v2.7.2）**：Python 3.15.2 / Node 26.13.1；隔离 SQLite `pytest -q tests` 38 passed；`npm run build` 通过；A、B01、B03、B05、B02、B02 deep、B12 共 7 项 Playwright smoke 全部通过；`node tests/test_player_intervals.mjs` 输出 `PLAYER_INTERVALS_OK`；`compileall` 通过。GitHub Actions run **51917182229**（提交 `aad3936`）四项 job 全成功。测试使用随机临时数据库和独立端口，不读写真实库；未做实体设备矩阵。
 
 ## 2. 模块矩阵
 
