@@ -58,7 +58,7 @@ python start.py    # 浏览器打开 http://127.0.0.1:5000
 
 **FastAPI（纯 API 后端）+ Vue 3 SPA + SQLite** 的中文治愈系 Web 应用。前台由 AppLayout 承载统一导航和常驻单播放器；首页按“常用动作 → 功能分组 → 展开指南内直达”引导。七大去处：琴音疗心、身心调理、日记海岸（含时光胶囊）、情绪日历、落叶花坊、屿上花田、我的，另有通知中心 / 秘密后台。前端 Vue 3 `<script setup>` + Vite 5 + Vue Router 4 + Pinia + Tailwind CSS + GSAP + @vueuse/motion + Three.js + axios；后端约 3 000 行 Python。无商业元素、无广告、无内购。
 
-**当前规模**：22 首曲目（16 首用户确认可用的古典古筝 + 6 首西洋音频占位）、28 件商店物品、18 张 ORM 表、18 条可访问业务路由 + `/corner` 旧书签重定向 + catch-all 404、19 个 Vue 视图。首页入口层级为常用动作→功能分组→展开指南内的具体去向。
+**当前规模**：22 首曲目（16 首用户确认可用的古典古筝 + 6 首西洋音频占位）、28 件商店物品、18 张 ORM 表、17 个业务目的地（首页另计）+ `/corner` 兼容重定向 + catch-all 404、19 个 Vue 视图。首页入口层级为常用动作→功能分组→展开指南内的具体去向。
 
 **AI（可选）**：NVIDIA NIM API（OpenAI 兼容），当前模型 `z-ai/glm-5.3-flash`，3 个场景——漂流瓶鼓励语、情绪日历治愈语、音乐推荐。未配置 `QI_NVIDIA_API_KEY` 时这些端点返回 200 + `available:false` + 友好提示，业务不中断。AI 输出不写数据库。
 
@@ -227,7 +227,7 @@ webwrold/
 ### 3.5 前端架构（Vue 3 SPA）
 
 - **入口**：[frontend/src/main.js](frontend/src/main.js)；根组件 [App.vue](frontend/src/App.vue) = `AppLayout` + `<router-view>` + transition。
-- **路由**：[frontend/src/router/index.js](frontend/src/router/index.js) 18 条访问路由（含 `/corner` 重定向）+ 404；`meta.requiresAuth` 守卫。
+- **路由**：[frontend/src/router/index.js](frontend/src/router/index.js) 17 个业务目的地（首页另计）+ `/corner` 兼容重定向 + 404；`meta.requiresAuth` 守卫。
 - **API 客户端**：[frontend/src/api/index.js](frontend/src/api/index.js) axios，`baseURL=/api` + `withCredentials=true` + 401 自动跳登录；**拦截器已解包 `response.data`**，视图里不要再取 `res.data`。
 - **状态**：[frontend/src/stores/user.js](frontend/src/stores/user.js) 只缓存 user 对象到 localStorage，不存 token。
 - **布局**：[AppLayout.vue](frontend/src/components/AppLayout.vue) 桌面顶部导航 / 平板紧凑 / 移动端 topbar + tabbar + 「更多」抽屉。

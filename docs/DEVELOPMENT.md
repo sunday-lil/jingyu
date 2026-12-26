@@ -215,7 +215,7 @@ frontend/
 └── src/
     ├── main.js               ← createApp + Pinia + Router + MotionPlugin
     ├── App.vue               ← AppLayout + router-view + transition
-    ├── router/index.js       ← 18 条访问路由（含 `/corner` 重定向）+ 404 + requiresAuth 守卫
+    ├── router/index.js       ← 17 个业务目的地（首页另计）+ `/corner` 兼容重定向 + 404 + requiresAuth 守卫
     ├── stores/user.js        ← Pinia user store（cookie session，不存 token）
     ├── api/index.js          ← axios 实例（baseURL=/api，withCredentials，401 拦截，已解包 response.data）
     ├── data/islandGuide.js   ← 首页指南 / 模块奖励 / 个人主页指南共享文案

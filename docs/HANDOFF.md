@@ -13,7 +13,7 @@
 **类型**：治愈系身心疗愈 Web 应用
 **性质**：非商业 / 纯治愈 / 隐私边界清晰 / 轻运营
 **代码体量**：约 3 000 行 Python（FastAPI 纯 API 后端 + SPA fallback）+ Vue 3 SPA 工程化前端（`frontend/`，约 3 000 行 `.vue`/`.js`）
-**当前阶段**：v2.7.1（2026-12-26）——A 阶段已独立验收、推送；B01–B06 已落地；首页新增“先听/写日记/记心情”直接动作，模块按用途分组，指南内提供场景直达。球页和首页都保留所有既有目的地。
+**当前阶段**：v2.7.1（2026-12-26）——A 阶段已独立验收、推送；B01–B06 已落地；首页新增“先听/写日记/记心情”直接动作，模块按用途分组，指南内提供场景直达。琴音疗心页面和首页都保留现有目的地。
 
 ---
 
@@ -90,7 +90,7 @@ npm run dev         # Vite dev server :5000
 | 模板 | **Jinja2**（仅后台 `/admin/*`） | 2026-07-19 Vue 3 重构后，前台不再用 Jinja2，仅后台 SSR 保留 |
 | 静态 | **FastAPI StaticFiles** | `/static/*` 一条命令挂载；Vue 构建产物在 `/static/dist/` |
 | 前端 | **Vue 3 `<script setup>` + Vite 5** | 2026-07-19 全站重构，从原生 HTML/CSS/JS 迁移到 Vue 3 SPA |
-| 前端路由 | **Vue Router 4** | 18 条访问路由（含 `/corner` 重定向）+ 404 catch-all，`requiresAuth` 守卫 |
+| 前端路由 | **Vue Router 4** | 17 个业务目的地（首页另计）+ `/corner` 兼容重定向 + 404 catch-all，`requiresAuth` 守卫 |
 | 前端状态 | **Pinia** | user store（cookie session 模式，不存 token） |
 | 前端样式 | **Tailwind CSS 3.4** | 治愈系色彩 token + 动画（breathe/float/fade-up） |
 | 前端动效 | **GSAP 3.12 + @vueuse/motion 2.2** | 入场 stagger + 呼吸动效，`prefers-reduced-motion` 降级 |
@@ -194,7 +194,7 @@ webwrold/
 │   ├── index.html
 │   └── src/
 │       ├── main.js / App.vue
-│       ├── router/index.js   ← 18 条访问路由（含 `/corner` 重定向）+ 404 + requiresAuth 守卫
+│       ├── router/index.js   ← 17 个业务目的地（首页另计）+ `/corner` 兼容重定向 + 404 + requiresAuth 守卫
 │       ├── stores/user.js    ← Pinia user store（cookie session 模式，不存 token）
 │       ├── api/index.js      ← axios 实例（baseURL=/api，withCredentials=true，401 自动跳登录；拦截器已解包 response.data）
 │       ├── assets/styles/main.css
