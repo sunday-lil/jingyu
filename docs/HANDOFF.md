@@ -1012,7 +1012,7 @@ TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'
 4. **`div@click` 卡片不可键盘访问**：琴音卡从 `div` 改为 `router-link.yin-card`，同时保留 GSAP `clearProps:'transform'` 防 hover 错位；不要再写 `@click="goToDetail"`。
 5. **旧配色/毛玻璃残留**：旧 `#B8A590/#8B7B5E` 在纸面作为正文对比度不足；新令牌用苔绿 `#3E5C4B`（深 `#2C4537`）、墨色 `#24281F`、旧金仅装饰 `#82683A`。其他页面若仍硬编码旧白色 `rgba(255,255,255,.6)` 卡片，会与新首页不一致——逐步改用 `.card` 或 token。
 6. **SVG/字体不联网**：字体仍是系统栈，纸纹是 `--grain` 内联 SVG data URI；不要为“高级感”加 Google Fonts 或外链 CDN。
-7. **本轮实际测试**：本地 38 pytest 全过；`b_ui_smoke.py` 新增 H1 唯一/主卡渐变/手机播放器不压 tabbar/六张 `.yin-card` 为 `a[href]` 且 href 顺序正确；7 个 smoke 全过；七宽度布局审计 0 溢出/0 重叠/0 pageerror；CI 结果见最终提交说明。
+7. **本轮实际测试**：本地 38 pytest 全过；`b_ui_smoke.py` 新增 H1 唯一/主卡渐变/手机播放器不压 tabbar/六张 `.yin-card` 为 `a[href]` 且 href 顺序正确；7 个 smoke 全过；七宽度布局审计 0 溢出/0 重叠/0 pageerror；最终 GitHub Actions run **51935397613**（提交 `41db037`）四项 job 全成功。
 
 ---
 

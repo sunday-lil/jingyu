@@ -24,7 +24,7 @@
 | UI 视觉 | ✅ | v2.7.3「雾海编辑风」：首页、琴音页、全局导航、播放器与氛围背景统一升级；根目录 [DESIGN.md](../DESIGN.md) 为视觉契约，不新增运行时依赖 |
 | HTTPS | ❌ | 本地 HTTP；生产需 Nginx + Let's Encrypt |
 
-> **本地复验（2026-12-26 v2.7.3）**：Python 3.15.2 / Node 26.13.1；隔离 SQLite `pytest -q tests` **38 passed / 538 warnings**；`npm run build` 通过；A、B01、B03、B05、B02、B02 deep、B12 共 **7 项 Playwright smoke** 全部通过；`node tests/test_player_intervals.mjs` 输出 `PLAYER_INTERVALS_OK`；`compileall` 通过。另做 320/390/768/769/1024/1280/1440 七宽度布局审计：0 横向溢出、首页/琴音卡 0 重叠、页面 0 console/page error，预览图见 `artifacts/site-previews-2026-12-26/`（gitignored）。测试使用随机临时数据库和独立端口，不读写真实库；未做实体设备矩阵。
+> **本地复验（2026-12-26 v2.7.3）**：Python 3.15.2 / Node 26.13.1；隔离 SQLite `pytest -q tests` **38 passed / 538 warnings**；`npm run build` 通过；A、B01、B03、B05、B02、B02 deep、B12 共 **7 项 Playwright smoke** 全部通过；`node tests/test_player_intervals.mjs` 输出 `PLAYER_INTERVALS_OK`；`compileall` 通过。另做 320/390/768/769/1024/1280/1440 七宽度布局审计：0 横向溢出、首页/琴音卡 0 重叠、页面 0 console/page error，预览图见 `artifacts/site-previews-2026-12-26/`（gitignored）。GitHub Actions run **51935397613**（提交 `41db037`）backend/frontend/e2e/windows 四项 job 全成功。测试使用随机临时数据库和独立端口，不读写真实库；未做实体设备矩阵。
 
 ## 2. 模块矩阵
 
