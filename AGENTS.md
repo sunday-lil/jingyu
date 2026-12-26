@@ -89,4 +89,5 @@ git rev-parse HEAD
 - 接口文档：<http://127.0.0.1:5000/docs>
 - 后台：<http://127.0.0.1:5000/admin/login>
 - 数据与迁移：[app/database.py](app/database.py) `_migrate_legacy_columns()` + [app/seed.py](app/seed.py)
+- Windows Server 一键部署：[deploy.ps1](deploy.ps1)；说明见 [DEPLOYMENT.md](docs/DEPLOYMENT.md)
 - 已知坑：[HANDOFF §6](docs/HANDOFF.md)

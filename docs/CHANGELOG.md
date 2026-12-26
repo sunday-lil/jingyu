@@ -1,7 +1,11 @@
 # 静屿 · 更新日志（CHANGELOG）
 
-> 全部版本变更记录（v2.2.2 → v2.7.3），按版本倒序排列。
+> 全部版本变更记录（v2.2.2 → v2.7.4），按版本倒序排列。
 > 各版本部署须知见 [DEPLOYMENT.md](DEPLOYMENT.md)；决策背景与踩坑见 [HANDOFF.md](HANDOFF.md)。
+
+---
+
+> 🚀 **2026-12-26 v2.7.4 Windows Server 一键部署脚本**：新增根目录 [deploy.ps1](../deploy.ps1)，面向 Windows Server 管理员 PowerShell，把原先需要手工复制的步骤收敛为一个可重复运行、可安全更新的脚本。① **依赖自动安装**：检测缺失的 Git、Python 3.11+、Node.js 18+；优先 `winget`，不可用/失败时回退官方安装器（GitHub Releases 最新 64 位 Git、python.org 3.12 最新目录、nodejs.org 最新 LTS MSI）；安装后刷新当前进程 PATH，无需立即重开终端。② **仓库与环境**：首次 `git clone --branch main` 到 `C:\jingyu`，已有仓库只做 `git pull --ff-only`（失败即停止，不覆盖本地修改）；创建/复用 `.venv` 并安装 `requirements.txt`。③ **安全配置**：首次把 `.env.example` 转为 `.env`，用 `secrets` 生成随机 `QI_SECRET_KEY`（64 hex）和管理员密码（`token_urlsafe(18)`），写 `QI_HOST=0.0.0.0`、`QI_PORT=5000`、`QI_DEBUG=false`、`QI_ADMIN_USERNAME=admin`；**已有 `.env`、管理员密码、`data/healing.db` 绝不覆盖**。④ **构建与启动**：更新/首次均执行 `npm.cmd ci --no-audit --no-fund` → `.venv Python start.py build` → `start.py restart`（修复只 restart 不重建旧 dist 的隐患）；循环验证 `GET /api/music` HTTP 200（30s 超时），失败返回日志路径。⑤ **防火墙/参数**：默认创建 `Jingyu TCP 5000` 入站规则（Private,Domain）；`-AllowPublicFirewall` 允许公网直连（云主机安全组仍需自行放行，长期建议 HTTPS 反代）；支持 `-InstallDir`、`-Branch`、`-RepoUrl`、`-Port`、`-SkipPrerequisites`、`-SkipFirewall`、`-NoStart`。⑥ **验证与边界**：用 Windows PowerShell 5.1 语言解析器检查脚本 0 error（2197 tokens）；在临时目录实际运行脚本两次（`-SkipPrerequisites -SkipFirewall -NoStart`）：首次 `git clone`、建 `.venv`、`pip install`、生成 `.env`、`npm ci`、`start.py build` 全部成功（退出码 0，`.venv` 与 `static/dist/index.html` 存在）；二次运行 `git pull --ff-only` 成功、重建成功，`.env` 前后 SHA-256 一致，且无 BOM、关键字段替换正确。未在本机实际执行安装器（Git/Python/Node）、防火墙或服务启动，这些需在目标 Windows Server 首次运行时验证。同步 README、DEPLOYMENT（新增“方式 0”）、HANDOFF §6.34、DEVELOPMENT §3.23、PROJECT_STATE、docs/README、ARCHITECTURE 版本、曲目清单、首页提案与 AGENTS 快速入口。
 
 ---
 

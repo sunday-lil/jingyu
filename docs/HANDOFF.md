@@ -3,7 +3,7 @@
 > 写给接手这个项目的下一个 AI（Cursor / Copilot / Devin / 任何 Agent）。
 > 本文 = 项目元信息 + 关键决策 + 踩坑清单；完整文档地图见 [README.md](README.md)。
 
-> **当前版本：v2.7.3（2026-12-26）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
+> **当前版本：v2.7.4（2026-12-26）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
 
 ---
 
@@ -13,7 +13,7 @@
 **类型**：治愈系身心疗愈 Web 应用
 **性质**：非商业 / 纯治愈 / 隐私边界清晰 / 轻运营
 **代码体量**：约 3 000 行 Python（FastAPI 纯 API 后端 + SPA fallback）+ Vue 3 SPA 工程化前端（`frontend/`，约 3 000 行 `.vue`/`.js`）
-**当前阶段**：v2.7.3（2026-12-26）——A 阶段已独立验收、推送；B01–B06 已落地；v2.7.2 修复首页/播放器回归；v2.7.3 完成「雾海编辑风」视觉刷新：首页、琴音页、全局导航、播放器与氛围背景升级，新增根目录 [DESIGN.md](../DESIGN.md) 视觉契约。业务功能/路由未改；实体设备未测矩阵仍见 B 阶段报告。
+**当前阶段**：v2.7.4（2026-12-26）——A 阶段已独立验收、推送；B01–B06 已落地；v2.7.2 修复首页/播放器回归；v2.7.3 完成「雾海编辑风」视觉刷新；v2.7.4 新增根目录 [deploy.ps1](../deploy.ps1)（Windows Server 自动装 Git/Python/Node、建环境、生成 `.env`、构建、启动与 HTTP 验证）。业务功能/路由未改；实体设备未测矩阵仍见 B 阶段报告。
 
 ---
 
@@ -232,7 +232,7 @@ webwrold/
 
 ## 4. 实现阶段（摘要）
 
-> 逐版本细节（v2.2.2 → v2.7.3）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
+> 逐版本细节（v2.2.2 → v2.7.4）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
 
 | 阶段 | 主要内容 | 代码落点 |
 |---|---|---|
@@ -1016,6 +1016,19 @@ TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'
 
 ---
 
+### 6.34 Windows 一键部署脚本（2026-12-26 v2.7.4 加）
+
+- 入口：[deploy.ps1](../deploy.ps1)。管理员 PowerShell 运行；默认装到 `C:\jingyu`，可 `-InstallDir` 覆盖。
+- 依赖缺失时按 `winget` → 官方安装器回退：Git 取 GitHub Release `Git-*-64-bit.exe`，Python 3.12 解析 python.org 3.12 最新目录，Node 取 nodejs.org 最新 LTS MSI。**GitHub API / python.org / nodejs.org 需服务器可直连**；纯内网受限环境请提前安装 Git/Python/Node 并加 `-SkipPrerequisites`。
+- PATH 刷新：安装后把 Machine+User PATH 合并回当前进程，再补 `C:\Program Files\Git\cmd`；PowerShell 5.1 下 winget 的 stderr 用 `ErrorActionPreference=Continue` 捕获，别让 `Stop` 把进度信息当异常。
+- `.env` 只在不存在时生成，随机 `QI_SECRET_KEY` / `QI_ADMIN_PASSWORD`（不写日志），已有 `.env` / `data\healing.db` 不动；首次写入 `QI_HOST=0.0.0.0`，已有 `.env` 需手工改。
+- 防火墙默认 `Private,Domain`；云服务器公网直连需 `-AllowPublicFirewall`；脚本不改云安全组、不配置 HTTPS 反代。
+- 更新固定流程：`git pull --ff-only` → pip → `npm ci` → `start.py build` → `start.py restart` → 验证 `/api/music` HTTP 200。不要只 restart，否则旧 `static/dist` 仍会被 FastAPI 提供。
+- 验证：脚本用 Windows PowerShell 5.1 `Parser::ParseFile()` 解析 0 错误（2197 tokens）；在临时目录实际执行两轮（`-SkipPrerequisites -SkipFirewall -NoStart`）：首轮 clone/venv/pip/随机 `.env`/npm ci/build 全成功，次轮 pull+重建成功且 `.env` 哈希不变；未实际执行安装器、防火墙与服务启动，这些以目标机执行日志为准。
+- 2026-12-26 说明：脚本只解决 Windows 自动部署；Linux 仍用 systemd/宝塔，不做跨平台自动安装。
+
+---
+
 ## 7. 改动指南
 
 ### 7.1 加一个新页面（前台 Vue 3 SPA）
@@ -1374,5 +1387,5 @@ git commit -m "chore(deps): bump bcrypt to 4.2"
 
 ---
 
-> 最后更新：2026-12-26（v2.7.3：雾海编辑风视觉刷新——暖白纸面/墨绿/旧金、宋体编辑排版；更新首页、琴音声音地图、导航与播放器；详见 CHANGELOG 与根目录 DESIGN.md）。
-> 代码版本：v2.7.3（2026-12-26）。
+> 最后更新：2026-12-26（v2.7.4：新增 Windows Server 一键部署脚本 deploy.ps1；自动装 Git/Python/Node、生成 .env、构建、启动与 HTTP 验证）。
+> 代码版本：v2.7.4（2026-12-26）。

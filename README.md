@@ -6,7 +6,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-sunday--lil%2Fjingyu-181717?logo=github)](https://github.com/sunday-lil/jingyu)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Status](https://img.shields.io/badge/status-v2.7.3-success)]()
+[![Status](https://img.shields.io/badge/status-v2.7.4-success)]()
 
 **English** — Jingyu (静屿, "Quiet Isle") is a non-commercial healing web app: guqin five-tone music, a body-mind therapy guide, private diaries, public diary bottles, scheduled future letters, mood calendar, and a garden that grows with check-ins. Built with FastAPI + Vue 3 + Three.js. Self-host in two commands.
 
@@ -45,6 +45,14 @@ python start.py    # 浏览器打开 http://127.0.0.1:5000
 
 首次启动会自动安装前端依赖并构建（需 Python 3.11+ 与 Node.js 18+，首次约几分钟），之后秒开；数据库与种子数据全自动，无需任何配置。
 
+**Windows Server 一键部署（推荐）**：根目录 [deploy.ps1](deploy.ps1) 自动处理 Git/Python/Node 缺失安装、克隆/更新、虚拟环境与依赖、生成 `.env`、`npm ci` + 前端构建、防火墙规则、重启及 HTTP 200 验证。以管理员打开 PowerShell：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\deploy.ps1
+```
+
+脚本可从仓库 raw 地址先下载：`https://raw.githubusercontent.com/sunday-lil/jingyu/main/deploy.ps1`。完整参数与更新说明见 [DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+
 > **2026-12-20 环境验证**：已在 Python 3.15.2 / Node 26.13.1 / npm 11.20.0 下通过 `compileall`、`npm run build`、`start.py restart` / `start.py stop` 与首页/音乐/调理/登录/忘记密码浏览器 smoke；`logs/healing.log` 无 ERROR。环境版本高于最低要求，旧命令仍可直接用。
 
 ---
@@ -52,8 +60,8 @@ python start.py    # 浏览器打开 http://127.0.0.1:5000
 # 以下为开发者参考，普通用户可跳过
 
 > 🤖 **接手项目先读**：[AGENTS.md](AGENTS.md)（工作规则）→ [docs/HANDOFF.md](docs/HANDOFF.md)（交接）→ [docs/README.md](docs/README.md)（文档地图）。
-> 📜 **版本更新历史**：[docs/CHANGELOG.md](docs/CHANGELOG.md)（v2.2.2 → v2.7.3）。
-> 🎨 **视觉契约（v2.7.3）**：[DESIGN.md](DESIGN.md) 定义「雾海编辑风」：暖白纸面、墨绿主行动、旧金编号与宋体大字。首页、琴音页、全局导航与播放器已完成升级；纯 Vue/CSS 实现，不新增运行时依赖。
+> 📜 **版本更新历史**：[docs/CHANGELOG.md](docs/CHANGELOG.md)（v2.2.2 → v2.7.4）。
+> 🎨 **视觉契约（v2.7.3 起）**：[DESIGN.md](DESIGN.md) 定义「雾海编辑风」：暖白纸面、墨绿主行动、旧金编号与宋体大字。首页、琴音页、全局导航与播放器已完成升级；纯 Vue/CSS 实现，不新增运行时依赖。
 
 ## 0. 一句话速览
 

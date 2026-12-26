@@ -2,7 +2,7 @@
 
 > 改代码前**必读**。这里汇总了当前仍然有效的开发铁律 + 踩坑复现与修法；逐版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
-> **当前版本：v2.7.3（2026-12-26）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
+> **当前版本：v2.7.4（2026-12-26）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
 
 ---
 
@@ -1160,6 +1160,19 @@ curl -b c.txt -X POST http://127.0.0.1:5000/api/ai/healing \
 - **卡片语义**：`.yin-card` 已改为 `router-link`（a[href]），不要再写 `div@click`；首页卡片的装饰字符/编号与图形 `aria-hidden="true"`；动态 `component :is` 仍按 `action.to` 选择 `router-link` / `button`，不要为了样式丢掉真实语义。
 - **背景粒子/纸纹留在 `AmbientBackground`**：纸面颗粒是 `.ambient-bg::after`（父层 `z-index:-1`），不要挂到 `body::before` 的 `z-index:0`，否则乘色颗粒会盖在文字上。
 - **验证**：`cd frontend && npm run build` + `python tests/e2e/b_ui_smoke.py` + `b_player_smoke.py`/`b_player_deep_smoke.py`（改播放器时）；并跑全量 `python -m pytest -q tests`、7 项 smoke、`node tests/test_player_intervals.mjs`。临时布局审计脚本可做多宽度 boundingBox 检查但不得提交。
+
+---
+
+### 3.23 Windows 部署脚本（v2.7.4 加）
+
+- 根目录 [deploy.ps1](../deploy.ps1) 是 Windows Server 的唯一推荐入口；改动它后必须用 Windows PowerShell 5.1 的 `System.Management.Automation.Language.Parser::ParseFile()` 做语法检查（CI runner 是 Windows，可在本地先验）。
+- 脚本兼容 PowerShell 5.1：避免 ternary、`??`、`-Parallel`、`ConvertFrom-Json -AsHashtable` 等 PS7 语法；文本/注释使用 ASCII，避免无 BOM UTF-8 在 5.1 下乱码。
+- 安装器会改注册表 Machine PATH 但不会刷新当前进程；脚本每次安装后用 `Refresh-SessionPath` 从 Machine/User PATH 合并，并显式补 `C:\Program Files\Git\cmd`。
+- `winget` 不可用或安装失败时，Git 从 GitHub Releases 最新 `Git-*-64-bit.exe` 静默安装，Python 3.12 从 python.org 官方目录解析，Node LTS 从 nodejs.org 索引解析 MSI；不要写死可能下线的单一版本 URL。
+- **更新时不要跳过构建**：`start.py restart` 只检查 `static/dist/index.html` 是否存在，不比较源码新旧；脚本更新流程固定 `git pull --ff-only` → venv pip → `npm ci` → `start.py build` → `start.py restart`。首次部署同理。
+- `.env` 只在不存在时创建，已有配置、管理员密码与 `data/healing.db` 绝不覆盖；首次密码随机生成并打印到控制台，不写入日志。`QI_HOST=0.0.0.0` 只在首次模板写入；已有 `.env` 若仍为 `127.0.0.1` 需手工修改。
+- 防火墙默认只开 `Private,Domain`；云主机公网 IP 需用户显式 `-AllowPublicFirewall`，生产长期建议 HTTPS 反向代理，脚本不会代替反代或安全组配置。
+- 脚本不会调用 `--init-db`、不会删除用户库、不会启动开发模式；执行前需管理员 PowerShell（安装器/防火墙权限）。
 
 ---
 
