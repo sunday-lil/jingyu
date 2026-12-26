@@ -1,6 +1,7 @@
 """B01 navigation smoke: mobile five-slot tabbar, more dialog and desktop destinations."""
-import os, socket, subprocess, sys, tempfile, time, shutil
+import os, re, socket, subprocess, sys, tempfile, time, shutil
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 import httpx
 from playwright.sync_api import sync_playwright, expect
 
@@ -56,6 +57,12 @@ try:
                 page.get_by_role("button", name="继续上次播放").click()
                 page.get_by_role("button", name="正在播放 · 点按暂停").wait_for(timeout=2500)
                 assert page.locator(".global-player__title").inner_text() == current_title
+                # A homepage quick-play queue has one track. Manual “next” must really stop audio.
+                page.locator(".global-player__control[aria-label='下一首']").click()
+                page.wait_for_function("() => document.querySelector('audio')?.paused === true")
+                assert page.locator(".global-player__status").inner_text() == "已暂停"
+                page.locator(".global-player__control[aria-label='关闭播放器']").click()
+                page.locator(".global-player").wait_for(state="detached", timeout=3000)
             if width <= 768:
                 assert page.locator(".mobile-tabbar .tabbar-item__label").all_inner_texts() == ["首页", "听曲", "日记", "心情", "更多"]
                 more = page.locator(".tabbar-more")
@@ -82,11 +89,58 @@ try:
             # Open the guide details, and verify next-step links remain directly reachable.
             page.goto(BASE + "/", wait_until="networkidle")
             page.locator(".guide-card__head").nth(1).click()
+            expect(page.locator(".guide-card__head").nth(1)).to_have_attribute("aria-expanded", "true")
+            head_box = page.locator(".guide-card__head").nth(1).bounding_box()
+            card_box = page.locator(".guide-card").nth(1).bounding_box()
+            assert abs(head_box["width"] - card_box["width"]) <= 2, (head_box, card_box)
             assert page.locator(".guide-card__actions .guide-card__action").count() == 4
             for target in ["/diary/write", "/diary/pick", "/diary/capsule", "/diary/trash"]:
                 assert page.locator(f'.guide-card__action[href="{target}"]').count() == 1
+            for box in [page.locator(".guide-card__action").nth(i).bounding_box() for i in range(4)]:
+                assert box["height"] >= 44, box
+            page.locator('.guide-card__action[href="/diary/pick"]').click()
+            page.wait_for_url("**/login**")
+            assert parse_qs(urlparse(page.url).query).get("next") == ["/diary/pick"]
+            # On the music page, the optional AI helper sits below the card grid with breathing room.
+            page.goto(BASE + "/music", wait_until="networkidle")
+            page.locator(".yin-grid").wait_for(timeout=12000)
+            page.locator(".ai-section__inner").wait_for(timeout=5000)
+            layout = page.evaluate("""() => {
+                const grid = document.querySelector('.yin-grid');
+                const gridBox = grid.getBoundingClientRect();
+                const aiBox = document.querySelector('.ai-section__inner').getBoundingClientRect();
+                const ai = document.querySelector('.ai-section');
+                return {
+                    after: Boolean(grid.compareDocumentPosition(ai) & Node.DOCUMENT_POSITION_FOLLOWING),
+                    gap: aiBox.top - gridBox.bottom,
+                };
+            }""")
+            assert layout["after"] is True, layout
+            assert layout["gap"] >= 24, layout
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
             assert not errors, errors
             ctx.close()
+        # Primary links must really navigate, not only expose the right href.
+        nav_ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN")
+        nav_page = nav_ctx.new_page()
+        for css, target in [(".quick-action--write", "/diary/write"), (".quick-action--mood", "/calendar")]:
+            nav_page.goto(BASE + "/", wait_until="networkidle")
+            nav_page.locator(css).click()
+            nav_page.wait_for_url("**/login**")
+            assert parse_qs(urlparse(nav_page.url).query).get("next") == [target]
+        nav_ctx.close()
+        # If the optional music lookup fails, quick-listen falls back to the library it describes.
+        fallback_ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN")
+        fallback_page = fallback_ctx.new_page()
+        fallback_page.route(re.compile(r"/api/music/?$"), lambda route: route.abort())
+        fallback_page.goto(BASE + "/", wait_until="networkidle")
+        fallback_page.get_by_role("heading", name="现在想做什么？").wait_for(timeout=12000)
+        fallback_play = fallback_page.locator(".quick-action--listen")
+        expect(fallback_play).to_be_enabled(timeout=5000)
+        expect(fallback_play.locator(".quick-action__desc")).to_have_text("打开曲库查看可播放曲目")
+        fallback_play.click()
+        expect(fallback_page).to_have_url(re.compile(r"/music$"))
+        fallback_ctx.close()
         browser.close()
     print("B_UI_SMOKE_OK")
 finally:

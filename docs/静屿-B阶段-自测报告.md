@@ -5,9 +5,35 @@
 
 **原则**：本报告是开发自测，不是独立验收结论；正式上线仍需另行审批。
 
-## v2.7.1 主文档同步
+## v2.7.2 最新复核（2026-12-26，优先于下方历史过程记录）
 
-README、PROJECT_STATE、ARCHITECTURE、DEVELOPMENT、DEPLOYMENT、HANDOFF 与 CHANGELOG 已按 B01–B06 实际代码更新：路由/表/视图数量改为当前值，补充草稿、回收站、未来信、通知、播放器及首页信息架构；移除“没有 pytest / 17 路由 / 15 表”的过时表述。详细入口图和数据字段见各模块章节。
+对 v2.7.1 的首页、指南与琴音页改动进行代码审查和无头浏览器实测，发现并修复以下问题：
+
+| 问题（实证） | 修复 | 回归 |
+|---|---|---|
+| 指南标题改成 `<button>` 后宽度缩到内容宽（桌面 293px/卡片 760px，手机 276px/卡片 364px），居中且行动触控高度 40px | `width:100%; text-align:left`；内部标签改 phrasing `span`；链接触控区 ≥44px | `b_ui_smoke.py` 四宽度断言标题宽度≈卡片、`aria-expanded=true`、链接高度 ≥44px |
+| 琴音页可选 AI 区移到曲库网格之后，实测网格底到 AI 卡片顶间距 0px | `.ai-section` 增加上间距 32px，保留下间距 48px | `b_ui_smoke.py` 量测位置顺序与间距 ≥24px |
+| 首页快捷播放创建单曲队列，点全局播放器“下一首”后 `stopAtEnd()` 只改 `playing=false`，真实 `<audio>` 仍 `paused:false` 在播，UI 显示“已暂停” | `stopAtEnd()` 内暂停真实 audio；顺序模式到末尾手动下一首也停止播放 | `b_ui_smoke.py` 实际播放→下一首→断言 `audio.paused===true` 且 UI 已暂停 |
+| 无当前曲且 `/api/music` 失败时文案“打开曲库查看可播放曲目”，点击却跳 `/music/gong`；`player.loading` 时快捷按钮文案短暂变成“继续上次播放” | 失败回退统一 `/music`；标签优先 `player.loading/current/playing`，禁用只锁正在加载；AI 输入补 `aria-label` | 失败路由拦截：按钮可用、文案正确、点击到 `/music`；正常播放/暂停/继续仍通过 |
+| 首页两项次级动作与指南拾瓶链接未验证真实点击跳转 | 动态 `component :is` 保留 RouterLink；游客由守卫跳登录且带正确 `next` | `b_ui_smoke.py` 实际点击断言 `next=/diary/write`、`/calendar`、`/diary/pick` |
+
+**本地复验（2026-12-26，代码 v2.7.2）**：
+
+- `python -m pytest -q tests` → **38 passed, 538 warnings**（项目隔离临时 SQLite；告警来自 AnyIO/FastAPI/Starlette 的 Python 3.16 deprecation，不是失败）。
+- `cd frontend && npm run build` → 成功。
+- `python tests/e2e/a_ui_smoke.py` → `UI_SMOKE_OK errs= []`
+- `python tests/e2e/b_ui_smoke.py` → `B_UI_SMOKE_OK`
+- `python tests/e2e/b_draft_smoke.py` → `B_DRAFT_SMOKE_OK`
+- `python tests/e2e/b_future_smoke.py` → `B_FUTURE_SMOKE_OK`
+- `python tests/e2e/b_player_smoke.py` → `B_PLAYER_SMOKE_OK`
+- `python tests/e2e/b_player_deep_smoke.py` → `B_PLAYER_DEEP_SMOKE_OK`
+- `python tests/e2e/b12_layout_smoke.py` → `B12_LAYOUT_SMOKE_OK`（模拟视口+CSS 缩放，**不是**实体键盘验证）
+- `node tests/test_player_intervals.mjs` → `PLAYER_INTERVALS_OK`
+- `python -m compileall -q app start.py` / `python -m py_compile app/main.py` / `git diff --check` → 通过。
+- 文档相对链接检查：全部可解析（本次文档更新后另跑）。
+- 实测始终使用无头 Edge/Chromium + 随机临时 SQLite 与独立端口；未启动或写入正式服务器、真实用户库或真实账号。
+
+**仍保留的限制**：B12 真实软键盘/输入法/横屏、B22 实体设备休眠/Media Session、B23 完整 fake-media 边界、B32 真双端断网竞争、B41 完整视觉矩阵、B53 双物理时区、B61 系统通知权限与桌面预览未完成实机/全矩阵验收；CI 绿和自动化 smoke 不等于全部人工/实机通过。
 
 ## 已落地范围
 
@@ -54,7 +80,7 @@ README、PROJECT_STATE、ARCHITECTURE、DEVELOPMENT、DEPLOYMENT、HANDOFF 与 C
 - 单条/全部已读返回最新未读数；前端命令事件同步铃铛；隐藏页暂停轮询，回前台刷新。
 - 证据：`tests/test_b_notifications.py`。
 
-## 本轮验证命令与结果
+## 初版验证命令与结果（历史记录）
 
 ```text
 python -m pytest -q tests
@@ -72,7 +98,7 @@ python tests/e2e/b_player_smoke.py   → B_PLAYER_SMOKE_OK
 
 GitHub Actions run **50739553077** 在 `0562174` 上 `backend/frontend/e2e/windows` 四个 job 全部 `success`。
 
-## B02 独立复核补充（本地检查后修正）
+## B02 独立复核补充（历史过程记录）
 
 独立逐项复核发现旧自测有遗漏：收藏/最近记录只保存在 localStorage，不符合“登录用户跨设备同步”；B02 播放器提交了 `operation_id` 但后端 schema 未接受该字段；全新 SPA 页面只靠 localStorage 恢复，没有请求服务端库；定时暂停/用户改音量后的取消恢复语义、过期曲结束后续播及换曲时奖励晚到响应保护需补强。
 
@@ -85,7 +111,7 @@ GitHub Actions run **50739553077** 在 `0562174` 上 `backend/frontend/e2e/windo
 
 复测：完整 pytest **36 passed**；前端生产构建通过；A/B/B03/B05/B02 五个浏览器 smoke 均通过。修正尚未提交/推送，正在准备审查证据与同步 CI。
 
-## B02 独立复核补充
+## 独立复核补充（历史过程记录）
 
 独立复核确认本轮实际工作树原先有 6 个未提交 B02 补丁，不可把旧提交 `e560e05` 的 smoke/CI 直接替代这些本地差异。复核发现收藏/最近列表虽加了服务端表，但没有测试或完整核对跨客户端行为；首次插入存在 `SELECT` 后 `INSERT` 的竞态且未处理唯一约束；播放完播前端传 `operation_id`，后端 schema 不接受该字段；timer/seek/end 与最近位置的回包世代边界需要加强。补充的本地修正包含：
 

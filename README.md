@@ -6,7 +6,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-sunday--lil%2Fjingyu-181717?logo=github)](https://github.com/sunday-lil/jingyu)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Status](https://img.shields.io/badge/status-v2.7.1-success)]()
+[![Status](https://img.shields.io/badge/status-v2.7.2-success)]()
 
 **English** — Jingyu (静屿, "Quiet Isle") is a non-commercial healing web app: guqin five-tone music, a body-mind therapy guide, private diaries, public diary bottles, scheduled future letters, mood calendar, and a garden that grows with check-ins. Built with FastAPI + Vue 3 + Three.js. Self-host in two commands.
 
@@ -52,13 +52,13 @@ python start.py    # 浏览器打开 http://127.0.0.1:5000
 # 以下为开发者参考，普通用户可跳过
 
 > 🤖 **接手项目先读**：[AGENTS.md](AGENTS.md)（工作规则）→ [docs/HANDOFF.md](docs/HANDOFF.md)（交接）→ [docs/README.md](docs/README.md)（文档地图）。
-> 📜 **版本更新历史**：[docs/CHANGELOG.md](docs/CHANGELOG.md)（v2.2.2 → v2.7.1）。
+> 📜 **版本更新历史**：[docs/CHANGELOG.md](docs/CHANGELOG.md)（v2.2.2 → v2.7.2）。
 
 ## 0. 一句话速览
 
 **FastAPI（纯 API 后端）+ Vue 3 SPA + SQLite** 的中文治愈系 Web 应用。前台由 AppLayout 承载统一导航和常驻单播放器；首页按“常用动作 → 功能分组 → 展开指南内直达”引导。七大去处：琴音疗心、身心调理、日记海岸（含时光胶囊）、情绪日历、落叶花坊、屿上花田、我的，另有通知中心 / 秘密后台。前端 Vue 3 `<script setup>` + Vite 5 + Vue Router 4 + Pinia + Tailwind CSS + GSAP + @vueuse/motion + Three.js + axios；后端约 3 000 行 Python。无商业元素、无广告、无内购。
 
-**当前规模**：22 首曲目（16 首用户确认可用的古典古筝 + 6 首西洋音频占位）、28 件商店物品、18 张 ORM 表、17 个业务目的地（首页另计）+ `/corner` 兼容重定向 + catch-all 404、19 个 Vue 视图。首页入口层级为常用动作→功能分组→展开指南内的具体去向。
+**当前规模**：22 首曲目（16 首用户确认可用的古典古筝 + 6 首西洋音频占位）、28 件商店物品、18 张 ORM 表、18 个命名页面路由（含首页）+ `/corner` 兼容重定向 + catch-all 404、19 个 Vue 视图。首页入口层级为常用动作→功能分组→展开指南内的具体去向。
 
 **AI（可选）**：NVIDIA NIM API（OpenAI 兼容），当前模型 `z-ai/glm-5.3-flash`，3 个场景——漂流瓶鼓励语、情绪日历治愈语、音乐推荐。未配置 `QI_NVIDIA_API_KEY` 时这些端点返回 200 + `available:false` + 友好提示，业务不中断。AI 输出不写数据库。
 
@@ -213,7 +213,7 @@ webwrold/
 
 | 行为 | 收益 | 单日上限 |
 |---|---|---|
-| 听完一曲（进度 ≥ 90%，同曲 24h 去重） | +1 露水 | 20 |
+| 自然播放区间并集 ≥ 曲长 90%（同曲 24h 去重，快进不计） | +1 露水 | 20 |
 | 写一篇日记 | +2 露水 | 10 |
 | 心情打卡（每条） | +1 露水 | 5 |
 | 给他人漂流瓶留言鼓励 | +1 露水 | 10 |
@@ -227,10 +227,11 @@ webwrold/
 ### 3.5 前端架构（Vue 3 SPA）
 
 - **入口**：[frontend/src/main.js](frontend/src/main.js)；根组件 [App.vue](frontend/src/App.vue) = `AppLayout` + `<router-view>` + transition。
-- **路由**：[frontend/src/router/index.js](frontend/src/router/index.js) 17 个业务目的地（首页另计）+ `/corner` 兼容重定向 + 404；`meta.requiresAuth` 守卫。
+- **路由**：[frontend/src/router/index.js](frontend/src/router/index.js) 18 个命名页面路由（含首页）+ `/corner` 兼容重定向 + catch-all 404；`meta.requiresAuth` 守卫。
 - **API 客户端**：[frontend/src/api/index.js](frontend/src/api/index.js) axios，`baseURL=/api` + `withCredentials=true` + 401 自动跳登录；**拦截器已解包 `response.data`**，视图里不要再取 `res.data`。
 - **状态**：[frontend/src/stores/user.js](frontend/src/stores/user.js) 只缓存 user 对象到 localStorage，不存 token。
 - **布局**：[AppLayout.vue](frontend/src/components/AppLayout.vue) 桌面顶部导航 / 平板紧凑 / 移动端 topbar + tabbar + 「更多」抽屉。
+- **入口层级（v2.7.2）**：首页先给「先听一首 / 写一篇日记 / 记下今天心情」三个动作；首个可播古典曲由 `/api/music` 选择，若接口失败则回退 `/music`。已有曲目时按钮按 `player.loading / playing` 切换加载、暂停、继续文案，不重选曲目。探索区按「记录与舒缓 / 照料这座岛」分组，指南展开后给出各功能具体去向；指南标题为全宽键盘按钮，链接触控区 ≥44px。
 - **3D / 视觉**：4 个组件（FlowerField / AmbientBackground / HeroScene / AudioVisualizer）+ 共享 [three-helpers.js](frontend/src/utils/three-helpers.js) PBR 工具集 + [SceneHint](frontend/src/components/SceneHint.vue) / [SceneControls](frontend/src/components/SceneControls.vue)；能力检测与 `smartRAF` 在 [visual.js](frontend/src/utils/visual.js)。
 - **跨浏览器 emoji**：[EmojiIcon.vue](frontend/src/components/EmojiIcon.vue) 使用 Iconify + twemoji 离线 SVG；前台新增 emoji 优先用它。
 - **样式**：Tailwind + [main.css](frontend/src/assets/styles/main.css) 系统字体栈（零网络请求）；治愈系 token 在 [tailwind.config.js](frontend/tailwind.config.js)。
@@ -261,7 +262,7 @@ YIN_INFO = {
 |---|---|---|---|
 | 漂流瓶 AI 鼓励语 | `/diary/pick` | `POST /api/ai/encouragement` | 现场文案，不写库 |
 | 情绪日历 AI 治愈语 | `/calendar` | `POST /api/ai/healing` | 现场文案，不写库 |
-| 音乐 AI 心情推荐 | `/music` / 首页 | `POST /api/ai/recommend-music` | 推荐五音之一 + 理由，不写库 |
+| 音乐 AI 心情推荐 | `/music` 曲库下方的「不知道选哪首？」可选区 | `POST /api/ai/recommend-music` | 推荐五音之一 + 理由，不写库 |
 
 > AI 树洞对话、会话历史与「树洞倾心」徽章已在 v2.6.0 删除；不私密的碎碎念改存「时光胶囊」（埋在树下）。
 

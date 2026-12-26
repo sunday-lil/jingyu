@@ -4,7 +4,7 @@
 
 > 🔒 **改了本文件涉及的代码，必须同步更新**：[HANDOFF §12](HANDOFF.md) / [AGENTS.md](../AGENTS.md) / [DEVELOPMENT §1.8](DEVELOPMENT.md) 列出的对应文档。改代码不改文档 = 改了一半。
 
-> **当前版本：v2.7.1（2026-12-26）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文件只解释当前架构与取舍。
+> **当前版本：v2.7.2（2026-12-26）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文件只解释当前架构与取舍。
 
 ---
 
@@ -102,20 +102,20 @@
 |---|---|---|---|
 | 框架 | Vue 3 `<script setup>` | [frontend/package.json](../frontend/package.json) | ^3.4，组合式 API |
 | 构建 | Vite 5 | [frontend/vite.config.js](../frontend/vite.config.js) | dev HMR + build Rollup；dev 监听 :5000（用户入口）；dev proxy /api、/static、/admin、/docs、/openapi.json → FastAPI :5001（详见 [§1.2](#12-开发生产模式切换2026-07-19-v20-加)） |
-| 路由 | Vue Router 4 | [frontend/src/router/index.js](../frontend/src/router/index.js) | 17 条页面路由（含 `/corner` 兼容重定向）+ catch-all 404，`meta.requiresAuth` 守卫 |
+| 路由 | Vue Router 4 | [frontend/src/router/index.js](../frontend/src/router/index.js) | 18 个命名页面路由（含首页）+ `/corner` 兼容重定向 + catch-all 404，`meta.requiresAuth` 守卫 |
 | 状态 | Pinia 2 | [frontend/src/stores/user.js](../frontend/src/stores/user.js) / [player.js](../frontend/src/stores/player.js) | User store + Player store；cookie session 不存 token；player 保存串行化快照，唯一 Audio/AudioContext 由 [controller.js](../frontend/src/player/controller.js) 持有 |
 | 样式 | Tailwind CSS 3.4 | [frontend/tailwind.config.js](../frontend/tailwind.config.js) | 治愈系色彩 token（mist/ink/五音色/accent）+ 动画（breathe/float/fade-up） |
 | 动效 | GSAP 3.12 + @vueuse/motion 2.2 | 各 .vue 视图 | 入场 stagger + 呼吸动效；`prefers-reduced-motion` 自动降级 |
 | 3D | Three.js 0.168 | [frontend/src/components/FlowerField.vue](../frontend/src/components/FlowerField.vue) | 治愈系 3D 花田场景（60 朵花 × 5 瓣 = 300 InstancedMesh），异步加载（详见 [§1.1.5](#115-3d-花田组件-flowerfieldvue2026-07-19-v201-加)） |
 | HTTP | axios 1.7 | [frontend/src/api/index.js](../frontend/src/api/index.js) | `baseURL=/api`，`withCredentials=true`，401 自动跳 `/login` |
 
-### 1.1.2 17 条业务页面路由 + 兼容重定向 + 404（[frontend/src/router/index.js](../frontend/src/router/index.js)）
+### 1.1.2 18 个命名页面路由 + `/corner` 兼容重定向 + catch-all 404（[frontend/src/router/index.js](../frontend/src/router/index.js)）
 
 | 路径 | 视图 | requiresAuth | 说明 |
 |---|---|---|---|
 | `/` | HomeView.vue | 否 | 首页：Hero → 三项常用动作 → 按意图分组 → 指南内具体去向 |
 | `/login` / `/register` / `/forgot-password` | auth/LoginView.vue / RegisterView.vue / ForgotPasswordView.vue | 否 | 登录 / 注册 / 恢复码重置密码 |
-| `/music` | music/MusicListView.vue | 否 | 五音/西洋曲库直达；可选 AI 选音（在曲库之后）在曲库之后为可选辅助 |
+| `/music` | music/MusicListView.vue | 否 | 五音/西洋曲库六宫格直达；可选的「不知道选哪首？」AI 区在曲库之后，与网格保留 32px 间距 |
 | `/music/western` | music/MusicWesternView.vue | 否 | 西洋曲谱独立列表（必须排在 `:yin` 前） |
 | `/music/therapy` | music/TherapyView.vue | 否 | 身心调理：问题 → 曲/八段锦/香囊/手串/食疗 |
 | `/music/:yin` | music/MusicDetailView.vue | 否 | 选曲后操作全局 player store；一个 Audio 节点跨路由保持 |
@@ -321,7 +321,7 @@ cost_currency: Mapped[str] = mapped_column(String(20), default="dew", nullable=F
 
 | 行为 | 增量 | 资源 | 来源 code |
 |---|---|---|---|
-| 听完一首曲子（进度 ≥ 90%） | +1 露水 | total_energy | `listen_music` |
+| 自然播放区间并集 ≥ 曲长 90%（快进不计，同曲 24h 去重） | +1 露水 | total_energy | `listen_music` |
 | 写完一篇日记 | +2 露水 | total_energy | `write_diary` |
 | 当日心情打卡 | +1 露水 | total_energy | `checkin` |
 | 给他人漂流瓶留言鼓励 | +1 露水 | total_energy | `encourage` |
@@ -652,6 +652,20 @@ moodCounts computed（从 checkins 统计本月各心情出现次数）
 - 移动端响应式
 - 已追踪情绪：边框高亮 + 次数角标（`moodCounts[key]`）
 - 未追踪情绪：无角标，点击提示「该情绪暂未开放打卡记录」
+
+---
+
+### 1.1.12 首页入口层级与快捷播放（v2.7.1–v2.7.2）
+
+**信息层级**：前台以 AppLayout 顶部/底栏承载稳定导航，首页不重复造导航。Hero 之后先给三个任务动作「先听一首 / 写一篇日记 / 记下今天心情」，随后按「记录与舒缓 / 照料这座岛」分组展示其余目的地，最后用「岛上指南」解释具体玩法；指南展开后附对应功能的直达动作，避免把每个子功能都摊平到首屏。它保留全部既有 URL；登录要求仍由路由守卫处理。
+
+**快捷播放状态**（[HomeView.vue](../frontend/src/views/HomeView.vue)）：
+- 首次加载用 `GET /api/music` 选择首支 `category=classic` 且 `playable !== false` 的曲目；加载期间按钮禁用，显示「正在准备可播放曲目…」。
+- 已有 `player.current` 时不重选曲：按 `player.loading / playing` 显示加载、正在播放暂停、继续上次播放，并调用 `player.toggle()`；当前曲目在加载中时不重复触发。`/api/music` 失败且当前无曲时，文案「打开曲库查看可播放曲目」必须跳到 `/music`（不是单音页）。
+- 快捷播放传入单曲队列；队列到末尾时由 `stopAtEnd()` 负责暂停真实 `Audio`，不能只改 `playing=false`。手动点「下一首」到末尾后 UI 与音频都必须停止。
+- 按 `tests/e2e/b_ui_smoke.py` 的回归约束：指南按钮必须全宽（不能因 `<button>` 收缩成内容宽）、展开时 `aria-expanded=true`、行动链接触控高度 ≥44px；琴音页 `.ai-section__inner` 必须在 `.yin-grid` 之后且间距 ≥24px；主动作真实点击会按路由守卫跳登录并携带 `next`，API 失败回退目标必须与文案一致。
+
+**为什么固定这些测试**：首页把按钮从链接换成 `component :is`、把指南标题从 `div` 换成 `button` 后，分别引入过「回退目标与文案不符」「按钮收缩、40px 触控高度不达标」；将 AI 表单从网格前移到后时漏了上间距；首页单曲队列暴露了 B02 队列末尾只改 UI 状态未暂停音频的旧缺陷。这些均已在 v2.7.2 修复并有自动回归。
 
 ---
 

@@ -1,6 +1,6 @@
 # 项目现状快照
 
-> 当前版本：**v2.7.1**（2026-12-26）
+> 当前版本：**v2.7.2**（2026-12-26）
 > 本文件只回答「现在是什么状态、能不能跑、还剩什么问题」。版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 1. 总体状态
@@ -11,7 +11,7 @@
 | 前端构建 | ✅ | `static/dist/` 已构建；改 `frontend/src/` 后必须重新 `npm run build` |
 | 后端 | ✅ | FastAPI + SQLAlchemy + SQLite；路由在 `app/routers/`、复用逻辑在 `app/services/` |
 | 数据库 | ✅ | SQLite；18 张 ORM 表，`create_all` + `_migrate_legacy_columns()`；真实库为用户数据，pytest 禁止连接 |
-| 前端 | ✅ | Vue 3 SPA，约 18 条可访问业务路由 + `/corner` 旧书签重定向 + 404；19 个 Vue 视图 |
+| 前端 | ✅ | Vue 3 SPA，18 个命名页面路由（含首页）+ `/corner` 兼容重定向 + catch-all 404；19 个 Vue 视图 |
 | AI（可选） | ✅ | 3 个可选场景；未配置 key 优雅降级；树洞对话已移除 |
 | 身心调理 | ✅ | 问题输入 → 曲 / 八段锦 / 香囊 / 手串 / 食疗；八段锦跟练打卡 +1 露水/日 |
 | 音乐 | ✅ | 唯一全局 player/store/controller；服务端收藏/最近记录；16 首古典可用，6 首西洋占位 |
@@ -19,11 +19,11 @@
 | 通知 | ✅ | 事件+对象+轮次唯一；未来信到期通知可重放补发，通知不含封存正文 |
 | 商品 | 🟡 橱窗 | 好物展示 + 预约/外链；**未接支付、库存、发货** |
 | 后台 | ✅ | `/admin/login`（Jinja2 SSR，6 个页面 + 13 个 API） |
-| 测试 | ✅ | 38 项隔离 pytest + A/B/E2E smoke + 播放区间 Node 单测；CI backend/frontend/e2e/windows 四 job |
-| 入口 IA | ✅ | 首页三主动作→按意图分组→指南内直达；B01 全局导航仍保留全部现有路由 |
+| 测试 | ✅ | 38 项隔离 pytest + 7 项 Playwright 浏览器 smoke + 播放区间 Node 单测；CI backend/frontend/e2e/windows 四 job |
+| 入口 IA | ✅ | 首页三主动作→按意图分组→指南内直达；B01 全局导航仍保留全部现有路由。v2.7.2 修复指南按钮宽度/触控区、AI 区间距、快捷歌单末曲“下一首”未暂停真实音频、曲库失败回退目标；详见 CHANGELOG |
 | HTTPS | ❌ | 本地 HTTP；生产需 Nginx + Let's Encrypt |
 
-> **本机环境验证**：Python 3.15.2 / Node 26.13.1；B01–B06 功能与独立复核修正均已推送。历史本地验证记录见 B 阶段报告与 review 目录；本文件不把某次构建产物存在当作最新源码已构建。
+> **本地复验（2026-12-26 v2.7.2）**：Python 3.15.2 / Node 26.13.1；隔离 SQLite `pytest -q tests` 38 passed；`npm run build` 通过；A、B01、B03、B05、B02、B02 deep、B12 共 7 项 Playwright smoke 全部通过；`node tests/test_player_intervals.mjs` 输出 `PLAYER_INTERVALS_OK`；`compileall` 通过。测试使用随机临时数据库和独立端口，不读写真实库；未做实体设备矩阵。
 
 ## 2. 模块矩阵
 

@@ -27,20 +27,23 @@ const quickActions = [
   { label: '记下今天心情', desc: '记录一条，不会自动提交', icon: '🗓', to: '/calendar', tone: 'quick-action--mood' },
 ]
 const listenActionLabel = computed(() => {
+  if (player.loading) return '正在加载曲目…'
   if (player.current && player.playing) return '正在播放 · 点按暂停'
   if (player.current && !player.playing) return '继续上次播放'
   return '先听一首'
 })
 const listenActionDesc = computed(() => {
-  if (quickTrackLoading.value) return '正在准备可播放曲目…'
-  if (quickTrackError.value) return '打开曲库查看可播放曲目'
+  if (player.loading) return '正在准备播放，稍等一下'
   if (player.current && player.playing) return player.current.title || '正在播放'
   if (player.current) return `${player.current.title || '上次曲目'} · 保留上次位置`
+  if (quickTrackLoading.value) return '正在准备可播放曲目…'
+  if (quickTrackError.value) return '打开曲库查看可播放曲目'
   return '挑一首已上线的古琴曲'
 })
 const quickTrack = ref(null)
 const quickTrackLoading = ref(true)
 const quickTrackError = ref(false)
+const listenDisabled = computed(() => player.loading || (!player.current && quickTrackLoading.value))
 
 // 次级探索入口按目的分组；“我的 / 通知”继续留在全局导航，不重复做大卡片。
 const modules = [
@@ -127,7 +130,7 @@ const playQuickTrack = () => {
     return
   }
   if (!quickTrack.value) {
-    router.push('/music/gong')
+    router.push('/music')
     return
   }
   // Trigger play directly in the click gesture so browser autoplay policy permits it.
@@ -228,7 +231,7 @@ onMounted(() => {
           type="button"
           class="quick-action card"
           :class="action.tone"
-          :disabled="action.command === 'play' && quickTrackLoading"
+          :disabled="action.command === 'play' && listenDisabled"
           @click="action.command === 'play' ? playQuickTrack() : undefined"
         >
           <span class="quick-action__icon" aria-hidden="true">{{ action.icon }}</span>
@@ -291,10 +294,10 @@ onMounted(() => {
             @click="guideOpen = guideOpen === i ? null : i"
           >
             <span class="guide-card__icon">{{ s.icon }}</span>
-            <div class="guide-card__body">
-              <div class="guide-card__title">{{ s.title }}</div>
-              <div class="guide-card__desc">{{ s.desc }}</div>
-            </div>
+            <span class="guide-card__body">
+              <span class="guide-card__title">{{ s.title }}</span>
+              <span class="guide-card__desc">{{ s.desc }}</span>
+            </span>
             <span class="guide-card__arrow" :class="{ 'guide-card__arrow--open': guideOpen === i }">›</span>
           </button>
           <transition name="guide-expand">
@@ -494,6 +497,7 @@ onMounted(() => {
 .quick-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
 .quick-action { display:flex; align-items:center; gap:14px; padding:20px; min-height:96px; text-decoration:none; transition:transform .2s var(--ease-apple), box-shadow .2s var(--ease-apple); }
 .quick-action:hover { transform:translateY(-2px); box-shadow:var(--shadow-md); }
+.quick-action:disabled { cursor:wait; opacity:.72; }
 .quick-action__icon { width:44px; height:44px; flex:0 0 44px; display:grid; place-items:center; border-radius:14px; background:rgba(184,165,144,.15); font-size:23px; }
 .quick-action__copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:4px; }
 .quick-action__label { color:var(--color-text-primary); font-family:var(--font-serif); font-size:16px; font-weight:600; }
@@ -626,7 +630,9 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 14px;
+  width: 100%;
   padding: 16px 20px;
+  text-align: left;
   cursor: pointer;
   transition: background 0.2s;
 }
@@ -642,6 +648,7 @@ onMounted(() => {
   min-width: 0;
 }
 .guide-card__title {
+  display: block;
   font-family: var(--font-serif, serif);
   font-size: 15px;
   font-weight: 500;
@@ -650,6 +657,7 @@ onMounted(() => {
   letter-spacing: 0.05em;
 }
 .guide-card__desc {
+  display: block;
   font-size: 12px;
   color: var(--color-text-muted);
   line-height: 1.5;
@@ -667,7 +675,7 @@ onMounted(() => {
   padding: 0 20px 18px 62px;
 }
 .guide-card__actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
-.guide-card__action { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:8px 12px; border:1px solid var(--color-border); border-radius:999px; background:rgba(255,255,255,.58); color:var(--color-accent-dark); font-size:12px; text-decoration:none; }
+.guide-card__action { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:9px 13px; border:1px solid var(--color-border); border-radius:999px; background:rgba(255,255,255,.58); color:var(--color-accent-dark); font-size:12px; text-decoration:none; }
 .guide-card__action span { color:var(--color-text-muted); }
 .guide-card__head:focus-visible,.guide-card__action:focus-visible { outline:2px solid var(--color-accent-dark); outline-offset:3px; }
 .guide-card__detail {

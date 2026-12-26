@@ -2,7 +2,7 @@
 
 > 改代码前**必读**。这里汇总了当前仍然有效的开发铁律 + 踩坑复现与修法；逐版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
-> **当前版本：v2.7.1（2026-12-26）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
+> **当前版本：v2.7.2（2026-12-26）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
 
 ---
 
@@ -215,7 +215,7 @@ frontend/
 └── src/
     ├── main.js               ← createApp + Pinia + Router + MotionPlugin
     ├── App.vue               ← AppLayout + router-view + transition
-    ├── router/index.js       ← 17 个业务目的地（首页另计）+ `/corner` 兼容重定向 + 404 + requiresAuth 守卫
+    ├── router/index.js       ← 18 个命名页面路由（含首页）+ `/corner` 兼容重定向 + catch-all 404 + requiresAuth 守卫
     ├── stores/user.js        ← Pinia user store（cookie session，不存 token）
     ├── api/index.js          ← axios 实例（baseURL=/api，withCredentials，401 拦截，已解包 response.data）
     ├── data/islandGuide.js   ← 首页指南 / 模块奖励 / 个人主页指南共享文案
@@ -1096,7 +1096,7 @@ curl -b c.txt -X POST http://127.0.0.1:5000/api/ai/healing \
 ```
 # 1. /diary/pick 拾瓶后看 AI 鼓励语容器有内容
 # 2. /calendar 打卡后看 AI 治愈语容器有内容
-# 3. /music 或首页「AI 帮我选音」→ 描述状态 → 看推荐 + 跳转链接
+# 3. /music 曲库下方「不知道选哪首？」→ 描述状态 → 看推荐 + 跳转链接
 # 4. AI 树洞已删除，/ai-chat 不再可用
 ```
 
@@ -1136,10 +1136,18 @@ curl -b c.txt -X POST http://127.0.0.1:5000/api/ai/healing \
 
 ### 3.20 A 阶段回归与排障（v2.6.7）
 
-- 运行完整隔离测试 `python -m pytest -q tests`；`tests/conftest.py` 在 import app 前设随机临时 SQLite，并断言引擎不指向 `data/healing.db`；`tests/conftest.py` 会在 import app 前强制临时 SQLite，并断言引擎路径不是 `data/healing.db`。
+- 运行完整隔离测试 `python -m pytest -q tests`；`tests/conftest.py` 会在 import app 前强制随机临时 SQLite，并断言引擎路径不是 `data/healing.db`。
 - 前端改完必须 `cd frontend && npm run build`；浏览器 smoke 脚本 `python tests/e2e/a_ui_smoke.py` 自建临时 DB 和独立端口，不写真实库。
 - 401 不走整页跳转：`api/index.js` 发 `jingyu:auth-expired`，`main.js` 用 SPA router 跳登录；B03 写作草稿保存到服务端并用 revision 检测双端冲突；正文失败同步时必须提示“请先不要关闭”。
 - 奖励/日期改动先看 `docs/HANDOFF.md §6.31`；不要再用 `date.today()` 或裸 `datetime.now()` 做业务日判断。
+
+### 3.21 首页层级改版复核修复（v2.7.2）
+
+- **指南标题从 `div` 改为 `button` 时必须重置尺寸**：`button` 默认收缩为内容宽且居中，导致手风琴标题不再铺满卡片；显式 `width:100%; text-align:left`，内部用 `span` 保持合法 phrasing content，触控区不低于 44px。回归检查 `head_box.width ≈ card_box.width` 与 `.guide-card__action` 高度。
+- **列表顺序调整不是只换模板位置**：把 AI 选音区从 `.yin-grid` 前移到后时，原来只有 `margin-bottom`，网格与 AI 卡片间距变成 0。改为 `margin: 32px 0 48px` 并由浏览器量测实际间距 ≥24px，不能只看构建通过。
+- **`stopAtEnd` 必须暂停真实 audio**：只设 `playing=false` 会让 UI 显示“已暂停”而 `<audio>` 继续播放。v2.7.2 在 `stopAtEnd()` 里 `audio.pause()`；首页快捷播放产生的单曲队列手动点“下一首”也要验证 `audio.paused === true`。
+- **快捷播放的标签/回退必须与真实状态一致**：先判断 `player.loading`、`current + playing`、`current + paused`，再判断首曲推荐加载/失败；无当前曲且推荐接口失败时跳 `/music`，不跳不可用单音页。按钮禁用条件用 `player.loading || (!player.current && quickTrackLoading)`，避免阻止已有暂停曲目的继续。
+- **验证脚本**：`tests/e2e/b_ui_smoke.py` 覆盖 320/390/768/1440 四宽度，还验证主动作真实点击、指南链接 `next` 查询、全宽标题与 44px 触控、音乐页网格/AI 间距、快捷播放的单曲队列下一首真实暂停、接口失败回退。完整测试用 `python -m pytest -q tests`（38 项）、7 个 `tests/e2e/*.py` smoke 与 `node tests/test_player_intervals.mjs`；不要只跑构建。
 
 ---
 

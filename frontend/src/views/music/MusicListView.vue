@@ -125,6 +125,7 @@ onMounted(() => {
             v-model="userInput"
             class="ai-section__input"
             type="text"
+            aria-label="描述此刻的状态，让 AI 给一个五音方向"
             placeholder="例如：焦虑睡不着 / 心烦气躁 / 疲惫乏力"
             @keyup.enter="recommendMusic"
           />
@@ -166,7 +167,7 @@ onMounted(() => {
 
 /* AI 推荐区 */
 .ai-section {
-  margin-bottom: 48px;
+  margin: 32px 0 48px;
 }
 .ai-section__inner {
   background: rgba(255, 255, 255, 0.6);

@@ -430,6 +430,10 @@ export const usePlayerStore = defineStore('player', {
       return true
     },
     stopAtEnd() {
+      // Manual “next” on the last usable track must also stop the audio;
+      // clearing only the UI state leaves sound playing behind “已暂停”.
+      const audio = ensureAudio(this)
+      if (audio && !audio.paused) audio.pause()
       this.playing = false; this.loading = false
       this.notice = '已经到列表末尾'
     },

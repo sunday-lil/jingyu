@@ -3,7 +3,7 @@
 > 写给接手这个项目的下一个 AI（Cursor / Copilot / Devin / 任何 Agent）。
 > 本文 = 项目元信息 + 关键决策 + 踩坑清单；完整文档地图见 [README.md](README.md)。
 
-> **当前版本：v2.7.1（2026-12-26）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
+> **当前版本：v2.7.2（2026-12-26）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
 
 ---
 
@@ -13,7 +13,7 @@
 **类型**：治愈系身心疗愈 Web 应用
 **性质**：非商业 / 纯治愈 / 隐私边界清晰 / 轻运营
 **代码体量**：约 3 000 行 Python（FastAPI 纯 API 后端 + SPA fallback）+ Vue 3 SPA 工程化前端（`frontend/`，约 3 000 行 `.vue`/`.js`）
-**当前阶段**：v2.7.1（2026-12-26）——A 阶段已独立验收、推送；B01–B06 已落地；首页新增“先听/写日记/记心情”直接动作，模块按用途分组，指南内提供场景直达。琴音疗心页面和首页都保留现有目的地。
+**当前阶段**：v2.7.2（2026-12-26）——A 阶段已独立验收、推送；B01–B06 已落地；首页按“先听/写日记/记心情→功能分组→指南内具体去向”组织；v2.7.2 对首页层级改动完成复核，修复指南按钮宽度/触控区、音乐页 AI 区间距、快捷播放“下一首”未暂停音频及 API 失败回退不一致。实体设备未测矩阵仍见 B 阶段报告。
 
 ---
 
@@ -90,8 +90,8 @@ npm run dev         # Vite dev server :5000
 | 模板 | **Jinja2**（仅后台 `/admin/*`） | 2026-07-19 Vue 3 重构后，前台不再用 Jinja2，仅后台 SSR 保留 |
 | 静态 | **FastAPI StaticFiles** | `/static/*` 一条命令挂载；Vue 构建产物在 `/static/dist/` |
 | 前端 | **Vue 3 `<script setup>` + Vite 5** | 2026-07-19 全站重构，从原生 HTML/CSS/JS 迁移到 Vue 3 SPA |
-| 前端路由 | **Vue Router 4** | 17 个业务目的地（首页另计）+ `/corner` 兼容重定向 + 404 catch-all，`requiresAuth` 守卫 |
-| 前端状态 | **Pinia** | user store（cookie session 模式，不存 token） |
+| 前端路由 | **Vue Router 4** | 18 个命名页面路由（含首页）+ `/corner` 兼容重定向 + catch-all 404，`requiresAuth` 守卫 |
+| 前端状态 | **Pinia** | user store（cookie session 模式，不存 token）+ player store（唯一全局音频、队列/断点/收藏/定时） |
 | 前端样式 | **Tailwind CSS 3.4** | 治愈系色彩 token + 动画（breathe/float/fade-up） |
 | 前端动效 | **GSAP 3.12 + @vueuse/motion 2.2** | 入场 stagger + 呼吸动效，`prefers-reduced-motion` 降级 |
 | 前端 3D | **Three.js 0.168** | 4 个治愈系 3D / Canvas 组件群（v2.2 PBR 升级版，v2.3.3 Safari 兼容增强）：① [FlowerField.vue](../frontend/src/components/FlowerField.vue) 3D 花田 v2（自定义 `BufferGeometry` 立体花瓣 + `MeshPhysicalMaterial` + `UnrealBloomPass` + `OrbitControls` + `raycaster` 点击花语）；② [AmbientBackground.vue](../frontend/src/components/AmbientBackground.vue) 全局氛围背景 v2（Canvas2D 柔光 sprite + 鼠标排斥 + Three.js 双层粒子 + 滚动视差 + 轻量 Bloom）；③ [HeroScene.vue](../frontend/src/components/HeroScene.vue) 首页浮岛雾海 v2（`LatheGeometry` 浮岛 + 递归樱花树 + PBR 水面 shader + `UnrealBloomPass` + `OrbitControls` + `raycaster` 飞入；v2.3.3 **iOS 降级**：**Bloom 降级** + **PMREM 降级** + `webglcontextlost` 上下文恢复）；④ [AudioVisualizer.vue](../frontend/src/components/AudioVisualizer.vue) 音波可视化 v2（4 模式 wave/mirror/radial/particles + 节拍检测 + 频响颜色 + 点击切换）。配套 [utils/visual.js](../frontend/src/utils/visual.js) 能力检测（v2.3.3 **hasWebGL 重写** + `getWebGLCaps` / `isSafari` / `isIOS`）+ [utils/three-helpers.js](../frontend/src/utils/three-helpers.js) PBR 工具集（v2.2 加，9 个共享函数；v2.3.3 加 `webglcontextlost` / `webglcontextrestored` 事件监听处理 **WebGL 上下文丢失**）+ [SceneHint.vue](../frontend/src/components/SceneHint.vue) 交互指引横幅 + [SceneControls.vue](../frontend/src/components/SceneControls.vue) 视图控制工具栏。全部支持 SVG / CSS 静态降级 + `prefers-reduced-motion` + `OrbitControls` 拖拽旋转 / 滚轮缩放 + `raycaster` 点击拾取 |
@@ -194,7 +194,7 @@ webwrold/
 │   ├── index.html
 │   └── src/
 │       ├── main.js / App.vue
-│       ├── router/index.js   ← 17 个业务目的地（首页另计）+ `/corner` 兼容重定向 + 404 + requiresAuth 守卫
+│       ├── router/index.js   ← 18 个命名页面路由（含首页）+ `/corner` 兼容重定向 + 404 + requiresAuth 守卫
 │       ├── stores/user.js    ← Pinia user store（cookie session 模式，不存 token）
 │       ├── api/index.js      ← axios 实例（baseURL=/api，withCredentials=true，401 自动跳登录；拦截器已解包 response.data）
 │       ├── assets/styles/main.css
@@ -232,7 +232,7 @@ webwrold/
 
 ## 4. 实现阶段（摘要）
 
-> 逐版本细节（v2.2.2 → v2.6.8）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
+> 逐版本细节（v2.2.2 → v2.7.2）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
 
 | 阶段 | 主要内容 | 代码落点 |
 |---|---|---|
@@ -663,7 +663,7 @@ def tail_logs(
 **铁律**：路由签名里的每个参数要么是请求输入（`Query` / `Body` / `Path`），要么是依赖（`Depends(callable)`）。**绝不**写 `Depends(None)`、`Depends(0)`、`Depends("")` 这种空值依赖——要么用真实依赖工厂，要么删掉参数。
 
 ### 6.18 `expire_on_commit=False` 导致 `new_total_energy` 返回旧值（2026-07-20 加）
-**症状**：用户听完一首歌（进度 ≥ 90%），前端调用 `POST /api/music/listen-complete`，返回 `{"granted": true, "amount": 1, "new_total_energy": 0}`——能量发放了（`granted: true`）但总能量没变（`new_total_energy: 0`，应该是 1）。写日记（`+2`）、兑换（`-cost`）也有同样问题。
+**症状**：用户听完一首歌（历史实现当时以前端进度 ≥ 90% 上报；现规则为自然播放区间并集 ≥ 曲长 90%），前端调用 `POST /api/music/listen-complete`，返回 `{"granted": true, "amount": 1, "new_total_energy": 0}`——能量发放了（`granted: true`）但总能量没变（`new_total_energy: 0`，应该是 1）。写日记（`+2`）、兑换（`-cost`）也有同样问题。
 
 **根因**：[app/database.py](../app/database.py) `SessionLocal` 配置了 `expire_on_commit=False`（line 32）：
 ```python
@@ -988,6 +988,19 @@ TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'
 - 花田读路径只展示派生枯萎，不回写；浇水/拾叶使用条件 UPDATE + `version` 乐观锁，两张表/列由 `init_db()` 自动迁移。
 - 音频 API 返回 `playable`，静音占位（<10KB/缺失）在列表、推荐、上一首/下一首、结算统一拒绝。详情页和西洋页显示「音频准备中」。
 - `start.py` 写 `*.pid.json` 身份元数据；无法确认 PID 归属、终止失败或仍存活时保留 PID 并返回非零；restart 停止失败即中止，不再启动第二实例。
+
+### 6.32 首页层级改版回归：按钮宽度、间距与单曲队列暂停（2026-12-26 v2.7.2 加）
+
+本轮系统复核 v2.7.1 的首页/指南/琴音页改动，实际复现并修复：
+
+1. **指南标题从 `div` 改 `button` 后收缩**：浏览器默认 `button` 宽为内容宽、文本居中，卡片标题只占约 293px / 卡片 760px，移动端也只占 276px / 364px。修法是 `.guide-card__head { width:100%; text-align:left; }`，内部改用 `span`，保持 44px 最小行动触控高度。
+2. **AI 区移到六宫格下方后贴在一起**：原样式只有 `margin-bottom: 48px`，移动位置后 `.yin-grid` 底部到 `.ai-section__inner` 顶部间距实测 **0px**。改为上下均有间距（上 32px、下 48px），测试量测 ≥24px。
+3. **单曲队列“下一首”不真正暂停**：`player.next()` 到列表末尾调用 `stopAtEnd()`，旧函数只设置 `playing=false`、`loading=false`，`<audio>` 仍 `paused:false` 在播放，UI 却显示“已暂停”。首页快捷播放正会创建单曲队列。修复为 `stopAtEnd()` 内暂停真实 audio。回归见 `b_ui_smoke.py`：播放→点下一首→`document.querySelector('audio').paused === true`。
+4. **推荐接口失败后的跳转与文案不一致**：无当前曲时按钮文案写「打开曲库查看可播放曲目」，实际却跳 `/music/gong`。现统一回退 `/music`；同时标签优先反映 `player.loading / current / playing / paused`，避免已有暂停曲的「继续上次播放」被推荐接口加载状态误禁。
+5. **测试锁定**：`tests/e2e/b_ui_smoke.py` 四宽度断言卡片全宽、`aria-expanded`、44px 触控、真实导航与 `next` 查询、琴音页间距、快捷单曲队列“下一首”真实暂停、接口失败回退。以后改首页/全局播放器，至少运行 `python tests/e2e/b_ui_smoke.py`、`python tests/e2e/b_player_smoke.py`、`python tests/e2e/b_player_deep_smoke.py`，并配合全量 pytest、build、区间单测。
+
+---
+
 
 ---
 
@@ -1349,5 +1362,5 @@ git commit -m "chore(deps): bump bcrypt to 4.2"
 
 ---
 
-> 最后更新：2026-12-26（v2.7.1：首页按“常用动作→功能分组→功能内直达”整理，完整入口关系与导航不删减）。
-> 代码版本：v2.7.1（2026-12-26）。
+> 最后更新：2026-12-26（v2.7.2：复核并修复首页指南宽度/触控、琴音 AI 区间距、单曲队列末尾暂停与快捷播放回退；完整入口关系与导航不删减）。
+> 代码版本：v2.7.2（2026-12-26）。

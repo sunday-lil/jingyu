@@ -4,7 +4,7 @@
 
 > 🔒 **改了本文件涉及的部署配置（端口 / Nginx / systemd / HTTPS / 反代 / 前端构建），必须同步更新**：[README §1](../README.md) / [HANDOFF §1](HANDOFF.md) / [AGENTS.md](../AGENTS.md)。详见 [HANDOFF §12](HANDOFF.md) 文档自动同步铁律。
 
-> **当前版本：v2.7.1（2026-12-26）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留当前部署步骤。
+> **当前版本：v2.7.2（2026-12-26）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留当前部署步骤。
 >
 > **部署三件事**：① 拉代码 ② 配置 `.env` ③ `python start.py`（默认生产模式；`static/dist/index.html` 不存在会自动 `npm install + npm run build`）。
 >
@@ -561,12 +561,21 @@ curl -X POST http://127.0.0.1:5000/api/auth/register \
 # http://yourdomain.com
 # 注册 → 听歌 → 写日记 → 打卡 → 兑换
 # 访问 /garden 确认 3D 花田场景加载正常
-# v2.3 加：访问 /music 看琴音疗心板块（五音 + 西洋曲谱六宫格 + AI 选音）
+# 访问 /music：先看五音 + 西洋曲谱六宫格；AI 选音是网格下方的可选区
 # v2.3 加：访问 /music/western 看西洋曲谱独立列表
 # v2.3 加：登录后访问 /profile 看个人主页 + 双资源条（露水/落叶）
 # v2.3 加：登录后访问 /notifications 看通知列表；顶部 🔔 铃铛显示未读数（60s 轮询）
 # v2.3 加：访问 /garden 看花田生长网格（浇水 / 拾取按钮）
 ```
+
+### v2.7.2 首页与琴音页 UI 实测点
+
+- **桌面/手机首页**：Hero 后见「先听一首 / 写一篇日记 / 记下今天心情」。游客点后两项目标路由时被路由守卫带到 `/login?next=...`；登录后返回对应任务。
+- **快捷播放**：点「先听一首」加载完成后出现常驻播放器。若播放器已有当前曲，按钮显示「正在播放 · 点按暂停 / 继续上次播放」；没有当前曲而 `/api/music` 失败时显示「打开曲库查看可播放曲目」，点击应到 `/music`。
+- **单曲队列末尾**：从首页开始播放后点全局播放器「下一首」，音频必须真的暂停（UI 显示已暂停），不能仍有声音。
+- **岛上指南**：展开「日记海岸」后标题按钮应铺满卡片、焦点可见，有写日记/拾瓶/时光胶囊/回收站快捷链接；移动端每个链接触控高度至少 44px，点击拾瓶对游客进入登录并带上 `next=/diary/pick`。
+- **琴音目录**：桌面与手机先看到六宫格，辅助 AI 区在网格下方并留有间距；未配置 AI key 时不能把无 key 当 API 500。
+- 自动回归：`python tests/e2e/b_ui_smoke.py`（320/390/768/1440）应输出 `B_UI_SMOKE_OK`；不能仅凭首页截图替代音频暂停、回退跳转与触控尺寸检查。
 
 ### v2.3 数据库自动迁移验证
 
@@ -578,7 +587,7 @@ sqlite> .schema users | grep leaves                  # 应看到 leaves INTEGER 
 sqlite> .schema diaries | grep -E "content|is_public"
 sqlite> .schema shop_items | grep cost_currency      # 应看到 cost_currency VARCHAR(20) DEFAULT 'dew'
 sqlite> .schema musics | grep category               # 应看到 category VARCHAR(20) DEFAULT 'classic'
-sqlite> .tables                                       # 应看到 user_flowers + notifications 新表
+sqlite> .tables                                       # 应看到 user_flowers / notifications / diary_drafts / music_favorites / music_recents 等
 sqlite> SELECT COUNT(*) FROM musics WHERE category='western';  # 应为 6（西方改编 seed）
 sqlite> .quit
 ```
@@ -604,7 +613,7 @@ sqlite> .quit
 |---|---|---|
 | 漂流瓶 AI 鼓励语 | `POST /api/ai/encouragement` | `/diary/pick` 拾瓶后 |
 | 情绪日历 AI 治愈语 | `POST /api/ai/healing` | `/calendar` 打卡后 |
-| 音乐 AI 心情推荐 | `POST /api/ai/recommend-music` | `/music` 或首页「AI 帮我选音」 |
+| 音乐 AI 心情推荐 | `POST /api/ai/recommend-music` | `/music` 曲库下方「不知道选哪首？」可选区（首页不展示 AI 表单） |
 
 ### 配置 3 个环境变量
 

@@ -43,6 +43,9 @@ htmlcov/
 # 静态资源中转
 static/uploads/
 
+# 本地无头浏览器预览产物（不进入仓库）
+artifacts/
+
 # 前端构建产物（v2.0 Vue 3 重构后由 `npm run build` 生成）
 static/dist/
 
