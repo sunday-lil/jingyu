@@ -1,7 +1,11 @@
 # 静屿 · 更新日志（CHANGELOG）
 
-> 全部版本变更记录（v2.2.2 → v2.7.5），按版本倒序排列。
+> 全部版本变更记录（v2.2.2 → v2.7.6），按版本倒序排列。
 > 各版本部署须知见 [DEPLOYMENT.md](DEPLOYMENT.md)；决策背景与踩坑见 [HANDOFF.md](HANDOFF.md)。
+
+---
+
+> 🛰️ **2026-12-27 v2.7.6 Ubuntu 生产服务器自动更新 + 每日私有备份**：在生产 Ubuntu 24.04（腾讯云轻量）启用 server-side 自动运维。① **自动更新**：新增 `scripts/linux/jingyu-auto-update.sh` + `.service/.timer` + installer，安装为 `/usr/local/sbin/jingyu-auto-update`；systemd timer 开机 2 分钟后首次、之后每 5 分钟检查 `origin/main`。仅当目标 SHA 的 GitHub Actions `ci` workflow 已完成且 `success` 才部署（API 不可达/未完成/失败均保持现状）。更新前备份 `data/healing.db`/`.env`/`static/dist` 到 `/var/backups/jingyu/autodeploy/`，`git merge --ff-only` 后仅在需要时 `pip install -r`、`npm ci --registry=https://registry.npmjs.org`、`NODE_OPTIONS=--max-old-space-size=1536 npm run build`，统一 `chown www:www` + `chmod 600 .env`，重启后轮询 `/api/music` 健康检查最多 40 秒。失败通过 `ERR` trap 自动 `git reset --hard` 回旧 SHA、恢复旧 `static/dist`、重启旧版并再检查；不自动还原数据库（备份留人工）。② **每日私有备份**：新增 `jingyu-backup.sh` + timer，每日 03:30（随机延迟最多 10 分钟、Persistent=true），`umask 077`，归档数据库/.env/证书目录（含私钥）/Nginx 站点配置到 `/var/backups/jingyu/daily/`，保留 14 份；logrotate 每周保留 8 份 `/var/log/jingyu-auto-update.log`、`jingyu-backup.log`。③ **服务器加固**：安装时写入系统级 `git config --system safe.directory /www/wwwroot`（修复 systemd root 与 ubuntu 用户 `.gitconfig` 不一致导致的 dubious ownership）；生产 `.env` 已从 664 收紧为 `600`、`QI_DEBUG=true` 改为 `false`，先备份到 `/root/jingyu-env-before-hardening-*.bak`，`start.py restart` 后本地 API 与公网 HTTPS 均 200。④ **验证**：只读盘点 Ubuntu 24.04.4、服务 `start.py fg --prod`、当前提交 `1bc5d1b`、磁盘 22%、内存 1.9G + swap 1.9G；两个 timer enabled/active，手工运行 `jingyu-auto-update` 输出 `up-to-date at 1bc5d1b`（exit 0），`jingyu-backup` 生成 20K 归档并核对含 `.env`/`healing.db`(274KB)/cert/nginx conf；真实新提交→CI→自动部署链路待本次 v2.7.6 推送后验证。未提交任何服务器密码/IP 到公开仓库；脚本均在仓库内。同步 DEPLOYMENT/DEVELOPMENT §3.24/HANDOFF §6.35/PROJECT_STATE/README/CHANGELOG/docs README 等。
 
 ---
 

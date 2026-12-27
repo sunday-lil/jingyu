@@ -1,0 +1,13 @@
+[Unit]
+Description=Jingyu private daily backup (data + .env + certificates + Nginx config)
+ConditionPathExists=/www/wwwroot/.git
+ConditionPathExists=/usr/local/sbin/jingyu-backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/jingyu-backup
+TimeoutStartSec=300
+Nice=15
+IOSchedulingClass=idle
+StandardOutput=append:/var/log/jingyu-backup.log
+StandardError=append:/var/log/jingyu-backup.log

@@ -1,0 +1,14 @@
+[Unit]
+Description=Jingyu automatic deployment (CI-gated git update + build + health check)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/www/wwwroot/.git
+ConditionPathExists=/usr/local/sbin/jingyu-auto-update
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/jingyu-auto-update
+TimeoutStartSec=600
+Nice=10
+StandardOutput=append:/var/log/jingyu-auto-update.log
+StandardError=append:/var/log/jingyu-auto-update.log

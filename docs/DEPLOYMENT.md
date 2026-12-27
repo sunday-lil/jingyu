@@ -4,7 +4,7 @@
 
 > 🔒 **改了本文件涉及的部署配置（端口 / Nginx / systemd / HTTPS / 反代 / 前端构建），必须同步更新**：[README §1](../README.md) / [HANDOFF §1](HANDOFF.md) / [AGENTS.md](../AGENTS.md)。详见 [HANDOFF §12](HANDOFF.md) 文档自动同步铁律。
 
-> **当前版本：v2.7.5（2026-12-27）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留当前部署步骤。
+> **当前版本：v2.7.6（2026-12-27）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留当前部署步骤。
 >
 > **部署三件事**：① 拉代码 ② 配置 `.env` ③ `python start.py`（默认生产模式；`static/dist/index.html` 不存在会自动 `npm install + npm run build`）。
 >
@@ -12,6 +12,47 @@
 > - 数据库迁移在启动时自动执行（`_migrate_legacy_columns()` + `Base.metadata.create_all`），不需要手动 ALTER。
 > - AI 可选：`.env` 的 `QI_NVIDIA_API_KEY` 留空也能跑，3 个端点会优雅降级。
 > - 后台入口是 `/admin/login`（`/admin` 会 302 到 `/admin/`）。
+
+---
+
+## Ubuntu 自动更新与每日备份（systemd，v2.7.6 加）
+
+适用于当前 Ubuntu 24.04 生产服务器（`/www/wwwroot`，宝塔 Python 项目环境）。脚本在仓库 [scripts/linux/](../scripts/linux/)。
+
+### 安装/更新定时任务
+
+```bash
+cd /www/wwwroot
+git pull --ff-only origin main
+sudo bash scripts/linux/install-jingyu-ops.sh
+sudo systemctl list-timers 'jingyu-*' --no-pager
+```
+
+安装脚本会：把 `jingyu-auto-update.sh` / `jingyu-backup.sh` 装到 `/usr/local/sbin/`；把四个 unit 和 logrotate 配置写入系统；确保系统级 `git config --system safe.directory /www/wwwroot`；创建私有目录 `/var/lib/jingyu-autodeploy`、`/var/backups/jingyu/{autodeploy,daily}`；启用并启动两个 timer。
+
+### 行为
+
+| 定时器 | 频率 | 行为 |
+| :--- | :--- | :--- |
+| `jingyu-auto-update.timer` | 开机 2 分钟后首次，之后每 5 分钟 | 仅当 `origin/main` 前进且目标 SHA 的 GitHub Actions `ci` workflow 已完成并 `success` 才更新；备份 → `git merge --ff-only` → 按变更执行 pip/npm ci/build → 重启 → `/api/music` 健康检查；失败自动回滚代码与旧 `static/dist` 并重启旧版 |
+| `jingyu-backup.timer` | 每日 03:30（随机延迟最多 10 分钟，`Persistent=true`） | 私有归档 `/var/backups/jingyu/daily/jingyu-*.tar.gz`（数据库/`.env`/证书私钥/Nginx 配置），保留最新 14 份；`umask 077` |
+
+- 自动更新备份放在 `/var/backups/jingyu/autodeploy/<UTC>-<sha>/`，**不自动恢复数据库**；如迁移失败需用备份人工恢复。
+- 日志：`/var/log/jingyu-auto-update.log`、`/var/log/jingyu-backup.log`（logrotate 每周，保留 8 份）。
+- 手动检查/演练：
+
+```bash
+sudo /usr/local/sbin/jingyu-auto-update --dry-run   # 只 fetch + CI 检查，不改动
+sudo systemctl start jingyu-backup.service          # 立即执行一次备份
+sudo systemctl list-timers 'jingyu-*' --no-pager
+sudo tail -n 50 /var/log/jingyu-auto-update.log
+sudo ls -lh /var/backups/jingyu/daily/
+```
+
+- 修改 `scripts/linux/` 后要**重新运行 installer**；服务器 `/usr/local/sbin` 的运行副本不会随 `git pull` 自动更新。
+- 本机制依赖服务器可访问 GitHub API（`api.github.com`）与 `github.com` fetch；若网络不可达，自动更新保守跳过，不会部署。需先确保系统级 `safe.directory`，脚本/installer 已处理。
+- 手动应急更新/回滚仍可按上方“方式”或 `git reset --hard <commit>` + 重新 build；自动更新不替代备份与人工确认。
+- 服务器 `.env` 建议 `chmod 600`、`QI_DEBUG=false`；脚本本身不修改用户库。
 
 ---
 

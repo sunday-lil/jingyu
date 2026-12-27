@@ -1,0 +1,11 @@
+[Unit]
+Description=Poll Jingyu main every 5 minutes and auto-deploy CI-green commits
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=jingyu-auto-update.service
+
+[Install]
+WantedBy=timers.target

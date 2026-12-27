@@ -1,6 +1,6 @@
 # 项目现状快照
 
-> 当前版本：**v2.7.5**（2026-12-27）
+> 当前版本：**v2.7.6**（2026-12-27）
 > 本文件只回答「现在是什么状态、能不能跑、还剩什么问题」。版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 1. 总体状态
@@ -23,9 +23,10 @@
 | 入口 IA | ✅ | 首页三主动作→按意图分组→指南内直达；B01 全局导航仍保留全部现有路由。v2.7.2 修复指南宽度/触控、AI 区间距、单曲队列末曲暂停与回退目标 |
 | UI 视觉 | ✅ | v2.7.3「雾海编辑风」：首页、琴音页、全局导航、播放器与氛围背景统一升级；根目录 [DESIGN.md](../DESIGN.md) 为视觉契约，不新增运行时依赖 |
 | Windows 部署 | ✅ | 根目录 [deploy.ps1](../deploy.ps1)：自动装 Git/Python/Node，首次生成随机 `.env` 秘密，保留已有 `.env`/数据库，更新时强制 `npm ci` + 重建 dist；v2.7.4 |
+| Ubuntu 自动运维 | ✅ | [scripts/linux](../scripts/linux/)：`jingyu-auto-update.timer` 每 5 分钟轮询 main，GitHub Actions `ci` 成功才部署；更新前备份、按需 pip/npm、健康检查失败回滚；`jingyu-backup.timer` 每日 03:30 备份 data/.env/cert/nginx，保留 14 份；生产 Ubuntu 已安装验证（v2.7.6） |
 | HTTPS | ❌ | 本地 HTTP；生产需 Nginx + Let's Encrypt |
 
-> **本地复验（v2.7.3 视觉 / v2.7.4 部署脚本 / v2.7.5 锁文件修复）**：Python 3.15.2 / Node 26.13.1；隔离 SQLite `pytest -q tests` **38 passed / 538 warnings**；`npm run build` 通过；A、B01、B03、B05、B02、B02 deep、B12 共 **7 项 Playwright smoke** 全部通过；`node tests/test_player_intervals.mjs` 输出 `PLAYER_INTERVALS_OK`；`compileall` 通过。另做 320/390/768/769/1024/1280/1440 七宽度布局审计：0 横向溢出、首页/琴音卡 0 重叠、页面 0 console/page error，预览图见 `artifacts/site-previews-2026-12-26/`（gitignored）。GitHub Actions run **51935397613**（提交 `41db037`）backend/frontend/e2e/windows 四项 job 全成功。v2.7.4 新增 `deploy.ps1`（PowerShell 5.1 解析 0 error，临时目录两轮 clone/venv/pip/随机 `.env`/npm ci/build 均成功，重建后 `.env` 哈希不变）。v2.7.5 修复服务器 npm 12 EALLOWREMOTE：`frontend/package-lock.json` 235 个 `resolved` 由 npmmirror 全部切回 `https://registry.npmjs.org`、integrity 未变；本机以 `npm ci --registry=https://registry.npmjs.org --allow-remote=none`（模拟 npm 12 严格策略）干净安装成功（188 packages，退出码 0，`node_modules/.bin/vite` 存在），随后 `npm run build` 成功。`deploy.ps1` 已固定 `--registry=https://registry.npmjs.org`。未在目标服务器实际执行安装器、防火墙或服务启动；未做实体设备矩阵。测试使用随机临时数据库和独立端口，不读写真实库；未做实体设备矩阵。
+> **本地复验（v2.7.3 视觉 / v2.7.4 部署脚本 / v2.7.5 锁文件修复 / v2.7.6 Ubuntu 自动运维）**：Python 3.15.2 / Node 26.13.1；隔离 SQLite `pytest -q tests` **38 passed / 538 warnings**；`npm run build` 通过；A、B01、B03、B05、B02、B02 deep、B12 共 **7 项 Playwright smoke** 全部通过；`node tests/test_player_intervals.mjs` 输出 `PLAYER_INTERVALS_OK`；`compileall` 通过。另做 320/390/768/769/1024/1280/1440 七宽度布局审计：0 横向溢出、首页/琴音卡 0 重叠、页面 0 console/page error，预览图见 `artifacts/site-previews-2026-12-26/`（gitignored）。GitHub Actions run **51935397613**（提交 `41db037`）backend/frontend/e2e/windows 四项 job 全成功。v2.7.4 新增 `deploy.ps1`（PowerShell 5.1 解析 0 error，临时目录两轮 clone/venv/pip/随机 `.env`/npm ci/build 均成功，重建后 `.env` 哈希不变）。v2.7.5 修复服务器 npm 12 EALLOWREMOTE：`frontend/package-lock.json` 235 个 `resolved` 由 npmmirror 全部切回 `https://registry.npmjs.org`、integrity 未变；本机以 `npm ci --registry=https://registry.npmjs.org --allow-remote=none`（模拟 npm 12 严格策略）干净安装成功（188 packages，退出码 0，`node_modules/.bin/vite` 存在），随后 `npm run build` 成功。`deploy.ps1` 已固定 `--registry=https://registry.npmjs.org`。v2.7.6 已通过 SSH 在 Ubuntu 24.04 生产服务器安装并启用 `jingyu-auto-update.timer`（5 分钟）与 `jingyu-backup.timer`（每日 03:30），完成只读盘点：当前提交 `1bc5d1b`、Uvicorn `start.py fg --prod` 运行、127.0.0.1:5000 与公网 HTTPS 均 200、证书有效至 2027-01-02、磁盘 22%、内存 1.9G+1.9G swap。已把 `.env` 权限从 664 收紧为 600、`QI_DEBUG=true` 改为 `false`（备份 `.env`）并重启验证；手工运行自动更新输出 `up-to-date at 1bc5d1b`（exit 0），手工运行备份生成私有归档（data/healing.db + .env + 证书 + Nginx 配置）并校验包内条目。自动更新脚本的 CI 门控、拉取、备份、构建、健康检查、回滚逻辑通过 `bash -n` 与服务器安装，真实自动更新流程待下一次 main 推送后验证。首次安装时发现 systemd(root) 的 Git `safe.directory` 与 ubuntu 用户不同，已通过 installer 写入系统级 `/etc/gitconfig` 并在脚本内再次确保。未做实体设备矩阵。测试使用随机临时数据库和独立端口，不读写真实库；未做实体设备矩阵。
 
 ## 2. 模块矩阵
 
