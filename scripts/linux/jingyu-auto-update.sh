@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Jingyu automatic deployment for Ubuntu / BT Python project.
-# Triggered by jingyu-auto-update.timer every 5 minutes.
+# Triggered by jingyu-auto-update.timer every 8 hours (v2.7.9).
 # Only updates when: origin/main moved AND GitHub Actions "ci" succeeded for target SHA.
 # Keeps backups; on build/restart/health failure rolls back code + dist and restarts old version.
 set -Eeuo pipefail

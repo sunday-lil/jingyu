@@ -4,7 +4,7 @@
 
 > 🔒 **改了本文件涉及的部署配置（端口 / Nginx / systemd / HTTPS / 反代 / 前端构建），必须同步更新**：[README §1](../README.md) / [HANDOFF §1](HANDOFF.md) / [AGENTS.md](../AGENTS.md)。详见 [HANDOFF §12](HANDOFF.md) 文档自动同步铁律。
 
-> **当前版本：v2.7.8（2026-12-27）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留当前部署步骤。
+> **当前版本：v2.7.9（2026-12-27）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留当前部署步骤。
 >
 > **部署三件事**：① 拉代码 ② 配置 `.env` ③ `python start.py`（默认生产模式；`static/dist/index.html` 不存在会自动 `npm install + npm run build`）。
 >
@@ -34,7 +34,7 @@ sudo systemctl list-timers 'jingyu-*' --no-pager
 
 | 定时器 | 频率 | 行为 |
 | :--- | :--- | :--- |
-| `jingyu-auto-update.timer` | 开机 2 分钟后首次，之后每 5 分钟 | 仅当 `origin/main` 前进且目标 SHA 的 GitHub Actions `ci` workflow 已完成并 `success` 才更新；备份 → `git reset --hard origin/main` → 按变更执行 pip/npm ci/build → `chown -R www:www /www/wwwroot` → `python start.py restart` / `status` → `/api/music` 健康检查；失败自动回滚代码与旧 `static/dist` 并重启旧版 |
+| `jingyu-auto-update.timer` | 开机 2 分钟后首次，之后每 8 小时（v2.7.9 起） | 仅当 `origin/main` 前进且目标 SHA 的 GitHub Actions `ci` workflow 已完成并 `success` 才更新；备份 → `git reset --hard origin/main` → 按变更执行 pip/npm ci/build → `chown -R www:www /www/wwwroot` → `python start.py restart` / `status` → `/api/music` 健康检查；失败自动回滚代码与旧 `static/dist` 并重启旧版 |
 | `jingyu-backup.timer` | 每日 03:30（随机延迟最多 10 分钟，`Persistent=true`） | 私有归档 `/var/backups/jingyu/daily/jingyu-*.tar.gz`（数据库/`.env`/证书私钥/Nginx 配置），保留最新 14 份；`umask 077` |
 
 

@@ -1,7 +1,11 @@
 # 静屿 · 更新日志（CHANGELOG）
 
-> 全部版本变更记录（v2.2.2 → v2.7.8），按版本倒序排列。
+> 全部版本变更记录（v2.2.2 → v2.7.9），按版本倒序排列。
 > 各版本部署须知见 [DEPLOYMENT.md](DEPLOYMENT.md)；决策背景与踩坑见 [HANDOFF.md](HANDOFF.md)。
+
+---
+
+> ⏱️ **2026-12-27 v2.7.9 自动更新轮询改为每 8 小时**：按用户要求把 `jingyu-auto-update.timer` 从每 5 分钟改为每 8 小时。变更 `scripts/linux/jingyu-auto-update.timer`：`OnUnitActiveSec=8h`、`AccuracySec=1min`，`OnBootSec=2min` 保留（开机 2 分钟后首检）；脚本头部注释同步。服务器已安装新 unit、`systemctl daemon-reload` + `restart jingyu-auto-update.timer`，`systemctl list-timers` 确认下次触发 **2026-12-28 00:17:01 CST**（约 8 小时；上次 16:17:01 CST）；`jingyu-backup.timer` 仍每日 03:30 不变；`/api/music` 本地与公网仍 200，后端仍由 `start.py` 管理（按 v2.7.8 指南流程）。CI 门控、备份、回滚逻辑不变。同步 README、PROJECT_STATE、ARCHITECTURE、DEVELOPMENT、DEPLOYMENT、HANDOFF、docs/README、首页提案、曲目清单与版本号 2.7.9。
 
 ---
 

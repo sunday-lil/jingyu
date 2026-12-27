@@ -1,6 +1,6 @@
 # 静屿 · 文档地图
 
-> 当前版本：**v2.7.8**（2026-12-27）
+> 当前版本：**v2.7.9**（2026-12-27）
 > 本目录只放过程文档；根目录保留 [README.md](../README.md)（产品首页 + 开发者速查）、[AGENTS.md](../AGENTS.md)（工作规则）、[DESIGN.md](../DESIGN.md)（人/AI 共用视觉契约）与 [deploy.ps1](../deploy.ps1)（Windows Server 一键部署脚本），其余为代码 / 配置 / 启动脚本。
 
 ## 一、按角色读
@@ -31,7 +31,7 @@
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 为什么这样分层、数据流、鉴权、AI、后台、安全的架构解释 | 操作步骤（→ DEVELOPMENT / DEPLOYMENT） |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 开发铁律、前端开发模式、常见改动流程、踩坑复现与修法 | 产品介绍、部署上线 |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | 宝塔 / systemd / nohup 部署、Nginx、HTTPS、备份、验证 | 功能设计、版本历史 |
-| [CHANGELOG.md](CHANGELOG.md) | **全部版本变更历史**（v2.2.2 → v2.7.8） | 当前状态、操作指南 |
+| [CHANGELOG.md](CHANGELOG.md) | **全部版本变更历史**（v2.2.2 → v2.7.9） | 当前状态、操作指南 |
 | [曲目清单.md](曲目清单.md) | 22 首曲目清单、音频放置方式、当前接入状态 | 音频架构决策（→ ARCHITECTURE） |
 | [HOME_REDESIGN_PROPOSAL.md](HOME_REDESIGN_PROPOSAL.md) | 首页重构设计提案（第一期已落地；v2.7.1–v2.7.3 已重整入口层级与视觉系统，小岛等级第二期仍待拍板） | 已上线功能说明 |
 | [静屿-产品重构与交互验收手册.md](静屿-产品重构与交互验收手册.md) | 交接版 1.0 的验收边界与 B11–B61 清单（历史基线文档） | 当前版本状态或实体设备已通过证明 |
@@ -41,7 +41,7 @@
 
 1. **代码**是唯一事实来源；文档与代码冲突时，以代码为准并立即修文档。
 2. **CHANGELOG** 是历史事实；其他文档只保留「当前仍有效」的信息。
-3. 版本号以 [app/main.py](../app/main.py) `FastAPI(version=...)` 为准（当前 `2.7.8`）。
+3. 版本号以 [app/main.py](../app/main.py) `FastAPI(version=...)` 为准（当前 `2.7.9`）。
 
 ## 四、维护规则
 
