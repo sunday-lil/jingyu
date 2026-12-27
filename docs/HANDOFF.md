@@ -3,7 +3,7 @@
 > 写给接手这个项目的下一个 AI（Cursor / Copilot / Devin / 任何 Agent）。
 > 本文 = 项目元信息 + 关键决策 + 踩坑清单；完整文档地图见 [README.md](README.md)。
 
-> **当前版本：v2.7.4（2026-12-26）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
+> **当前版本：v2.7.5（2026-12-27）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
 
 ---
 
@@ -13,7 +13,7 @@
 **类型**：治愈系身心疗愈 Web 应用
 **性质**：非商业 / 纯治愈 / 隐私边界清晰 / 轻运营
 **代码体量**：约 3 000 行 Python（FastAPI 纯 API 后端 + SPA fallback）+ Vue 3 SPA 工程化前端（`frontend/`，约 3 000 行 `.vue`/`.js`）
-**当前阶段**：v2.7.4（2026-12-26）——A 阶段已独立验收、推送；B01–B06 已落地；v2.7.2 修复首页/播放器回归；v2.7.3 完成「雾海编辑风」视觉刷新；v2.7.4 新增根目录 [deploy.ps1](../deploy.ps1)（Windows Server 自动装 Git/Python/Node、建环境、生成 `.env`、构建、启动与 HTTP 验证）。业务功能/路由未改；实体设备未测矩阵仍见 B 阶段报告。
+**当前阶段**：v2.7.5（2026-12-27）——A 阶段已独立验收、推送；B01–B06 已落地；v2.7.2 修复首页/播放器回归；v2.7.3 完成「雾海编辑风」视觉刷新；v2.7.4 新增根目录 [deploy.ps1](../deploy.ps1)（Windows Server 自动装 Git/Python/Node、建环境、生成 `.env`、构建、启动与 HTTP 验证）；v2.7.5 修复 npm 12 `EALLOWREMOTE`：锁文件 235 个 `resolved` 全部切回官方 npm registry，脚本固定 `npm ci --registry=https://registry.npmjs.org`。业务功能/路由未改；实体设备未测矩阵仍见 B 阶段报告。
 
 ---
 
@@ -232,7 +232,7 @@ webwrold/
 
 ## 4. 实现阶段（摘要）
 
-> 逐版本细节（v2.2.2 → v2.7.4）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
+> 逐版本细节（v2.2.2 → v2.7.5）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
 
 | 阶段 | 主要内容 | 代码落点 |
 |---|---|---|
@@ -1024,7 +1024,8 @@ TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'
 - `.env` 只在不存在时生成，随机 `QI_SECRET_KEY` / `QI_ADMIN_PASSWORD`（不写日志），已有 `.env` / `data\healing.db` 不动；首次写入 `QI_HOST=0.0.0.0`，已有 `.env` 需手工改。
 - 防火墙默认 `Private,Domain`；云服务器公网直连需 `-AllowPublicFirewall`；脚本不改云安全组、不配置 HTTPS 反代。
 - 更新固定流程：`git pull --ff-only` → pip → `npm ci` → `start.py build` → `start.py restart` → 验证 `/api/music` HTTP 200。不要只 restart，否则旧 `static/dist` 仍会被 FastAPI 提供。
-- 验证：脚本用 Windows PowerShell 5.1 `Parser::ParseFile()` 解析 0 错误（2197 tokens）；在临时目录实际执行两轮（`-SkipPrerequisites -SkipFirewall -NoStart`）：首轮 clone/venv/pip/随机 `.env`/npm ci/build 全成功，次轮 pull+重建成功且 `.env` 哈希不变；未实际执行安装器、防火墙与服务启动，这些以目标机执行日志为准。
+- 验证：脚本用 Windows PowerShell 5.1 `Parser::ParseFile()` 解析 0 错误；在临时目录实际执行两轮（`-SkipPrerequisites -SkipFirewall -NoStart`）：首轮 clone/venv/pip/随机 `.env`/npm ci/build 全成功，次轮 pull+重建成功且 `.env` 哈希不变；未实际执行安装器、防火墙与服务启动，这些以目标机执行日志为准。
+- **npm 12 EALLOWREMOTE（v2.7.5 修复）**：服务器 npm 12 默认 `allow-remote=none`，锁文件指向 `registry.npmmirror.com` 时 `npm ci` 拒绝下载，随后 `npm run build` 报 `vite 不是内部或外部命令`。现 `frontend/package-lock.json` 235 个 `resolved` 已全部改回 `https://registry.npmjs.org`（integrity 不变）；脚本与手工命令固定 `npm.cmd ci --registry=https://registry.npmjs.org --no-audit --no-fund`。本机以 `--allow-remote=none` 模拟 npm 12 验证安装 188 包、vite 可执行、build 成功。不要用镜像 registry 重新生成 lockfile。
 - 2026-12-26 说明：脚本只解决 Windows 自动部署；Linux 仍用 systemd/宝塔，不做跨平台自动安装。
 
 ---
@@ -1387,5 +1388,5 @@ git commit -m "chore(deps): bump bcrypt to 4.2"
 
 ---
 
-> 最后更新：2026-12-26（v2.7.4：新增 Windows Server 一键部署脚本 deploy.ps1；自动装 Git/Python/Node、生成 .env、构建、启动与 HTTP 验证）。
-> 代码版本：v2.7.4（2026-12-26）。
+> 最后更新：2026-12-27（v2.7.5：修复 npm 12 EALLOWREMOTE——前端锁文件 235 个 tarball 地址由 npmmirror 切回 registry.npmjs.org；deploy.ps1 固定官方 registry 执行 npm ci）。
+> 代码版本：v2.7.5（2026-12-27）。

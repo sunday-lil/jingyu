@@ -2,7 +2,7 @@
 
 > 改代码前**必读**。这里汇总了当前仍然有效的开发铁律 + 踩坑复现与修法；逐版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
-> **当前版本：v2.7.4（2026-12-26）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
+> **当前版本：v2.7.5（2026-12-27）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
 
 ---
 
@@ -1173,6 +1173,7 @@ curl -b c.txt -X POST http://127.0.0.1:5000/api/ai/healing \
 - `.env` 只在不存在时创建，已有配置、管理员密码与 `data/healing.db` 绝不覆盖；首次密码随机生成并打印到控制台，不写入日志。`QI_HOST=0.0.0.0` 只在首次模板写入；已有 `.env` 若仍为 `127.0.0.1` 需手工修改。
 - 防火墙默认只开 `Private,Domain`；云主机公网 IP 需用户显式 `-AllowPublicFirewall`，生产长期建议 HTTPS 反向代理，脚本不会代替反代或安全组配置。
 - 脚本不会调用 `--init-db`、不会删除用户库、不会启动开发模式；执行前需管理员 PowerShell（安装器/防火墙权限）。
+- **npm 12 的 EALLOWREMOTE**：npm 12 默认 `allow-remote=none`，当 `package-lock.json` 的 `resolved` 主机与当前 registry 不一致就拒绝下载 tarball；`frontend/package-lock.json` 已全部固定 `https://registry.npmjs.org`（235 项，integrity 未变）。`deploy.ps1` 固定 `npm ci --registry=https://registry.npmjs.org`；不要用 `--registry=npmmirror` 重新生成 lockfile，否则服务器 `npm ci` 会再次失败。
 
 ---
 

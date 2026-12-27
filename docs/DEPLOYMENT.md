@@ -4,7 +4,7 @@
 
 > 🔒 **改了本文件涉及的部署配置（端口 / Nginx / systemd / HTTPS / 反代 / 前端构建），必须同步更新**：[README §1](../README.md) / [HANDOFF §1](HANDOFF.md) / [AGENTS.md](../AGENTS.md)。详见 [HANDOFF §12](HANDOFF.md) 文档自动同步铁律。
 
-> **当前版本：v2.7.4（2026-12-26）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留当前部署步骤。
+> **当前版本：v2.7.5（2026-12-27）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留当前部署步骤。
 >
 > **部署三件事**：① 拉代码 ② 配置 `.env` ③ `python start.py`（默认生产模式；`static/dist/index.html` 不存在会自动 `npm install + npm run build`）。
 >
@@ -34,7 +34,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\deploy.ps1
 2. 克隆 `https://github.com/sunday-lil/jingyu.git` 到 `C:\jingyu`（默认 `main` 分支）；如果目录已是 git 仓库则 `git pull --ff-only`，失败会中止，不覆盖本地修改。
 3. 创建/复用 `C:\jingyu\.venv`，`pip install --upgrade pip` + `pip install -r requirements.txt`。
 4. 首次创建 `.env`：复制 `.env.example`，生成随机 `QI_SECRET_KEY`（64 hex）与后台管理员密码（`secrets.token_urlsafe(18)`），写 `QI_HOST=0.0.0.0`、`QI_PORT=5000`、`QI_DEBUG=false`，管理员用户名 `admin`；密码只在控制台打印并保存在 gitignored `.env`。**已有 `.env` 永不覆盖**。
-5. 在 `frontend/` 执行 `npm.cmd ci --no-audit --no-fund`，再 `python start.py build` 输出 `static/dist`；更新时同样重跑，不会沿用旧前端产物。
+5. 在 `frontend/` 执行 `npm.cmd ci --registry=https://registry.npmjs.org --no-audit --no-fund`，再 `python start.py build` 输出 `static/dist`；更新时同样重跑，不会沿用旧前端产物。
 6. 新增 Windows 防火墙入站规则 `Jingyu TCP 5000`，默认 `Private,Domain`；云主机公网直连加 `-AllowPublicFirewall`（`Any`）。然后 `start.py restart`。
 7. 轮询 `http://127.0.0.1:5000/api/music` 直到 HTTP 200（最多 30 秒），打印访问地址、后台入口与日志路径；失败给出日志位置。
 
@@ -72,6 +72,7 @@ git pull --ff-only origin main
 - `start.py restart` 不会自动重建前端；脚本已固定先 `npm ci` + `start.py build`，手工更新也请保持这个顺序。
 - 直接暴露 `http://服务器IP:5000` 为明文 HTTP，仅建议内网或临时验证；正式公网请配置 HTTPS 反向代理，并将 `.env` 的 `QI_HOST` 改回 `127.0.0.1` 后关闭 5000 公网入站。脚本不修改云安全组。
 - 已有数据库 `data\healing.db`、`.env`、`logs\` 不在覆盖范围内；迁移仍由应用启动自动执行。
+- **常见错误 `EALLOWREMOTE`（npm 12）**：`package-lock.json` 内的 `resolved` 若指向 npmmirror 等第三方主机，npm 12 默认 `allow-remote=none` 会拒绝下载，导致 `node_modules` 未安装、`vite` 找不到。v2.7.5 已把锁文件 235 个地址全部改为 `https://registry.npmjs.org`；部署脚本也固定官方 registry。手工安装请用 `npm.cmd ci --registry=https://registry.npmjs.org --no-audit --no-fund`；不要在服务器用镜像源重新生成 lockfile。
 - AI 可选：`QI_NVIDIA_API_KEY` 留空也可启动；在 `.env` 填写后重启生效。
 
 ---

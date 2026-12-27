@@ -364,7 +364,9 @@ Write-Host '[5/7] Install frontend dependencies and build...'
 $frontendDir = Join-Path $InstallDir 'frontend'
 Push-Location $frontendDir
 try {
-    & npm.cmd ci --no-audit --no-fund
+    # Lockfile is pinned to the official registry; npm 12 blocks mismatched
+    # third-party tarball hosts (EALLOWREMOTE), so keep registry aligned.
+    & npm.cmd ci --registry=https://registry.npmjs.org --no-audit --no-fund
     if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
 } finally {
     Pop-Location

@@ -1,6 +1,6 @@
 # 项目现状快照
 
-> 当前版本：**v2.7.4**（2026-12-26）
+> 当前版本：**v2.7.5**（2026-12-27）
 > 本文件只回答「现在是什么状态、能不能跑、还剩什么问题」。版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 1. 总体状态
@@ -25,7 +25,7 @@
 | Windows 部署 | ✅ | 根目录 [deploy.ps1](../deploy.ps1)：自动装 Git/Python/Node，首次生成随机 `.env` 秘密，保留已有 `.env`/数据库，更新时强制 `npm ci` + 重建 dist；v2.7.4 |
 | HTTPS | ❌ | 本地 HTTP；生产需 Nginx + Let's Encrypt |
 
-> **本地复验（2026-12-26 v2.7.3 / 部署脚本 v2.7.4）**：Python 3.15.2 / Node 26.13.1；隔离 SQLite `pytest -q tests` **38 passed / 538 warnings**；`npm run build` 通过；A、B01、B03、B05、B02、B02 deep、B12 共 **7 项 Playwright smoke** 全部通过；`node tests/test_player_intervals.mjs` 输出 `PLAYER_INTERVALS_OK`；`compileall` 通过。另做 320/390/768/769/1024/1280/1440 七宽度布局审计：0 横向溢出、首页/琴音卡 0 重叠、页面 0 console/page error，预览图见 `artifacts/site-previews-2026-12-26/`（gitignored）。GitHub Actions run **51935397613**（提交 `41db037`）backend/frontend/e2e/windows 四项 job 全成功。v2.7.4 新增 `deploy.ps1`，用 Windows PowerShell 5.1 语言解析器验证语法通过（0 error），并在临时目录实际运行两次（`-SkipPrerequisites -SkipFirewall -NoStart`）：首次 clone、建 venv、装 Python 依赖、生成随机 `.env`、`npm ci`、生产构建全部成功（退出码 0）；二次运行验证 `git pull --ff-only`、重建成功且 `.env` SHA-256 完全不变。`.env` 无 BOM，`QI_DEBUG=false`/`QI_HOST=0.0.0.0`/`QI_PORT=5000`/管理员账号存在。未实际执行安装器、防火墙或服务启动（需在目标服务器上验证）。测试使用随机临时数据库和独立端口，不读写真实库；未做实体设备矩阵。
+> **本地复验（v2.7.3 视觉 / v2.7.4 部署脚本 / v2.7.5 锁文件修复）**：Python 3.15.2 / Node 26.13.1；隔离 SQLite `pytest -q tests` **38 passed / 538 warnings**；`npm run build` 通过；A、B01、B03、B05、B02、B02 deep、B12 共 **7 项 Playwright smoke** 全部通过；`node tests/test_player_intervals.mjs` 输出 `PLAYER_INTERVALS_OK`；`compileall` 通过。另做 320/390/768/769/1024/1280/1440 七宽度布局审计：0 横向溢出、首页/琴音卡 0 重叠、页面 0 console/page error，预览图见 `artifacts/site-previews-2026-12-26/`（gitignored）。GitHub Actions run **51935397613**（提交 `41db037`）backend/frontend/e2e/windows 四项 job 全成功。v2.7.4 新增 `deploy.ps1`（PowerShell 5.1 解析 0 error，临时目录两轮 clone/venv/pip/随机 `.env`/npm ci/build 均成功，重建后 `.env` 哈希不变）。v2.7.5 修复服务器 npm 12 EALLOWREMOTE：`frontend/package-lock.json` 235 个 `resolved` 由 npmmirror 全部切回 `https://registry.npmjs.org`、integrity 未变；本机以 `npm ci --registry=https://registry.npmjs.org --allow-remote=none`（模拟 npm 12 严格策略）干净安装成功（188 packages，退出码 0，`node_modules/.bin/vite` 存在），随后 `npm run build` 成功。`deploy.ps1` 已固定 `--registry=https://registry.npmjs.org`。未在目标服务器实际执行安装器、防火墙或服务启动；未做实体设备矩阵。测试使用随机临时数据库和独立端口，不读写真实库；未做实体设备矩阵。
 
 ## 2. 模块矩阵
 

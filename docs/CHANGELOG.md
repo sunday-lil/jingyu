@@ -1,7 +1,11 @@
 # 静屿 · 更新日志（CHANGELOG）
 
-> 全部版本变更记录（v2.2.2 → v2.7.4），按版本倒序排列。
+> 全部版本变更记录（v2.2.2 → v2.7.5），按版本倒序排列。
 > 各版本部署须知见 [DEPLOYMENT.md](DEPLOYMENT.md)；决策背景与踩坑见 [HANDOFF.md](HANDOFF.md)。
+
+---
+
+> 🧪 **2026-12-27 v2.7.5 修复服务器 npm 12 EALLOWREMOTE**：用户在 Windows Server 上运行 `npm.cmd ci` 报 `code EALLOWREMOTE / Fetching packages of type "remote" have been disabled`，拒绝 `vue-router@https://registry.npmmirror.com/...`，随后 `npm.cmd run build` 因 `node_modules` 未安装而报 `'vite' 不是内部或外部命令`。根因：`frontend/package-lock.json` 的 235 个 `resolved` 全部指向 `registry.npmmirror.com`；服务器新版 npm（npm 12）默认 `allow-remote=none`，tarball 主机与当前官方 registry 不一致时被判定为 remote URL 并拒绝。修复：① 把锁文件 235 个 `resolved` 主机全部替换为 `https://registry.npmjs.org`（路径/版本/integrity 不变），锁文件其余结构不动；② `deploy.ps1` 的安装命令固定为 `npm.cmd ci --registry=https://registry.npmjs.org --no-audit --no-fund`，避免全局镜像源再次造成主机不一致；③ 文档补充 EALLOWREMOTE 排查与“不要用镜像重生成 lockfile”。验证：本机用 `npm.cmd ci --registry=https://registry.npmjs.org --allow-remote=none --no-audit --no-fund`（用 npm 11 的严格 `allow-remote=none` 模拟 npm 12）成功安装 188 个包（退出码 0，`node_modules/.bin/vite` 存在），随后 `npm.cmd run build` 构建成功（Vite 2.51s）。此修复不改业务代码、不升级依赖版本、不需要数据库迁移。
 
 ---
 
