@@ -2,7 +2,7 @@
 
 > 改代码前**必读**。这里汇总了当前仍然有效的开发铁律 + 踩坑复现与修法；逐版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
-> **当前版本：v2.7.7（2026-12-27）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
+> **当前版本：v2.7.8（2026-12-27）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
 
 ---
 
@@ -1179,10 +1179,10 @@ curl -b c.txt -X POST http://127.0.0.1:5000/api/ai/healing \
 
 ### 3.24 Ubuntu 自动更新与每日备份（v2.7.6 加）
 
-- 入口文件在 [scripts/linux/](../scripts/linux/)：`jingyu.service`、`jingyu-auto-update.sh`、`jingyu-backup.sh`、对应 `.service/.timer`、`jingyu-ops.logrotate`、`install-jingyu-ops.sh`。后端是独立 systemd 服务 `jingyu.service`（User=www/Group=www，`start.py fg --prod`，`Restart=always`）；自动更新/备份为一次性 timer，不能把 uvicorn 作为 updater oneshot 的子进程，否则停止/清理 updater cgroup 可能杀死后端。**生产服务器上的已安装副本在 `/usr/local/sbin/jingyu-auto-update` 与 `/usr/local/sbin/jingyu-backup`，修改仓库脚本后必须重新运行 `sudo bash scripts/linux/install-jingyu-ops.sh` 才会更新运行副本。**
+- 入口文件在 [scripts/linux/](../scripts/linux/)：`jingyu-auto-update.sh`、`jingyu-backup.sh`、对应 `.service/.timer`、`jingyu-ops.logrotate`、`install-jingyu-ops.sh`。**后端严格按服务器指南由 `start.py` 管理**（PID `/www/wwwroot/run/healing.pid`、日志 `logs/healing.log`、`start.py status`），不要再建第二个后端 systemd 服务。自动更新 oneshot 必须设 `KillMode=process`，否则停止/清理 updater 的 cgroup 会连带杀掉 `start.py` 启动的 uvicorn。
 - 自动更新条件：systemd timer 每 5 分钟运行；`git fetch origin main` 后发现 `origin/main` 前移；先查 GitHub Actions API，目标 SHA 必须有 `name=ci` 且 `conclusion=success` 的已完成 run，否则跳过/等待，绝不部署未过 CI 的提交。
-- 更新步骤：备份 `data/healing.db`、`.env`、`static/dist` 到 `/var/backups/jingyu/autodeploy/<UTC时间>-<短SHA>/` → `git merge --ff-only <target>` → 若 `requirements.txt` 变化才 `pip install -r` → 若 `frontend/` 变化才构建（lock/package 变化或 vite 缺失时先 `npm ci --registry=https://registry.npmjs.org --no-audit --no-fund`，再 `NODE_OPTIONS=--max-old-space-size=1536 npm run build`）→ `chown -R www:www` + `chmod 600 .env` → `systemctl restart jingyu.service` → 轮询 `http://127.0.0.1:5000/api/music` 最多 40 秒。
-- 回滚：`ERR` trap 在合并/安装/构建/重启/健康检查失败时 `git reset --hard` 回旧 SHA，恢复旧 `static/dist`，`systemctl restart jingyu.service` 重启旧服务并再次健康检查；**不自动还原数据库**（备份包保留供人工处理），回滚健康检查再失败会写 CRITICAL 到 `/var/log/jingyu-auto-update.log`。
+- 更新步骤（按指南）：备份 `data/healing.db`、`.env`、`static/dist` 到 `/var/backups/jingyu/autodeploy/<UTC>-<sha>/` → 加载宝塔 Python 项目环境与项目 env → `git fetch --all` + `git reset --hard origin/main` → 若 `requirements.txt` 变化才 `pip install -r requirements.txt` → 若 `frontend/` 变化才 `NODE_OPTIONS=--max-old-space-size=1536 npm ci --registry=https://registry.npmjs.org --no-audit --no-fund` + `npm run build` → `chown -R www:www /www/wwwroot` + `chmod 600 .env` → `python start.py restart` → `python start.py status` → 轮询健康检查 `/api/music` 最多 40 秒。GitHub Actions `ci` 门控是部署前的保护层，目标 SHA 未通过不部署。
+- 回滚：`ERR` trap 在更新/安装/构建/重启/健康检查失败时 `git reset --hard <旧SHA>`，恢复旧 `static/dist`，用 `python start.py restart` 重启旧服务并再次健康检查；**不自动还原数据库**（备份包保留供人工处理）；回滚健康检查再失败会写 CRITICAL 到 `/var/log/jingyu-auto-update.log`。
 - Git 权限：仓库属主 `www:www`，timer 以 root 运行；`ubuntu` 用户的 `~/.gitconfig` safe.directory 对 systemd 无效，installer/脚本必须写系统级 `git config --system --add safe.directory /www/wwwroot`。不要在 systemd 下裸跑 `git` 而不设 safe.directory。
 - 备份：`jingyu-backup.timer` 每日 03:30（带最多 10 分钟随机延迟，Persistent=true），`umask 077`，归档在 `/var/backups/jingyu/daily/jingyu-YYYYMMDD-HHMMSS.tar.gz`，保留最新 14 份；包含 SQLite、`.env`、证书目录（含私钥）和 `python_wwwroot.conf`，只能私有保存/加密下载，不进 Git。自动更新备份与每日备份分开。
 - 日志：`/var/log/jingyu-auto-update.log`、`/var/log/jingyu-backup.log`，logrotate 每周轮转保留 8 份；`journalctl -u jingyu-auto-update -u jingyu-backup` 也可查。脚本为 LF、无 BOM；部署前 `bash -n scripts/linux/*.sh`。手工演练：`sudo /usr/local/sbin/jingyu-auto-update --dry-run`（只 fetch/CI 检查，不修改）及 `sudo systemctl start jingyu-backup.service`。

@@ -12,12 +12,13 @@ export LANG=C.UTF-8
 REPO="${JINGYU_REPO:-/www/wwwroot}"
 BRANCH="${JINGYU_BRANCH:-main}"
 GITHUB_SLUG="${JINGYU_GITHUB:-sunday-lil/jingyu}"
-PYTHON_BIN="${JINGYU_PYTHON:-/www/server/pyporject_evn/versions/3.15.3/bin/python}"
 NPM_BIN="${JINGYU_NPM:-/usr/bin/npm}"
 NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=1536}"
 STATE_DIR="${JINGYU_STATE_DIR:-/var/lib/jingyu-autodeploy}"
 BACKUP_ROOT="${JINGYU_BACKUP_ROOT:-/var/backups/jingyu/autodeploy}"
 LOCK_FILE="${JINGYU_LOCK:-/run/jingyu-auto-update.lock}"
+BT_ENV_SCRIPT="${JINGYU_BT_ENV:-/www/server/python_project/btpyprojectenv.sh}"
+BT_PROJECT_ENV="${JINGYU_BT_PROJECT_ENV:-/www/server/python_project/vhost/env/wwwroot.env}"
 DRY_RUN=0
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
 
@@ -36,6 +37,18 @@ if [ ! -d .git ]; then
   log "ERROR: $REPO is not a git repository"
   exit 1
 fi
+# Follow the documented server procedure: load the BT project Python environment
+# and the project env before running git/pip/npm/python start.py.
+set +u
+unset _BT_PROJECT_ENV
+source "$BT_ENV_SCRIPT" wwwroot
+source "$BT_PROJECT_ENV"
+set -u
+PYTHON_BIN="$(command -v python || true)"
+if [ -z "$PYTHON_BIN" ] || [ ! -x "$PYTHON_BIN" ]; then
+  log "ERROR: BT Python environment activation failed (python not found)"
+  exit 1
+fi
 # systemd runs as root while the repo is owned by www:www; trust only this path.
 if ! git config --system --get-all safe.directory 2>/dev/null | grep -qxF "$REPO"; then
   git config --system --add safe.directory "$REPO" 2>/dev/null || true
@@ -49,7 +62,7 @@ if [ ! -x "$NPM_BIN" ]; then
   exit 1
 fi
 
-if ! timeout 90 git fetch --quiet origin "$BRANCH"; then
+if ! timeout 90 git fetch --all --quiet; then
   log "ERROR: git fetch failed; keeping current deployment"
   exit 1
 fi
@@ -116,12 +129,10 @@ CHANGED="$(git diff --name-only "$CURRENT" "$TARGET")"
 FRONTEND_CHANGED=0
 BACKEND_CHANGED=0
 DEPS_CHANGED=0
-LOCK_CHANGED=0
 if printf '%s\n' "$CHANGED" | grep -q '^frontend/'; then FRONTEND_CHANGED=1; fi
-if printf '%s\n' "$CHANGED" | grep -qE '^frontend/(package-lock\.json|package\.json)$'; then LOCK_CHANGED=1; fi
 if printf '%s\n' "$CHANGED" | grep -qE '^(requirements\.txt|start\.py|app/|templates/|static/)'; then BACKEND_CHANGED=1; fi
 if printf '%s\n' "$CHANGED" | grep -qE '^requirements\.txt$'; then DEPS_CHANGED=1; fi
-log "changed flags: frontend=$FRONTEND_CHANGED backend=$BACKEND_CHANGED deps=$DEPS_CHANGED lock=$LOCK_CHANGED"
+log "changed flags: frontend=$FRONTEND_CHANGED backend=$BACKEND_CHANGED deps=$DEPS_CHANGED"
 
 wait_health() {
   local i
@@ -132,14 +143,6 @@ wait_health() {
     sleep 1
   done
   return 1
-}
-
-restart_service() {
-  if systemctl list-unit-files jingyu.service --no-legend 2>/dev/null | grep -q '^jingyu.service'; then
-    systemctl restart jingyu.service
-  else
-    "$PYTHON_BIN" "$REPO/start.py" restart
-  fi
 }
 
 rollback() {
@@ -157,7 +160,8 @@ rollback() {
   # The backup is preserved at $BK for manual recovery.
   chown -R www:www "$REPO" >/dev/null 2>&1
   chmod 600 "$REPO/.env" >/dev/null 2>&1
-  restart_service >/dev/null 2>&1
+  "$PYTHON_BIN" "$REPO/start.py" restart >/dev/null 2>&1
+  "$PYTHON_BIN" "$REPO/start.py" status >/dev/null 2>&1 || true
   if wait_health; then
     log "ROLLBACK OK: service healthy on ${CURRENT:0:7}; inspect backup $BK"
   else
@@ -168,8 +172,8 @@ rollback() {
 trap rollback ERR
 
 log "deploying ${CURRENT:0:7} -> ${TARGET:0:7}"
-# Fast-forward only. The working tree should have no tracked local edits.
-git merge --ff-only "$TARGET"
+# Follow the documented server update procedure (backup was taken above).
+git reset --hard "origin/$BRANCH"
 chown -R www:www "$REPO"
 chmod 600 "$REPO/.env" 2>/dev/null || true
 
@@ -179,10 +183,8 @@ if [ "$DEPS_CHANGED" = 1 ]; then
 fi
 
 if [ "$FRONTEND_CHANGED" = 1 ]; then
-  if [ "$LOCK_CHANGED" = 1 ] || [ ! -x "$REPO/frontend/node_modules/.bin/vite" ]; then
-    log "npm ci (official registry)"
-    (cd "$REPO/frontend" && NODE_OPTIONS="$NODE_OPTIONS" "$NPM_BIN" ci --registry=https://registry.npmjs.org --no-audit --no-fund)
-  fi
+  log "npm ci (official registry)"
+  (cd "$REPO/frontend" && NODE_OPTIONS="$NODE_OPTIONS" "$NPM_BIN" ci --registry=https://registry.npmjs.org --no-audit --no-fund)
   log "frontend build"
   (cd "$REPO/frontend" && NODE_OPTIONS="$NODE_OPTIONS" "$NPM_BIN" run build)
 fi
@@ -190,8 +192,9 @@ chown -R www:www "$REPO"
 chmod 600 "$REPO/.env" 2>/dev/null || true
 
 if [ "$BACKEND_CHANGED" = 1 ] || [ "$FRONTEND_CHANGED" = 1 ]; then
-  log "restarting service"
-  restart_service
+  log "python start.py restart"
+  "$PYTHON_BIN" "$REPO/start.py" restart
+  "$PYTHON_BIN" "$REPO/start.py" status || true
   if ! wait_health; then
     log "ERROR: local API health check failed after restart"
     false

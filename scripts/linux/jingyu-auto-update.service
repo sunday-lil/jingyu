@@ -10,5 +10,6 @@ Type=oneshot
 ExecStart=/usr/local/sbin/jingyu-auto-update
 TimeoutStartSec=600
 Nice=10
+KillMode=process
 StandardOutput=append:/var/log/jingyu-auto-update.log
 StandardError=append:/var/log/jingyu-auto-update.log

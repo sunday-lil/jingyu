@@ -1,7 +1,11 @@
 # 静屿 · 更新日志（CHANGELOG）
 
-> 全部版本变更记录（v2.2.2 → v2.7.7），按版本倒序排列。
+> 全部版本变更记录（v2.2.2 → v2.7.8），按版本倒序排列。
 > 各版本部署须知见 [DEPLOYMENT.md](DEPLOYMENT.md)；决策背景与踩坑见 [HANDOFF.md](HANDOFF.md)。
+
+---
+
+> 🧭 **2026-12-27 v2.7.8 严格回归《服务器 AI 全权托管指南》**：用户明确要求必须按指南执行，纠正 v2.7.7 的自定义 systemd 后端方案。① **停用并移除自建 `jingyu.service`**，恢复指南的后端管理方式：加载宝塔 Python 项目环境与项目 env → `python start.py restart` → `python start.py status`（当前 PID 114671，`start.py status` 运行中）；PID/日志回到 `run/healing.pid`、`logs/healing.log`。② **自动更新流程按指南重写**：加载宝塔环境 → `git fetch --all` → 若 `origin/main` 前移且目标 SHA 的 GitHub Actions `ci` success（保留的部署前安全门）→ 备份 → **`git reset --hard origin/main`** → `requirements.txt` 变化时 `pip install -r requirements.txt` → `frontend/` 变化时 `NODE_OPTIONS=--max-old-space-size=1536 npm ci --registry=https://registry.npmjs.org --no-audit --no-fund` + `npm run build` → `chown -R www:www /www/wwwroot` + `chmod 600 .env` → `python start.py restart` + `python start.py status` → 健康检查；失败回滚旧提交/旧 `static/dist` 并用 `python start.py restart` 恢复旧版。③ **防止 updater cgroup 误杀**：`jingyu-auto-update.service` 设 `KillMode=process`，停止/清理 oneshot updater 不再连带终止 `start.py` 启动的 uvicorn；不要再新建第二个后端 systemd 服务。④ **验证**：服务器已移除 unit、通过宝塔环境运行 `start.py`，切换后本地 `127.0.0.1:5000/api/music` 与公网 HTTPS 均 200；此前自动更新记录保留（`1bc5d1b -> c6c84c9`、`c6c84c9 -> cff1bb4`，docs-only `cff1bb4 -> 848d903` 未重启）；本次 v2.7.8 推送后由 timer 按指南式 `start.py restart` 做真实链路复验。同步 README、PROJECT_STATE、ARCHITECTURE、DEPLOYMENT、DEVELOPMENT §3.24、HANDOFF §6.35、docs README、首页提案、曲目清单与安装脚本。
 
 ---
 
