@@ -1040,7 +1040,7 @@ TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'
 - 常见坑：systemd 以 root 跑 git 时 `HOME=/root`，看不到 ubuntu 用户的 safe.directory，曾报 `dubious ownership`；已在 installer/脚本写入系统级 `/etc/gitconfig`。不要删除。
 - **后端不要挂在 updater cgroup 下**：2026-12-27 首次自动部署 `c6c84c9` 成功后，手工 `systemctl stop jingyu-auto-update.service` 把脚本启动的 uvicorn 子进程一并杀死，出现短暂 502/000；现改为独立 `jingyu.service`（User=www/Group=www, WorkingDirectory=/www/wwwroot, ExecStart=venv python start.py fg --prod, Restart=always），updater/rollback 都 `systemctl restart jingyu.service`。服务器上不要再手工 `start.py restart`。
 - 自动服务器操作仅限这台 Ubuntu 生产服务器（`/www/wwwroot`）；Windows `deploy.ps1` 是另一套，不混用。
-- 验证：生产服务器已启用 timer；手工备份归档含 `healing.db/.env/cert/nginx config`、`.env` 600 + `QI_DEBUG=false`；真实自动更新已成功把 `1bc5d1b` 自动升到 `c6c84c9`（GitHub Actions run `52075146558` success；服务器日志 `SUCCESS: deployed c6c84c9`）；迁移 `jingyu.service` 后为 active，本地/公网 HTTPS 均 200。后续 v2.7.7 推送将再次验证独立服务下的自动更新链路。
+- 验证：生产服务器已启用 timer；手工备份归档含 `healing.db/.env/cert/nginx config`、`.env` 600 + `QI_DEBUG=false`；真实自动更新已成功把 `1bc5d1b` 自动升到 `c6c84c9`（GitHub Actions run `52075146558` success；服务器日志 `SUCCESS: deployed c6c84c9`）；迁移 `jingyu.service` 后为 active，本地/公网 HTTPS 均 200。随后 v2.7.7 推送 `cff1bb4` 在 CI run `52076201117` 成功后，由 timer 自动部署完成 `c6c84c9 -> cff1bb4`（日志 `SUCCESS: deployed cff1bb4`），独立 `jingyu.service` 下本地/公网 HTTPS 200，链路验证通过。
 
 ---
 
@@ -1402,5 +1402,5 @@ git commit -m "chore(deps): bump bcrypt to 4.2"
 
 ---
 
-> 最后更新：2026-12-27（v2.7.7：后端迁移独立 jingyu.service 修复 updater cgroup 误杀；自动更新已在生产完成一次真实 CI 门控部署；其余 v2.7.6 自动备份/回滚保持）。
+> 最后更新：2026-12-27（v2.7.7：后端迁移独立 jingyu.service 修复 updater cgroup 误杀；自动更新已在生产完成两次真实 CI 门控部署（c6c84c9、cff1bb4）；其余 v2.7.6 自动备份/回滚保持）。
 > 代码版本：v2.7.7（2026-12-27）。
