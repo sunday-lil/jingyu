@@ -134,6 +134,14 @@ wait_health() {
   return 1
 }
 
+restart_service() {
+  if systemctl list-unit-files jingyu.service --no-legend 2>/dev/null | grep -q '^jingyu.service'; then
+    systemctl restart jingyu.service
+  else
+    "$PYTHON_BIN" "$REPO/start.py" restart
+  fi
+}
+
 rollback() {
   local rc=$?
   trap - ERR
@@ -149,7 +157,7 @@ rollback() {
   # The backup is preserved at $BK for manual recovery.
   chown -R www:www "$REPO" >/dev/null 2>&1
   chmod 600 "$REPO/.env" >/dev/null 2>&1
-  "$PYTHON_BIN" "$REPO/start.py" restart >/dev/null 2>&1
+  restart_service >/dev/null 2>&1
   if wait_health; then
     log "ROLLBACK OK: service healthy on ${CURRENT:0:7}; inspect backup $BK"
   else
@@ -183,7 +191,7 @@ chmod 600 "$REPO/.env" 2>/dev/null || true
 
 if [ "$BACKEND_CHANGED" = 1 ] || [ "$FRONTEND_CHANGED" = 1 ]; then
   log "restarting service"
-  "$PYTHON_BIN" "$REPO/start.py" restart
+  restart_service
   if ! wait_health; then
     log "ERROR: local API health check failed after restart"
     false

@@ -3,7 +3,7 @@
 > 写给接手这个项目的下一个 AI（Cursor / Copilot / Devin / 任何 Agent）。
 > 本文 = 项目元信息 + 关键决策 + 踩坑清单；完整文档地图见 [README.md](README.md)。
 
-> **当前版本：v2.7.6（2026-12-27）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
+> **当前版本：v2.7.7（2026-12-27）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
 
 ---
 
@@ -13,7 +13,7 @@
 **类型**：治愈系身心疗愈 Web 应用
 **性质**：非商业 / 纯治愈 / 隐私边界清晰 / 轻运营
 **代码体量**：约 3 000 行 Python（FastAPI 纯 API 后端 + SPA fallback）+ Vue 3 SPA 工程化前端（`frontend/`，约 3 000 行 `.vue`/`.js`）
-**当前阶段**：v2.7.6（2026-12-27）——A 阶段已独立验收、推送；B01–B06 已落地；v2.7.2 修复首页/播放器回归；v2.7.3 完成「雾海编辑风」视觉刷新；v2.7.4 新增根目录 [deploy.ps1](../deploy.ps1)（Windows Server 自动装 Git/Python/Node、建环境、生成 `.env`、构建、启动与 HTTP 验证）；v2.7.5 修复 npm 12 `EALLOWREMOTE`：锁文件 235 个 `resolved` 全部切回官方 npm registry，脚本固定 `npm ci --registry=https://registry.npmjs.org`；v2.7.6 在生产 Ubuntu 安装 systemd 自动更新（CI 成功才部署 + 失败回滚）与每日私有备份定时任务。业务功能/路由未改；实体设备未测矩阵仍见 B 阶段报告。
+**当前阶段**：v2.7.7（2026-12-27）——A 阶段已独立验收、推送；B01–B06 已落地；v2.7.2 修复首页/播放器回归；v2.7.3 完成「雾海编辑风」视觉刷新；v2.7.4 新增根目录 [deploy.ps1](../deploy.ps1)（Windows Server 自动装 Git/Python/Node、建环境、生成 `.env`、构建、启动与 HTTP 验证）；v2.7.5 修复 npm 12 `EALLOWREMOTE`：锁文件 235 个 `resolved` 全部切回官方 npm registry，脚本固定 `npm ci --registry=https://registry.npmjs.org`；v2.7.6 在生产 Ubuntu 安装 systemd 自动更新（CI 成功才部署 + 失败回滚）与每日私有备份定时任务；v2.7.7 将后端迁移为独立 `jingyu.service`（User=www/Restart=always），修复 updater cgroup 可能连带杀后端的问题。业务功能/路由未改；实体设备未测矩阵仍见 B 阶段报告。
 
 ---
 
@@ -232,7 +232,7 @@ webwrold/
 
 ## 4. 实现阶段（摘要）
 
-> 逐版本细节（v2.2.2 → v2.7.6）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
+> 逐版本细节（v2.2.2 → v2.7.7）统一见 [CHANGELOG.md](CHANGELOG.md)。这里只列对交接有影响的主线。
 
 | 阶段 | 主要内容 | 代码落点 |
 |---|---|---|
@@ -1038,8 +1038,9 @@ TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'
 - 失败回滚：`ERR` trap 在合并、pip、npm、build、restart、health 检查失败时 `git reset --hard` 回旧 SHA、恢复旧 `static/dist`、重启旧服务并再检查 `/api/music`。不自动恢复数据库（备份保留在 `/var/backups/jingyu/autodeploy/<stamp>-<sha>/`）；回滚仍失败记 CRITICAL，需要人工。
 - 安全加固：生产 `.env` 已 `chmod 600`、`QI_DEBUG=false`，原 `.env` 备份在 `/root/jingyu-env-before-hardening-*.bak`（600）；自动更新/备份中的 `.env` 与证书私钥属于敏感数据，永远不进 Git。每日备份在 `/var/backups/jingyu/daily/`，保留 14 份。
 - 常见坑：systemd 以 root 跑 git 时 `HOME=/root`，看不到 ubuntu 用户的 safe.directory，曾报 `dubious ownership`；已在 installer/脚本写入系统级 `/etc/gitconfig`。不要删除。
+- **后端不要挂在 updater cgroup 下**：2026-12-27 首次自动部署 `c6c84c9` 成功后，手工 `systemctl stop jingyu-auto-update.service` 把脚本启动的 uvicorn 子进程一并杀死，出现短暂 502/000；现改为独立 `jingyu.service`（User=www/Group=www, WorkingDirectory=/www/wwwroot, ExecStart=venv python start.py fg --prod, Restart=always），updater/rollback 都 `systemctl restart jingyu.service`。服务器上不要再手工 `start.py restart`。
 - 自动服务器操作仅限这台 Ubuntu 生产服务器（`/www/wwwroot`）；Windows `deploy.ps1` 是另一套，不混用。
-- 验证：生产服务器已启用两个 timer、手工 `jingyu-auto-update` 输出 `up-to-date at 1bc5d1b`、手工备份归档包含 `healing.db/.env/cert/nginx config`、`.env` 600 + debug=false 重启后本地/公网 200；真实“新提交→CI→自动拉取构建重启”由下一次 main 推送验证。
+- 验证：生产服务器已启用 timer；手工备份归档含 `healing.db/.env/cert/nginx config`、`.env` 600 + `QI_DEBUG=false`；真实自动更新已成功把 `1bc5d1b` 自动升到 `c6c84c9`（GitHub Actions run `52075146558` success；服务器日志 `SUCCESS: deployed c6c84c9`）；迁移 `jingyu.service` 后为 active，本地/公网 HTTPS 均 200。后续 v2.7.7 推送将再次验证独立服务下的自动更新链路。
 
 ---
 
@@ -1401,5 +1402,5 @@ git commit -m "chore(deps): bump bcrypt to 4.2"
 
 ---
 
-> 最后更新：2026-12-27（v2.7.6：生产 Ubuntu 启用 systemd 自动更新——GitHub CI 成功才部署，失败回滚；每日自动私有备份数据库/.env/证书/Nginx；.env 600 + QI_DEBUG=false）。
-> 代码版本：v2.7.6（2026-12-27）。
+> 最后更新：2026-12-27（v2.7.7：后端迁移独立 jingyu.service 修复 updater cgroup 误杀；自动更新已在生产完成一次真实 CI 门控部署；其余 v2.7.6 自动备份/回滚保持）。
+> 代码版本：v2.7.7（2026-12-27）。

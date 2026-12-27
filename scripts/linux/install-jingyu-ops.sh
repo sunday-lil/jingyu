@@ -10,6 +10,7 @@ fi
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="${JINGYU_REPO:-/www/wwwroot}"
+PYTHON_BIN="${JINGYU_PYTHON:-/www/server/pyporject_evn/versions/3.15.3/bin/python}"
 
 if [ ! -d "$REPO/.git" ]; then
   echo "ERROR: $REPO is not a git repository" >&2
@@ -24,6 +25,7 @@ fi
 
 install -m 0755 "$SRC/jingyu-auto-update.sh" /usr/local/sbin/jingyu-auto-update
 install -m 0755 "$SRC/jingyu-backup.sh" /usr/local/sbin/jingyu-backup
+install -m 0644 "$SRC/jingyu.service" /etc/systemd/system/jingyu.service
 install -m 0644 "$SRC/jingyu-auto-update.service" /etc/systemd/system/jingyu-auto-update.service
 install -m 0644 "$SRC/jingyu-auto-update.timer" /etc/systemd/system/jingyu-auto-update.timer
 install -m 0644 "$SRC/jingyu-backup.service" /etc/systemd/system/jingyu-backup.service
@@ -36,5 +38,18 @@ touch /var/log/jingyu-auto-update.log /var/log/jingyu-backup.log
 chmod 640 /var/log/jingyu-auto-update.log /var/log/jingyu-backup.log
 
 systemctl daemon-reload
+
+# Migrate the old detached `start.py fg --prod` process (owned by root) to a
+# proper systemd service so its lifecycle is independent from this oneshot updater.
+if systemctl is-active --quiet jingyu.service; then
+  systemctl restart jingyu.service
+else
+  if [ -x "$PYTHON_BIN" ]; then
+    "$PYTHON_BIN" "$REPO/start.py" stop >/dev/null 2>&1 || true
+  fi
+  systemctl enable --now jingyu.service
+fi
+
 systemctl enable --now jingyu-auto-update.timer jingyu-backup.timer
+chmod 600 "$REPO/.env" 2>/dev/null || true
 systemctl list-timers 'jingyu-*' --no-pager
