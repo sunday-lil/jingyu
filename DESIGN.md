@@ -140,6 +140,7 @@
 ## 6. AI 改动流程（必须遵守）
 
 1. 先读本文件、`frontend/src/assets/styles/main.css` 与目标组件的 scoped CSS；不要凭空发明另一套颜色/圆角。
+   - 需要逐像素的执行细则（令牌表、断点、组件尺寸、页面布局、验收断言、偏差清单）见 [docs/UI_EXECUTION_SPEC.md](docs/UI_EXECUTION_SPEC.md)；本文件是原则契约，两者冲突时以本文件为准。
 2. 新样式优先用变量和 `.kicker / .section-title / .btn / .card` 原语；确有局部差异再写 scoped CSS。
 3. 修改导航/首页/琴音页后至少运行：
    - `cd frontend && npm run build`

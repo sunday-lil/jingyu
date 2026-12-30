@@ -1,7 +1,11 @@
 # 静屿 · 更新日志（CHANGELOG）
 
-> 全部版本变更记录（v2.2.2 → v2.7.9），按版本倒序排列。
+> 全部版本变更记录（v2.2.2 → v2.7.10），按版本倒序排列。
 > 各版本部署须知见 [DEPLOYMENT.md](DEPLOYMENT.md)；决策背景与踩坑见 [HANDOFF.md](HANDOFF.md)。
+
+---
+
+> 🔁 **2026-12-30 v2.7.10 自动更新改为「停止服务 → 重新编译 → 启动服务」+ UI 执行规范文档**：① `scripts/linux/jingyu-auto-update.sh` 部署阶段重排：`git reset --hard origin/main` → **`python start.py stop`**（失败即中止并走回滚）→ 重新编译（`requirements.txt` 变化才 `pip install -r`；`frontend/` 变化才 `npm ci --registry=https://registry.npmjs.org`；**每次部署都 `npm run build`**）→ `chown -R www:www /www/wwwroot` + `chmod 600 .env` → **`python start.py start`** → `status` → `/api/music` 健康检查；`ERR` trap 回滚仍 `git reset --hard` + 恢复旧 `static/dist` + `start.py restart`；CI 门控、备份、timer 周期不变。服务器运行副本需重新安装（`install -m 0755` 覆盖 `/usr/local/sbin/jingyu-auto-update`）。② 新增 [docs/UI_EXECUTION_SPEC.md](UI_EXECUTION_SPEC.md)：从 `main.css`/`tailwind.config.js`/`AppLayout.vue`/`GlobalPlayer.vue`/`MusicListView.vue` 等代码抽取的精确令牌、字号阶梯、断点、三端导航与播放器尺寸、通用组件契约、页面级布局、七宽度验收断言、禁止偏离清单，以及 P1 偏差项（播放器 36px 命中区→44px；Therapy/登录/404 的 emoji 头部→单色字标；Tailwind 旧五音高饱和色冻结）；`DESIGN.md §6` 与 `docs/README.md` 增加入口。③ 同步 README（版本徽章 v2.7.10、部署流程描述）、PROJECT_STATE、ARCHITECTURE、DEPLOYMENT、DEVELOPMENT、HANDOFF、docs/README 与 `app/main.py` 版本号 `2.7.10`。④ 自测：`bash -n scripts/linux/jingyu-auto-update.sh`（在服务器 Linux 环境执行）+ `python -m compileall -q app start.py`；未改业务路由/接口/前端逻辑。
 
 ---
 

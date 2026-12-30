@@ -6,7 +6,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-sunday--lil%2Fjingyu-181717?logo=github)](https://github.com/sunday-lil/jingyu)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Status](https://img.shields.io/badge/status-v2.7.9-success)]()
+[![Status](https://img.shields.io/badge/status-v2.7.10-success)]()
 
 **English** — Jingyu (静屿, "Quiet Isle") is a non-commercial healing web app: guqin five-tone music, a body-mind therapy guide, private diaries, public diary bottles, scheduled future letters, mood calendar, and a garden that grows with check-ins. Built with FastAPI + Vue 3 + Three.js. Self-host in two commands.
 
@@ -53,7 +53,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\deploy.ps1
 
 脚本可从仓库 raw 地址先下载：`https://raw.githubusercontent.com/sunday-lil/jingyu/main/deploy.ps1`。完整参数与更新说明见 [DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 
-**生产 Ubuntu 服务器**使用 [scripts/linux/](scripts/linux/) 下的 systemd 定时任务（后端按服务器指南由 `start.py` 管理并保留 PID/日志/status，自动更新/备份为独立 oneshot timer）：每 8 小时检查 `origin/main`，只部署 GitHub Actions `ci` 成功的提交；更新前自动备份、按需安装依赖和重建前端、重启并做健康检查，失败自动回滚代码和旧前端产物。每日 03:30 自动备份数据库、`.env`、证书与 Nginx 配置（私有目录保留 14 份）。安装见 [DEPLOYMENT.md](docs/DEPLOYMENT.md) 的“Ubuntu 自动更新与每日备份”。
+**生产 Ubuntu 服务器**使用 [scripts/linux/](scripts/linux/) 下的 systemd 定时任务（后端按服务器指南由 `start.py` 管理并保留 PID/日志/status，自动更新/备份为独立 oneshot timer）：每 8 小时检查 `origin/main`，只部署 GitHub Actions `ci` 成功的提交；更新前自动备份，更新按「合入代码 → `start.py stop` → 按需 `pip install` / `npm ci`，并每次 `npm run build` 重新编译前端 → `start.py start`」执行，再做健康检查，失败自动回滚代码和旧前端产物。每日 03:30 自动备份数据库、`.env`、证书与 Nginx 配置（私有目录保留 14 份）。安装见 [DEPLOYMENT.md](docs/DEPLOYMENT.md) 的“Ubuntu 自动更新与每日备份”。
 
 > **2026-12-20 环境验证**：已在 Python 3.15.2 / Node 26.13.1 / npm 11.20.0 下通过 `compileall`、`npm run build`、`start.py restart` / `start.py stop` 与首页/音乐/调理/登录/忘记密码浏览器 smoke；`logs/healing.log` 无 ERROR。环境版本高于最低要求，旧命令仍可直接用。
 

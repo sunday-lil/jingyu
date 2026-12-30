@@ -2,7 +2,8 @@
 # Jingyu automatic deployment for Ubuntu / BT Python project.
 # Triggered by jingyu-auto-update.timer every 8 hours (v2.7.9).
 # Only updates when: origin/main moved AND GitHub Actions "ci" succeeded for target SHA.
-# Keeps backups; on build/restart/health failure rolls back code + dist and restarts old version.
+# Deploy order (v2.7.10): update code -> stop service -> rebuild frontend -> start service.
+# Keeps backups; on build/start/health failure rolls back code + dist and restarts old version.
 set -Eeuo pipefail
 
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -177,6 +178,14 @@ git reset --hard "origin/$BRANCH"
 chown -R www:www "$REPO"
 chmod 600 "$REPO/.env" 2>/dev/null || true
 
+# 1) 停止服务：编译期间旧进程不再占用静态产物/数据库连接。
+log "stopping service (python start.py stop)"
+if ! "$PYTHON_BIN" "$REPO/start.py" stop; then
+  log "ERROR: failed to stop service; aborting deploy"
+  false
+fi
+
+# 2) 重新编译：依赖变化才重装，前端每次部署都重新构建到 static/dist。
 if [ "$DEPS_CHANGED" = 1 ]; then
   log "installing Python requirements"
   "$PYTHON_BIN" -m pip install -r "$REPO/requirements.txt" --disable-pip-version-check --quiet
@@ -185,22 +194,19 @@ fi
 if [ "$FRONTEND_CHANGED" = 1 ]; then
   log "npm ci (official registry)"
   (cd "$REPO/frontend" && NODE_OPTIONS="$NODE_OPTIONS" "$NPM_BIN" ci --registry=https://registry.npmjs.org --no-audit --no-fund)
-  log "frontend build"
-  (cd "$REPO/frontend" && NODE_OPTIONS="$NODE_OPTIONS" "$NPM_BIN" run build)
 fi
+log "frontend build"
+(cd "$REPO/frontend" && NODE_OPTIONS="$NODE_OPTIONS" "$NPM_BIN" run build)
 chown -R www:www "$REPO"
 chmod 600 "$REPO/.env" 2>/dev/null || true
 
-if [ "$BACKEND_CHANGED" = 1 ] || [ "$FRONTEND_CHANGED" = 1 ]; then
-  log "python start.py restart"
-  "$PYTHON_BIN" "$REPO/start.py" restart
-  "$PYTHON_BIN" "$REPO/start.py" status || true
-  if ! wait_health; then
-    log "ERROR: local API health check failed after restart"
-    false
-  fi
-else
-  log "non-runtime change only; restart not required"
+# 3) 启动服务：前面已 stop，无论变更类型都必须重新启动。
+log "starting service (python start.py start)"
+"$PYTHON_BIN" "$REPO/start.py" start
+"$PYTHON_BIN" "$REPO/start.py" status || true
+if ! wait_health; then
+  log "ERROR: local API health check failed after start"
+  false
 fi
 
 if ! wait_health; then
