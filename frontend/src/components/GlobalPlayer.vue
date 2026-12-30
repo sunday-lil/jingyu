@@ -88,8 +88,8 @@ const seek = (event) => {
 }
 .global-player__bar { display: flex; align-items: center; gap: 8px; }
 .global-player__control {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   display: inline-grid;
   place-items: center;
   border: none;
@@ -165,7 +165,7 @@ const seek = (event) => {
   gap: 10px;
 }
 .global-player__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--color-text-muted); }
-.global-player__row .btn { padding: 7px 12px; min-height: 34px; font-size: 12px; }
+.global-player__row .btn { padding: 7px 12px; min-height: 44px; font-size: 12px; }
 .global-player__notice { font-size: 12px; color: var(--color-accent-dark); }
 .global-player__toast { bottom: 88px; }
 @media (max-width: 768px) {
@@ -177,7 +177,7 @@ const seek = (event) => {
   }
   .global-player__progress,
   .global-player__time { display: none; }
-  .global-player__control { min-width: 40px; min-height: 40px; }
+  .global-player__control { min-width: 44px; min-height: 44px; }
   .global-player__control--main { min-width: 44px; min-height: 44px; }
   .global-player__info { padding: 2px 4px; }
   .global-player__title { font-size: 14px; }
