@@ -51,7 +51,7 @@ async function handleSubmit() {
 <template>
   <div class="auth-page">
     <div class="auth-card card">
-      <div class="auth-card__icon">🔑</div>
+      <div class="auth-card__icon" aria-hidden="true">静</div>
       <h1 class="auth-card__title">{{ done ? '密码已重置' : '找回密码' }}</h1>
       <p class="auth-card__verse">
         {{ done ? '"海风记得你，回来就好。"' : '"用注册时保存的恢复码，换一把新钥匙。"' }}
@@ -133,7 +133,7 @@ async function handleSubmit() {
 <style scoped>
 .auth-page { min-height: 70vh; display: grid; place-items: center; padding: 40px 16px; }
 .auth-card { max-width: 430px; width: 100%; padding: 38px 30px; text-align: center; }
-.auth-card__icon { font-size: 46px; margin-bottom: 10px; display: inline-block; }
+.auth-card__icon { width: 36px; height: 36px; border-radius: 3px; background: var(--color-accent); color: #F7F3E9; font-family: var(--font-serif); font-size: 18px; margin-bottom: 10px; display: inline-grid; place-items: center; }
 .auth-card__title { font-family: var(--font-serif); font-size: 27px; font-weight: 400; letter-spacing: .12em; margin: 0 0 8px; }
 .auth-card__verse { color: var(--color-text-muted); font-style: italic; font-family: var(--font-serif); margin: 0 0 24px; font-size: 13.5px; }
 .auth-form { text-align: left; }

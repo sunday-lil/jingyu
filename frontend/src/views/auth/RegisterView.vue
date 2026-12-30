@@ -54,7 +54,7 @@ function finishRegister() {
 <template>
   <div class="auth-page">
     <div class="auth-card card">
-      <div class="auth-card__icon">🌊</div>
+      <div class="auth-card__icon" aria-hidden="true">静</div>
       <h1 class="auth-card__title">开启静屿</h1>
       <p class="auth-card__verse">"在这里，没有人会催你长大"</p>
 
@@ -95,7 +95,7 @@ function finishRegister() {
 <style scoped>
 .auth-page { min-height: 70vh; display: grid; place-items: center; padding: 40px 16px; }
 .auth-card { max-width: 420px; width: 100%; padding: 40px 32px; text-align: center; }
-.auth-card__icon { font-size: 48px; margin-bottom: 12px; display: inline-block; animation: float 4s ease-in-out infinite; }
+.auth-card__icon { width: 36px; height: 36px; border-radius: 3px; background: var(--color-accent); color: #F7F3E9; font-family: var(--font-serif); font-size: 18px; margin-bottom: 12px; display: inline-grid; place-items: center; }
 @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 .auth-card__title { font-family: var(--font-serif); font-size: 28px; font-weight: 400; letter-spacing: 0.15em; margin: 0 0 8px; }
 .auth-card__verse { color: var(--color-text-muted); font-style: italic; font-family: var(--font-serif); margin: 0 0 28px; font-size: 14px; }

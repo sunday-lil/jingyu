@@ -139,7 +139,7 @@ onBeforeUnmount(() => {
   <div class="therapy-view">
     <header class="therapy-header">
       <button class="back-btn" @click="router.push('/music')">← 回琴音疗心</button>
-      <h1 class="therapy-title">🌿 身心调理</h1>
+      <h1 class="therapy-title">身心调理</h1>
       <p class="therapy-verse">"说说你此刻的状态，静屿为你配一曲、一式、一枚香囊、一份温和的吃食"</p>
     </header>
 

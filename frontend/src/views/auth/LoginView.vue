@@ -55,7 +55,7 @@ function finishLogin() {
 <template>
   <div class="auth-page">
     <div class="auth-card card">
-      <div class="auth-card__icon">🌿</div>
+      <div class="auth-card__icon" aria-hidden="true">静</div>
       <h1 class="auth-card__title">回到静屿</h1>
       <p class="auth-card__verse">"海风记得你的名字"</p>
 
@@ -126,10 +126,16 @@ function finishLogin() {
   text-align: center;
 }
 .auth-card__icon {
-  font-size: 48px;
+  width: 36px;
+  height: 36px;
+  border-radius: 3px;
+  background: var(--color-accent);
+  color: #F7F3E9;
+  font-family: var(--font-serif);
+  font-size: 18px;
   margin-bottom: 12px;
-  display: inline-block;
-  animation: float 4s ease-in-out infinite;
+  display: inline-grid;
+  place-items: center;
 }
 @keyframes float {
   0%, 100% { transform: translateY(0); }
