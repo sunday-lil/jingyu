@@ -137,13 +137,17 @@ const initCanvasDust = () => {
   sCtx.fillRect(0, 0, spriteSize, spriteSize)
 
   let stopRAF = null
-  const render = () => {
+  let lastCanvasFrame = 0
+  const render = (ts = performance.now()) => {
+    if (ts - lastCanvasFrame < 30) return
+    const dt = lastCanvasFrame ? Math.min(2.5, (ts - lastCanvasFrame) / 16.67) : 1
+    lastCanvasFrame = ts
     ctx.clearRect(0, 0, window.innerWidth, window.innerHeight)
 
     // 平滑鼠标位置
     if (mouse.active) {
-      mouse.x += (mouse.tx - mouse.x) * 0.08
-      mouse.y += (mouse.ty - mouse.y) * 0.08
+      mouse.x += (mouse.tx - mouse.x) * Math.min(0.3, 0.08 * dt)
+      mouse.y += (mouse.ty - mouse.y) * Math.min(0.3, 0.08 * dt)
     }
 
     for (const p of particles) {
@@ -161,11 +165,11 @@ const initCanvasDust = () => {
         }
       }
 
-      p.x += p.vx
-      p.y += p.vy
-      p.vx *= 0.985  // 阻尼，鼠标推开后逐渐回归
-      p.vy = p.vy * 0.985 - 0.005  // 保留缓慢上升趋势
-      p.phase += p.phaseSpeed
+      p.x += p.vx * dt
+      p.y += p.vy * dt
+      p.vx *= Math.pow(0.985, dt)  // 阻尼，鼠标推开后逐渐回归
+      p.vy = p.vy * Math.pow(0.985, dt) - 0.005 * dt
+      p.phase += p.phaseSpeed * dt
 
       // 边界回绕
       if (p.y < -10) {
@@ -327,7 +331,10 @@ const initThreeDust = async () => {
     const follow = { x: 0, y: 0 }
     const clock = new THREE.Clock()
     let stopRAF = null
-    const render = () => {
+    let lastThreeFrame = 0
+    const render = (ts = performance.now()) => {
+      if (ts - lastThreeFrame < 30) return
+      lastThreeFrame = ts
       const t = clock.getElapsedTime()
 
       // 平滑鼠标跟随（仅旋转，不位移，避免视觉抖动）

@@ -49,4 +49,10 @@
 - P3 通过：N1 `.btn:disabled` / `.btn[aria-busy]`；N2 `EmptyState.vue` 日记列表试点；N3 `--text-xs/sm/md/base/lg/xl` 令牌；N4 `PageHeader.vue` 接入调理/花坊/花田/心情四页（T8 由共享组件取代）；N5 `.ui-skeleton` 接入通知与日记加载态。N6 大组件拆分未执行（收益低、需逐像素回归，单独排期）。
 - 默认取舍更新：手机端 Hero 夜间也启用 4 盏暖黄点光（与桌面一致）；夜间氛围覆盖全站内容页（`.app-shell[data-phase="night"]` 底色混入 9% 夜雾，卡片与文字保持纸面配色）；手机端滚动视差仍关闭以保留性能。
 - 回归：生产构建通过；`b_ui_smoke`、`b_player_smoke`、`ui_seal_headers`(35)、`ui_tide_transition`、`ui_upgrade_pages`(36)、`test_ui_foundations`、38 pytest 全部通过。
+
+## 性能优化（2026-12-31）
+- 实测线上首页 1440px 约 26fps：隐藏 Hero canvas 后升至约 49fps、reduced-motion 约 180fps，确认 Hero 3D 是主要瓶颈。
+- HeroScene：新增自适应内部分辨率（按 1 秒帧率在 0.55–1.0 间调整像素比，CSS 尺寸/构图/光照/后处理不变）+ IntersectionObserver 离屏暂停。
+- AmbientBackground：Canvas 粒子与 Three 粒子循环限到 30fps，按时间步长补偿粒子/鼠标速度，保持视觉节奏。
+- 优化后本机复测：1440px 约 79.6fps、390px 约 166.7fps，无 pageerror；`b_ui_smoke`、`ui_upgrade_pages`(36)、`ui_tide_transition` 通过；截图 `artifacts/ui-upgrade/U15/perf-after-*.png`。
 - 构建环境：本机直接 `npm run build` 会因 esbuild 删除系统 Temp 临时文件被拒；使用 `TEMP/TMP/TMPDIR=artifacts/build-temp` 构建成功，未改系统权限、依赖或构建配置。

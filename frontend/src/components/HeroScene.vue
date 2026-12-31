@@ -278,6 +278,30 @@ const initScene = async () => {
     toneMappingExposure: 0.92,
   })
   renderer.setSize(width, height)
+  // 性能：保持构图/光照/后处理不变，仅动态调整内部渲染像素密度。
+  const baseDpr = Math.min(window.devicePixelRatio || 1, dpr)
+  let renderScale = 1
+  let qualityWindowStart = performance.now()
+  let qualityFrames = 0
+  let qualityCooldownUntil = qualityWindowStart + 1200
+  const applyRenderScale = (nextScale) => {
+    renderScale = Math.max(0.55, Math.min(1, nextScale))
+    const ratio = Math.max(0.75, baseDpr * renderScale)
+    renderer.setPixelRatio(ratio)
+    composer.setPixelRatio(ratio)
+    const w = container.clientWidth
+    const h = container.clientHeight
+    renderer.setSize(w, h, false)
+    composer.setSize(w, h)
+  }
+  let heroVisible = true
+  const visibilityObserver = typeof IntersectionObserver !== 'undefined'
+    ? new IntersectionObserver((entries) => {
+        const entry = entries[0]
+        heroVisible = !!entry && entry.isIntersecting
+      }, { rootMargin: '120px' })
+    : null
+  if (visibilityObserver) visibilityObserver.observe(container)
 
   // ★ Safari 上下文丢失：暂停渲染；恢复后重新初始化整个场景
   // iOS 17 切后台→前台会触发 webglcontextlost，不处理就永久黑屏
@@ -772,6 +796,23 @@ const initScene = async () => {
   onScroll()
 
   const render = () => {
+    if (!heroVisible) return
+    const frameNow = performance.now()
+    qualityFrames += 1
+    if (frameNow - qualityWindowStart >= 1000) {
+      const estimatedFps = (qualityFrames * 1000) / (frameNow - qualityWindowStart)
+      qualityWindowStart = frameNow
+      qualityFrames = 0
+      if (frameNow >= qualityCooldownUntil) {
+        if (estimatedFps < 52 && renderScale > 0.56) {
+          applyRenderScale(renderScale - 0.15)
+          qualityCooldownUntil = frameNow + 1400
+        } else if (estimatedFps > 58 && renderScale < 0.99) {
+          applyRenderScale(renderScale + 0.1)
+          qualityCooldownUntil = frameNow + 1800
+        }
+      }
+    }
     const t = clock.getElapsedTime()
 
     // 昼夜 3 秒平滑插值。
@@ -861,6 +902,7 @@ const initScene = async () => {
     onPointerDown, onFirstInteract, onScroll,
     applyPhase: setPhase,
     container,
+    visibilityObserver,
     _THREE: THREE,
   }
 }
@@ -923,6 +965,7 @@ onBeforeUnmount(() => {
     t.renderer.domElement.removeEventListener('wheel', t.onFirstInteract)
   }
   if (t.onScroll) window.removeEventListener('scroll', t.onScroll)
+  if (t.visibilityObserver) t.visibilityObserver.disconnect()
 
   // 释放几何/材质/纹理（递归）
   disposeObject3D(t.scene)
