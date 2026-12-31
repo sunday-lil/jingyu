@@ -4,6 +4,7 @@ import gsap from 'gsap'
 import api from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useSeal } from '@/composables/useSeal'
+import PageHeader from '@/components/PageHeader.vue'
 
 const userStore = useUserStore()
 const { stamp } = useSeal()
@@ -412,13 +413,11 @@ onBeforeUnmount(() => {
 <template>
   <div class="mood-calendar-view">
     <!-- 顶部标题 -->
-    <header class="mood-header">
-      <h1 class="mood-header__title">情绪日历</h1>
-      <p class="mood-header__verse">"把每一天的心情，画进日历里"</p>
+    <PageHeader title="情绪日历" verse='"把每一天的心情，画进日历里"'>
       <p v-if="currentStreak > 0" class="mood-header__streak">
         已连续记录 {{ currentStreak }} 天 · 继续坚持下去 🌿
       </p>
-    </header>
+    </PageHeader>
 
     <!-- 顶部心情打卡区 -->
     <section class="mood-picker card">

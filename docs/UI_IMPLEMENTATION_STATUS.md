@@ -43,4 +43,10 @@
 - P3 的 N1–N6 未开工（方案标注须负责人逐条批准）。
 - U6 未做帧率测量；U15 未跑 Lighthouse 与实体移动设备；3D 效果在无 WebGL 环境走 SVG 降级。
 - U14 未做 N2/N4/N5 共享组件，仅按「若未批准则各自实现」做了页首统一与 `.ui-skeleton`；Shared PageHeader/EmptyState 待批准后再抽离。
+
+## 负责人批准后的追加（2026-12-31）
+- U2 图标稿与删除 EmojiIcon/twemoji/@vueuse/motion 依赖：负责人表示再商量，暂不执行。
+- P3 通过：N1 `.btn:disabled` / `.btn[aria-busy]`；N2 `EmptyState.vue` 日记列表试点；N3 `--text-xs/sm/md/base/lg/xl` 令牌；N4 `PageHeader.vue` 接入调理/花坊/花田/心情四页（T8 由共享组件取代）；N5 `.ui-skeleton` 接入通知与日记加载态。N6 大组件拆分未执行（收益低、需逐像素回归，单独排期）。
+- 默认取舍更新：手机端 Hero 夜间也启用 4 盏暖黄点光（与桌面一致）；夜间氛围覆盖全站内容页（`.app-shell[data-phase="night"]` 底色混入 9% 夜雾，卡片与文字保持纸面配色）；手机端滚动视差仍关闭以保留性能。
+- 回归：生产构建通过；`b_ui_smoke`、`b_player_smoke`、`ui_seal_headers`(35)、`ui_tide_transition`、`ui_upgrade_pages`(36)、`test_ui_foundations`、38 pytest 全部通过。
 - 构建环境：本机直接 `npm run build` 会因 esbuild 删除系统 Temp 临时文件被拒；使用 `TEMP/TMP/TMPDIR=artifacts/build-temp` 构建成功，未改系统权限、依赖或构建配置。

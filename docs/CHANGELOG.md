@@ -2,6 +2,9 @@
 
 ## 2026-12-31 v2.8.0「潮汐手账」整站 UI 升级
 
+- 负责人批准 P3 后追加：N1 按钮禁用/忙碌态；N2 `EmptyState.vue`（日记列表试点）；N3 字号令牌；N4 `PageHeader.vue` 接入四页替代 T8 手写样式；N5 `.ui-skeleton` 接入通知/日记加载态。N6 大文件拆分未执行、单独排期。
+- 昼夜氛围按负责人要求扩大：Hero 夜间点光手机端也启用 4 盏；`.app-shell[data-phase="night"]` 以 9% 夜雾底色覆盖全站内容页，卡片/文字仍保持纸面高对比。U2 图标稿与依赖删除继续暂缓（负责人再议）。
+
 - 按 `docs/UI_DESIGN_PLAN.md` 与 `docs/UI_UPGRADE_PLAN.md` 实施 T1–T9（T1/T2 已先前提交）与 U1–U14 可执行部分：昼夜令牌服务、30 枚线稿图标与审批稿、印章反馈、潮汐过场、导航与播放器细节、Hero 昼夜与视差、首页拼贴与水印、琴音音染、日记专注与时间轴、心情色块与 SVG 折线、花田时段调光与商店标本卡、个人页岛主名片、认证分栏、其余页面页首/空态收口。
 - 保留审批关口：U2 图标未接入页面、未删除 EmojiIcon/twemoji/@vueuse/motion、P3 N1–N6 未开工。部分任务为最小实现，逐项状态与限制见 `docs/UI_IMPLEMENTATION_STATUS.md`。
 - 验证：生产构建（进程级项目内 Temp）通过；`b_ui_smoke`、`b_player_smoke`、`b_player_deep_smoke`、`b12_layout_smoke`、`ui_seal_headers`、`ui_tide_transition`、`ui_player_targets`、`a_ui_smoke` 全部通过；`ui_upgrade_pages.py` 36 项页面/视口检查通过并保存截图；38 项隔离 pytest 通过；`test_ui_foundations.mjs` 通过；主要文字令牌对比度手工计算 4.71:1–14.11:1。Lighthouse、低端机 fps、实体设备未测。

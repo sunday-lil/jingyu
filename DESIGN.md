@@ -181,7 +181,8 @@
 - **潮汐过场**：主内容层 z-index 40，播放器 z70 不受影响；360ms 覆盖 + 360ms 收回，中点切页并聚焦新 h1（`tabindex=-1`、`preventScroll`）；reduced-motion 即时切换且不渲染遮罩。
 - **印章反馈**：`useSeal().stamp(text)` 全局单实例；`SealStamp` 右下（播放器/手机底栏上方），苔绿方印 `#3E5C4B`、米白 28px 宋体、−3°；出现 420ms scale1.35→1 / rotate−6→−3，停留 1.4s；reduced-motion 无过渡。已接入日记存、心情记、种花种。
 - **线稿图标**：`JyIcon.vue` 24×24、stroke currentColor、1.5px、圆角端点，30 枚清单见 `paths.js`；界面接入待设计稿确认（U2 审批关口）。
-- **首页 Hero**：昼夜雾/光颜色 3 秒插值、夜间桌面 4 盏点光、前 600px 桌面相机视差与字标上移淡出；手机关闭点光/视差。三张入口卡桌面 `2fr 1fr`（听占左列两行），平板/手机回退；三章 72px 旧金 0.18 水印、IntersectionObserver 字距 0.3em→0.08em。
+- **首页 Hero**：昼夜雾/光颜色 3 秒插值、夜间桌面与手机均启用 4 盏暖黄点光（负责人 2026-12-31 拍板手机端对齐）、前 600px 桌面相机视差与字标上移淡出；手机关闭视差。三张入口卡桌面 `2fr 1fr`（听占左列两行），平板/手机回退；三章 72px 旧金 0.18 水印、IntersectionObserver 字距 0.3em→0.08em。
 - **琴音音染**：详情页顶部 240px radial-gradient 使用 `YIN_INFO` 低饱和色；播放时透明度随 AudioVisualizer 只读 `energy` 呼吸，停止/暂停回落。
 - **页面收口**：日记时间轴发丝线；心情月历低饱和色块与纯 SVG 月度折线；商店竖版标本卡；个人页横版名片（40px 数字）；认证桌面左剪影右表单；胶囊开启折角展开。
+- **夜间全站覆盖**：`.app-shell[data-phase="night"]` 在纸面底色混入 9% `--tide-night-wash`，覆盖全部内容页；卡片与文字保持原纸面配色，避免低对比；Hero 与花田另有自身时段氛围。P3 已落地：N1 `.btn:disabled`/`[aria-busy]`、N2 `EmptyState.vue`（日记列表试点）、N3 字号令牌 `--text-xs..--text-xl`、N4 `PageHeader.vue`（调理/花坊/花田/心情四页接入，T8 作废）、N5 `.ui-skeleton`（通知/日记加载态）；N6 大文件拆分暂缓，需独立结构重构与逐像素对比。
 - **验收基线与未完成项**：见 `docs/UI_IMPLEMENTATION_STATUS.md`；未测项（Lighthouse、低端机 fps、实体设备）不得写成通过。

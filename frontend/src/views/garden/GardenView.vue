@@ -7,6 +7,7 @@ import { useUserStore } from '@/stores/user'
 import { isMobile } from '@/utils/visual'
 import { useIslandTime } from '@/composables/useIslandTime'
 import { useSeal } from '@/composables/useSeal'
+import PageHeader from '@/components/PageHeader.vue'
 
 // 异步加载 Three.js 花田组件（按需加载，减小首屏包）
 const FlowerField = defineAsyncComponent(() =>
@@ -252,10 +253,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="garden-view" :class="'garden-view--' + phase">
     <!-- 顶部标题 -->
-    <header class="garden-header">
-      <h1 class="garden-header__title">屿上花田</h1>
-      <p class="garden-header__verse">"在静屿的土壤里，种下属于你的花"</p>
-    </header>
+    <PageHeader title="屿上花田" verse='"在静屿的土壤里，种下属于你的花"' />
 
     <!-- 3D 花田场景（v2.4.2：仅当用户已种花时才显示，避免空花田显示无关 AI 生成花朵） -->
     <section

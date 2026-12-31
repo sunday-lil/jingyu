@@ -3,6 +3,7 @@ import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import gsap from 'gsap'
 import api from '@/api'
+import EmptyState from '@/components/EmptyState.vue'
 
 const router = useRouter()
 
@@ -178,10 +179,7 @@ onBeforeUnmount(() => {
     <section class="timeline">
       <div v-if="loading" class="timeline__empty ui-skeleton" aria-label="正在加载日记">日记加载中…</div>
       <div v-else-if="errorMsg" class="timeline__empty">{{ errorMsg }}</div>
-      <div v-else-if="diaries.length === 0" class="timeline__empty">
-        <div class="empty-emoji">🌊</div>
-        <p>海岸上还没有日记，写一篇只属于自己的日记吧</p>
-      </div>
+      <EmptyState v-else-if="diaries.length === 0" glyph="记" title="海岸上还没有日记" desc="写一篇只属于自己的日记吧" />
       <ul v-else class="timeline__list">
         <li
           v-for="d in diaries"

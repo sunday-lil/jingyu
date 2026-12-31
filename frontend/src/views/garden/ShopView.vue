@@ -5,6 +5,7 @@ import gsap from 'gsap'
 import api from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useSeal } from '@/composables/useSeal'
+import PageHeader from '@/components/PageHeader.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -184,10 +185,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="shop-view">
     <!-- 顶部标题 -->
-    <header class="shop-header">
-      <h1 class="shop-header__title">落叶花坊</h1>
-      <p class="shop-header__verse">"落叶归根能施肥种花，露水浇花使其盛开"</p>
-    </header>
+    <PageHeader title="落叶花坊" verse='"落叶归根能施肥种花，露水浇花使其盛开"' />
 
     <!-- 双资源条 -->
     <section class="shop-energy card">

@@ -579,7 +579,7 @@ const initScene = async () => {
   }
 
   // 夜间岛上灯火：桌面端 4 个暖黄点光 + 可见灯点，手机端不创建。
-  if (!mobile && islands[0]) {
+  if (islands[0]) {
     const lampColor = 0xD8C6A0
     const lampPositions = [
       [-0.82, 0.3, 0.52],

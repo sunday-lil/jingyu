@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
+import PageHeader from '@/components/PageHeader.vue'
 import api from '@/api'
 import { useUserStore } from '@/stores/user'
 import { usePlayerStore } from '@/stores/player'
@@ -137,11 +138,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="therapy-view">
-    <header class="therapy-header">
-      <button class="back-btn" @click="router.push('/music')">← 回琴音疗心</button>
-      <h1 class="therapy-title">身心调理</h1>
-      <p class="therapy-verse">"说说你此刻的状态，静屿为你配一曲、一式、一枚香囊、一份温和的吃食"</p>
-    </header>
+    <PageHeader title="身心调理" verse='"说说你此刻的状态，静屿为你配一曲、一式、一枚香囊、一份温和的吃食"'>
+      <template #back><button class="back-btn" @click="router.push('/music')">← 回琴音疗心</button></template>
+    </PageHeader>
 
     <section class="therapy-form card">
       <label class="form-label">此刻的你，哪里不太舒服？</label>
