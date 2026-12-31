@@ -21,7 +21,7 @@
 | 后台 | ✅ | `/admin/login`（Jinja2 SSR，6 个页面 + 13 个 API） |
 | 测试 | ✅ | 38 项隔离 pytest + 7 项 Playwright 浏览器 smoke + 播放区间 Node 单测；CI backend/frontend/e2e/windows 四 job |
 | 入口 IA | ✅ | 首页三主动作→按意图分组→指南内直达；B01 全局导航仍保留全部现有路由。v2.7.2 修复指南宽度/触控、AI 区间距、单曲队列末曲暂停与回退目标 |
-| UI 视觉 | ✅ | v2.7.3「雾海编辑风」：首页、琴音页、全局导航、播放器与氛围背景统一升级；根目录 [DESIGN.md](../DESIGN.md) 为视觉契约，不新增运行时依赖 |
+| UI 视觉 | ✅ | v2.7.3「雾海编辑风」+ v2.8.0「潮汐手账」：昼夜令牌、印章反馈、潮汐过场、Hero 昼夜/视差、首页拼贴、琴音音染、日记/心情/花田/个人页/认证页改造；[DESIGN.md](../DESIGN.md) 为视觉契约，[UI_IMPLEMENTATION_STATUS.md](UI_IMPLEMENTATION_STATUS.md) 记录逐项状态与未完成审批项 |
 | Windows 部署 | ✅ | 根目录 [deploy.ps1](../deploy.ps1)：自动装 Git/Python/Node，首次生成随机 `.env` 秘密，保留已有 `.env`/数据库，更新时强制 `npm ci` + 重建 dist；v2.7.4 |
 | Ubuntu 自动运维 | ✅ | [scripts/linux](../scripts/linux/)：后端按服务器指南由 `start.py` 管理（PID/日志/status）；`jingyu-auto-update.timer` 每 8 小时轮询 main，仅 GitHub Actions `ci` success 才部署；v2.8.0 起部署顺序：备份 → `git reset --hard origin/main` → `python start.py stop` → 重新编译（`requirements.txt` 变化时 pip install；`frontend/` 变化时 npm ci；每次 `npm run build`）→ `chown www:www` → `python start.py start`/`status` → 健康检查失败回滚；`jingyu-backup.timer` 每日 03:30 备份 data/.env/cert/nginx 14 份 |
 | HTTPS | ❌ | 本地 HTTP；生产需 Nginx + Let's Encrypt |

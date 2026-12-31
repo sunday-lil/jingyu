@@ -315,3 +315,23 @@ input, textarea {
     scroll-behavior: auto !important;
   }
 }
+
+/* U14 加载态统一：静态低对比纸面，不使用第三方骨架库 */
+.ui-skeleton {
+  min-height: 76px;
+  border-radius: 10px;
+  background: var(--color-bg-deep);
+  color: transparent;
+  overflow: hidden;
+  position: relative;
+}
+.ui-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 252, 246, .42), transparent);
+  transform: translateX(-100%);
+  animation: ui-skeleton-sweep 1.4s ease-in-out infinite;
+}
+@keyframes ui-skeleton-sweep { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .ui-skeleton::after { animation: none; } }

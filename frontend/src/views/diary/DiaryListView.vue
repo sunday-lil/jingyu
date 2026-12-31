@@ -176,7 +176,7 @@ onBeforeUnmount(() => {
 
     <!-- 日记时间线（明文） -->
     <section class="timeline">
-      <div v-if="loading" class="timeline__empty">日记加载中…</div>
+      <div v-if="loading" class="timeline__empty ui-skeleton" aria-label="正在加载日记">日记加载中…</div>
       <div v-else-if="errorMsg" class="timeline__empty">{{ errorMsg }}</div>
       <div v-else-if="diaries.length === 0" class="timeline__empty">
         <div class="empty-emoji">🌊</div>

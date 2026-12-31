@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
     </header>
 
     <!-- 加载/空状态 -->
-    <div v-if="loading && !notifications.length" class="empty-state card">
+    <div v-if="loading && !notifications.length" class="empty-state card ui-skeleton" aria-label="正在加载通知">
       正在倾听海风的回响…
     </div>
     <div v-else-if="errorMsg" class="empty-state card">{{ errorMsg }}</div>

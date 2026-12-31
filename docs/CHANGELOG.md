@@ -6,6 +6,7 @@
 - 保留审批关口：U2 图标未接入页面、未删除 EmojiIcon/twemoji/@vueuse/motion、P3 N1–N6 未开工。部分任务为最小实现，逐项状态与限制见 `docs/UI_IMPLEMENTATION_STATUS.md`。
 - 验证：生产构建（进程级项目内 Temp）通过；`b_ui_smoke`、`b_player_smoke`、`b_player_deep_smoke`、`b12_layout_smoke`、`ui_seal_headers`、`ui_tide_transition`、`ui_player_targets`、`a_ui_smoke` 全部通过；`ui_upgrade_pages.py` 36 项页面/视口检查通过并保存截图；38 项隔离 pytest 通过；`test_ui_foundations.mjs` 通过；主要文字令牌对比度手工计算 4.71:1–14.11:1。Lighthouse、低端机 fps、实体设备未测。
 - 版本号 `app/main.py` 2.8.0，同步 DESIGN.md 新增 §9 与全部版本头。
+- 收尾复核修正：`FlowerField.growFromNow()` 使用独立 `growStart/growDuration=0.8s` 真正实现 800ms 生长；认证页密码显隐改用文字；新增 `.ui-skeleton` 统一通知/日记加载态；同步 DESIGN/README/HANDOFF/PROJECT_STATE/docs 索引的 v2.8.0 状态。
 
 
 ## 2026-12-30 · UI T2 方印页首

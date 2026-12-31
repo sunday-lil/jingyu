@@ -99,7 +99,7 @@ async function handleSubmit() {
                 autocomplete="new-password"
               >
               <button type="button" class="password-toggle" @click="showPassword = !showPassword">
-                {{ showPassword ? '🙈' : '👁' }}
+                {{ showPassword ? '隐藏' : '显示' }}
               </button>
             </div>
           </div>

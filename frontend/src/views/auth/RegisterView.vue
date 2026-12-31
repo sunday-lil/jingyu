@@ -73,7 +73,7 @@ function finishRegister() {
           <label class="form-label">密码</label>
           <div class="password-wrap">
             <input v-model="password" :type="showPassword ? 'text' : 'password'" class="form-input" placeholder="至少 6 位" autocomplete="new-password">
-            <button type="button" class="password-toggle" @click="showPassword = !showPassword">{{ showPassword ? '🙈' : '👁' }}</button>
+            <button type="button" class="password-toggle" @click="showPassword = !showPassword">{{ showPassword ? '隐藏' : '显示' }}</button>
           </div>
           <p class="form-hint">至少 6 位，请务必记牢</p>
         </div>

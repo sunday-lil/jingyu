@@ -90,7 +90,7 @@ function finishLogin() {
               type="button"
               class="password-toggle"
               @click="showPassword = !showPassword"
-            >{{ showPassword ? '🙈' : '👁' }}</button>
+            >{{ showPassword ? '隐藏' : '显示' }}</button>
           </div>
         </div>
 

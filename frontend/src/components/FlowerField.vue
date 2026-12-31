@@ -288,6 +288,8 @@ const initScene = async () => {
       yaw: flowerYaw,
       swayPhase, swayAmplitude,
       bloomDelay: Math.random() * 2.0,
+      growStart: null,
+      growDuration: 1.5,
       kind,
       burstEnd: 0,  // 爆裂动画结束时间戳（秒）
     })
@@ -425,7 +427,8 @@ const initScene = async () => {
     for (let i = 0; i < flowerData.length; i++) {
       const fd = flowerData[i]
       // 绽放动画
-      const bloomT = Math.max(0, Math.min(1, (elapsed - fd.bloomDelay) / 1.5))
+      const growthStart = fd.growStart !== null ? fd.growStart : fd.bloomDelay
+      const bloomT = Math.max(0, Math.min(1, (elapsed - growthStart) / fd.growDuration))
       const bloomEase = bloomT < 0.5 ? 2 * bloomT * bloomT : 1 - Math.pow(-2 * bloomT + 2, 2) / 2
       const currentHeight = fd.height * bloomEase
       let currentScale = 0.3 + 0.7 * bloomEase
@@ -521,10 +524,10 @@ const initScene = async () => {
     _getFlying: () => t_flying,
     _setFlying: (v) => { t_flying = v },
     growFromNow: () => {
-      clock.start()
-      const until = clock.elapsedTime + 2 + 0.8
+      const now = clock.getElapsedTime()
       for (const fd of flowerData) {
-        fd.bloomDelay = clock.elapsedTime + Math.random() * 0.35
+        fd.growStart = now + Math.random() * 0.05
+        fd.growDuration = 0.8
       }
     },
     applyPhase: (phase) => {

@@ -63,7 +63,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\deploy.ps1
 
 > 🤖 **接手项目先读**：[AGENTS.md](AGENTS.md)（工作规则）→ [docs/HANDOFF.md](docs/HANDOFF.md)（交接）→ [docs/README.md](docs/README.md)（文档地图）。
 > 📜 **版本更新历史**：[docs/CHANGELOG.md](docs/CHANGELOG.md)（v2.2.2 → v2.7.9）。
-> 🎨 **视觉契约（v2.7.3 起）**：[DESIGN.md](DESIGN.md) 定义「雾海编辑风」：暖白纸面、墨绿主行动、旧金编号与宋体大字。首页、琴音页、全局导航与播放器已完成升级；纯 Vue/CSS 实现，不新增运行时依赖。
+> 🎨 **视觉契约（v2.8.0 起）**：[DESIGN.md](DESIGN.md) 定义「雾海编辑风」与「潮汐手账」升级条款：暖白纸面、墨绿主行动、旧金编号、宋体大字、昼夜时段、潮汐过场与印章反馈。执行状态见 [docs/UI_IMPLEMENTATION_STATUS.md](docs/UI_IMPLEMENTATION_STATUS.md)。
 
 ## 0. 一句话速览
 
