@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref, computed, defineAsyncComponent } from 'vue'
+import { onMounted, onBeforeUnmount, ref, computed, defineAsyncComponent } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { usePlayerStore } from '@/stores/player'
@@ -7,6 +7,7 @@ import api from '@/api'
 import { gsap } from 'gsap'
 import { prefersReducedMotion } from '@/utils/visual'
 import { GUIDE_SECTIONS } from '@/data/islandGuide'
+import { useIslandTime } from '@/composables/useIslandTime'
 
 // 异步加载 Three.js 浮岛雾海场景（按需加载，减小首屏包）
 const HeroScene = defineAsyncComponent(() =>
@@ -16,6 +17,42 @@ const HeroScene = defineAsyncComponent(() =>
 const router = useRouter()
 const userStore = useUserStore()
 const player = usePlayerStore()
+const { phase } = useIslandTime()
+const heroBrandEl = ref(null)
+let parallaxRaf = 0
+const updateHeroParallax = () => {
+  parallaxRaf = 0
+  const el = heroBrandEl.value
+  if (!el) return
+  if (prefersReducedMotion() || window.matchMedia('(max-width: 768px)').matches) {
+    el.style.transform = ''
+    el.style.opacity = ''
+    return
+  }
+  const progress = Math.min(1, Math.max(0, window.scrollY / 600))
+  el.style.transform = `translate3d(0, -${progress * 42}px, 0)`
+  el.style.opacity = `${Math.max(0.15, 1 - progress * 0.9)}`
+}
+const onHeroScroll = () => {
+  if (!parallaxRaf) parallaxRaf = requestAnimationFrame(updateHeroParallax)
+}
+let titleObserver = null
+const observeSectionTitles = () => {
+  const titles = Array.from(document.querySelectorAll('.section-title.reveal-title'))
+  if (!titles.length) return
+  if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
+    titles.forEach((el) => el.classList.add('is-revealed'))
+    return
+  }
+  titleObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return
+      entry.target.classList.add('is-revealed')
+      titleObserver?.unobserve(entry.target)
+    })
+  }, { threshold: 0.15, rootMargin: '0px 0px -32px 0px' })
+  titles.forEach((el) => titleObserver.observe(el))
+}
 
 // 岛上指南手风琴展开状态（v2.5.0：复用共享指南数据，与个人主页一致）
 const guideOpen = ref(null)
@@ -174,6 +211,8 @@ const scrollToModules = () => {
 onMounted(() => {
   prepareQuickTrack()
   // Hero 入场动效（只做位移，不设 opacity/scale 初始态，防动画中断后永久不可见）
+  const reduce = prefersReducedMotion()
+  if (!reduce) {
   const tl = gsap.timeline({ delay: 0.2 })
   tl.from('.hero-verse', { y: 20, duration: 1, ease: 'power3.out' })
     .from('.hero-title', { y: 30, duration: 1.2, ease: 'power4.out' }, '-=0.6')
@@ -189,6 +228,21 @@ onMounted(() => {
   gsap.to('.hero-icon', {
     scale: 1.06, duration: 4, repeat: -1, yoyo: true, ease: 'sine.inOut'
   })
+  }
+  window.addEventListener('scroll', onHeroScroll, { passive: true })
+  window.addEventListener('resize', onHeroScroll)
+  onHeroScroll()
+  observeSectionTitles()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onHeroScroll)
+  window.removeEventListener('resize', onHeroScroll)
+  if (parallaxRaf) cancelAnimationFrame(parallaxRaf)
+  if (titleObserver) titleObserver.disconnect()
+  if (heroBrandEl.value) {
+    heroBrandEl.value.style.transform = ''
+    heroBrandEl.value.style.opacity = ''
+  }
 })
 </script>
 
@@ -196,10 +250,10 @@ onMounted(() => {
   <div class="home">
     <!-- Hero：3D 浮岛雾海 + 编辑式宋体大字 + 纸面理念卡 -->
     <section class="hero" aria-labelledby="hero-title">
-      <HeroScene class="hero__scene" height="620px" />
+      <HeroScene class="hero__scene" height="620px" :phase="phase" />
       <div class="hero__veil" aria-hidden="true"></div>
       <div class="hero__content">
-        <div class="hero__brand">
+        <div class="hero__brand" ref="heroBrandEl">
           <div class="hero__eyebrow">
             <span class="hero-icon" aria-hidden="true">
               <svg viewBox="0 0 48 48" fill="none">
@@ -239,10 +293,11 @@ onMounted(() => {
 
     <!-- 高频入口：首屏后紧接三个主任务 -->
     <section class="quick-section" aria-labelledby="quick-title">
+      <span class="section-index" aria-hidden="true">01</span>
       <header class="section-heading">
         <div class="section-heading__copy">
           <span class="kicker">01 / Begin</span>
-          <h2 id="quick-title" class="section-title">现在想做什么？</h2>
+          <h2 id="quick-title" class="section-title reveal-title">现在想做什么？</h2>
           <p class="section-subtitle">常用的三件事，直接开始；不必先想清楚该去哪里。</p>
         </div>
         <router-link to="/profile" class="quiet-link">我的岛屿 <span aria-hidden="true">↗</span></router-link>
@@ -272,10 +327,11 @@ onMounted(() => {
 
     <!-- 探索入口：按目的分组的编辑目录，不再是等权大卡 -->
     <section class="module-section" aria-labelledby="explore-title">
+      <span class="section-index" aria-hidden="true">02</span>
       <header class="section-heading">
         <div class="section-heading__copy">
           <span class="kicker">02 / Explore</span>
-          <h2 id="explore-title" class="section-title">继续探索</h2>
+          <h2 id="explore-title" class="section-title reveal-title">继续探索</h2>
           <p class="section-subtitle">按此刻需要选择，不急着一次走完。</p>
         </div>
         <span class="module-section__aside">日记海岸内可进入拾瓶、未来信和回收站</span>
@@ -318,10 +374,11 @@ onMounted(() => {
 
     <!-- 岛上指南：一册纸面手账，展开后给具体去向 -->
     <section class="guide-section" aria-labelledby="guide-title">
+      <span class="section-index" aria-hidden="true">03</span>
       <header class="section-heading">
         <div class="section-heading__copy">
           <span class="kicker">03 / Field Notes</span>
-          <h2 id="guide-title" class="section-title">岛上指南</h2>
+          <h2 id="guide-title" class="section-title reveal-title">岛上指南</h2>
           <p class="section-subtitle">每个去处怎么玩，展开就是一页手账。</p>
         </div>
       </header>
@@ -412,6 +469,15 @@ onMounted(() => {
   border-radius: 0;
   box-shadow: none;
   background: transparent;
+}
+.hero :deep(.hero-scene.hero-scene--dawn) {
+  background: linear-gradient(180deg, var(--tide-dawn-wash) 0%, transparent 72%), linear-gradient(180deg, var(--color-bg-primary) 0%, var(--color-bg-deep) 100%);
+}
+.hero :deep(.hero-scene.hero-scene--dusk) {
+  background: linear-gradient(180deg, var(--tide-dusk-wash) 0%, transparent 72%), linear-gradient(180deg, var(--color-bg-primary) 0%, var(--color-bg-deep) 100%);
+}
+.hero :deep(.hero-scene.hero-scene--night) {
+  background: linear-gradient(180deg, var(--color-ink) 0%, var(--tide-night-wash) 55%, var(--color-ink) 100%);
 }
 .hero__veil {
   position: absolute;
@@ -668,6 +734,31 @@ onMounted(() => {
   letter-spacing: 0.06em;
   line-height: 1.7;
 }
+.reveal-title {
+  letter-spacing: 0.3em;
+  transform: translateY(24px);
+  opacity: 0;
+  transition: letter-spacing 0.9s var(--ease-apple), transform 0.9s var(--ease-apple), opacity 0.9s var(--ease-apple);
+}
+.reveal-title.is-revealed {
+  letter-spacing: 0.08em;
+  transform: translateY(0);
+  opacity: 1;
+}
+.section-index {
+  position: absolute;
+  right: 0;
+  top: -0.32em;
+  font-family: var(--font-serif);
+  font-size: 72px;
+  line-height: 1;
+  font-weight: 500;
+  color: var(--color-gold);
+  opacity: 0.18;
+  pointer-events: none;
+  user-select: none;
+}
+.quick-section, .module-section, .guide-section { position: relative; }
 
 /* ── 01 高频入口 ────────────────────────────────────── */
 .quick-section { margin: 76px 0 86px; }
@@ -689,9 +780,17 @@ onMounted(() => {
 .quiet-link:hover span { transform: translate(2px, -2px); }
 .quick-grid {
   display: grid;
-  grid-template-columns: 1.25fr 1fr 1fr;
+  grid-template-columns: 2fr 1fr;
+  grid-template-rows: repeat(2, minmax(148px, auto));
   gap: 16px;
 }
+.quick-action--listen {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  min-height: 100%;
+}
+.quick-action--write { grid-column: 2; grid-row: 1; }
+.quick-action--mood { grid-column: 2; grid-row: 2; }
 .quick-action {
   position: relative;
   display: flex;
@@ -1178,8 +1277,9 @@ onMounted(() => {
   .hero__intro-meta span { gap: 12px; }
   .hero__side-note { display: none; }
   .quick-section { margin: 58px 0 68px; }
-  .quick-grid { grid-template-columns: 1fr 1fr; }
-  .quick-action--listen { grid-column: 1 / -1; min-height: 132px; }
+  .quick-grid { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(2, minmax(132px, auto)); }
+  .quick-action--listen { grid-column: 1 / -1; grid-row: auto; min-height: 132px; }
+  .quick-action--write, .quick-action--mood { grid-column: auto; grid-row: auto; }
   .module-section { margin-bottom: 74px; }
   .module-groups { grid-template-columns: 1fr; gap: 34px; }
   .module-group--2 { padding-left: 0; border-left: 0; margin-top: 0; }
@@ -1237,7 +1337,8 @@ onMounted(() => {
   .quiet-link { padding-left: 0; font-size: 12px; }
 
   .quick-section { margin: 44px 0 54px; }
-  .quick-grid { grid-template-columns: 1fr; gap: 12px; }
+  .quick-grid { grid-template-columns: 1fr; grid-template-rows: none; gap: 12px; }
+  .quick-action--listen, .quick-action--write, .quick-action--mood { grid-column: 1; grid-row: auto; }
   .quick-action { min-height: 112px; padding: 20px; gap: 14px; border-radius: 16px; }
   .quick-action--listen { min-height: 128px; }
   .quick-action__glyph { width: 48px; height: 48px; flex-basis: 48px; font-size: 23px; }

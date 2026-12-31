@@ -7,6 +7,12 @@
    ============================================================ */
 
 :root {
+  --tide-dawn-wash: rgba(236, 214, 196, 0.35);
+  --tide-day-wash: rgba(246, 242, 234, 0);
+  --tide-dusk-wash: rgba(214, 176, 130, 0.28);
+  --tide-night-wash: rgba(36, 48, 56, 0.55);
+  --ease-tide: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-tide: 720ms;
   /* 字体：纯系统字体，零网络请求，避免 Google Fonts 加载失败。
      正文用无衬线；标题/数字/引文用系统宋体优先，形成「编辑式」对比。 */
   --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
@@ -39,9 +45,6 @@
 
   /* 表面与氛围：几乎不用阴影，靠发丝线、纸面和留白建立层次 */
   --surface-paper: linear-gradient(180deg, rgba(255, 252, 246, 0.94), rgba(250, 246, 238, 0.86));
-  --surface-mist: radial-gradient(120% 140% at 0% 0%, rgba(214, 222, 205, 0.55), transparent 55%),
-                  radial-gradient(120% 120% at 100% 0%, rgba(236, 224, 200, 0.45), transparent 50%),
-                  linear-gradient(180deg, #F4F0E7, #EDE7DA);
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
 
   /* 圆角：编辑式卡片用小圆角，只有胶囊按钮与品牌印章用全圆 */
@@ -62,6 +65,11 @@
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --tracking-kicker: 0.28em;
 }
+
+[data-phase="dawn"] { --phase-wash: var(--tide-dawn-wash); }
+[data-phase="day"] { --phase-wash: var(--tide-day-wash); }
+[data-phase="dusk"] { --phase-wash: var(--tide-dusk-wash); }
+[data-phase="night"] { --phase-wash: var(--tide-night-wash); }
 
 * {
   box-sizing: border-box;
@@ -257,10 +265,11 @@ input, textarea {
 
   .form-input {
     width: 100%;
+    min-height: 46px;
     padding: 12px 16px;
     background: rgba(255, 252, 246, 0.9);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: 8px;
     color: var(--color-text-primary);
     transition: all 0.3s var(--ease-soft);
   }
@@ -296,6 +305,7 @@ input, textarea {
 
 /* 尊重「减少动态效果」：全站统一降级，避免个别页面遗漏 */
 @media (prefers-reduced-motion: reduce) {
+  :root { --dur-tide: 0ms; }
   *,
   *::before,
   *::after {

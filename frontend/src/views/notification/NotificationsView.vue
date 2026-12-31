@@ -170,7 +170,7 @@ onBeforeUnmount(() => {
     </div>
     <div v-else-if="errorMsg" class="empty-state card">{{ errorMsg }}</div>
     <div v-else-if="!notifications.length" class="empty-state card">
-      <div class="empty-emoji">💛</div>
+      <div class="empty-emoji" aria-hidden="true">信</div>
       <p>这里很安静，还没有通知</p>
       <p class="empty-hint">当你的漂流瓶收到鼓励时，会在这里提醒你</p>
     </div>
@@ -223,7 +223,9 @@ onBeforeUnmount(() => {
 
 /* 顶部 */
 .notif-header {
-  margin-bottom: 24px;
+  padding: 30px 0 34px;
+  margin-bottom: 30px;
+  border-bottom: 1px solid var(--color-border-strong);
 }
 .back-btn {
   font-size: 13px;
@@ -241,11 +243,12 @@ onBeforeUnmount(() => {
 }
 .notif-title {
   font-family: var(--font-serif, serif);
-  font-size: 28px;
+  font-size: clamp(38px, 5vw, 62px);
   color: var(--color-text-primary, #3D3327);
   margin: 0 0 6px;
   font-weight: 500;
-  letter-spacing: 0.1em;
+  line-height: 1.16;
+  letter-spacing: 0.08em;
 }
 .notif-verse {
   font-family: var(--font-serif, serif);

@@ -64,6 +64,21 @@ try:
         page.locator(".global-player__control[aria-label='关闭播放器']").click()
         page.wait_for_timeout(250)
         assert page.locator(".global-player").count() == 0
+        # T4: native avatar button must open its editor with keyboard activation.
+        page.goto(BASE + '/profile', wait_until='networkidle')
+        avatar = page.get_by_role('button', name='修改头像和昵称', exact=True)
+        avatar.focus()
+        assert avatar.evaluate('(el)=>document.activeElement === el')
+        avatar.press('Enter')
+        page.get_by_role('heading', name='修改头像和昵称').wait_for()
+        page.get_by_role('button', name='取消', exact=True).click()
+        # T5: authenticated mobile header remains 52px with 44px controls.
+        for width in (320, 390, 768):
+            page.set_viewport_size({'width': width, 'height': 900})
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            assert page.locator('.mobile-topbar').bounding_box()['height'] == 52
+            for selector in ('.mobile-topbar__bell', '.mobile-topbar__logout'):
+                assert page.locator(selector).bounding_box()['height'] >= 44
         assert not errors, errors
         browser.close()
     print("B_PLAYER_SMOKE_OK")

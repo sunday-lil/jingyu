@@ -170,3 +170,17 @@
 | 版本 | 日期 | 内容 |
 |---|---|---|
 | v2.7.3 | 2026-12-26 | 首版 DESIGN.md：雾海编辑风令牌、全局导航/播放器、首页与琴音页契约、可访问性与 AI 改动流程。 |
+
+
+---
+
+## 9. 「潮汐手账」升级契约（v2.8.0）
+
+- **时段令牌**：`--tide-dawn-wash rgba(236,214,196,.35)`、`--tide-day-wash rgba(246,242,234,0)`、`--tide-dusk-wash rgba(214,176,130,.28)`、`--tide-night-wash rgba(36,48,56,.55)`、`--ease-tide cubic-bezier(.65,0,.35,1)`、`--dur-tide 720ms`；`useIslandTime()` 本地时间 6–10 晨、10–17 昼、17–20 暮、其余夜，5 分钟刷新，支持 `?phase=` 测试覆盖；根 `AppLayout` 带 `data-phase`，CSS 映射 `--phase-wash`。
+- **潮汐过场**：主内容层 z-index 40，播放器 z70 不受影响；360ms 覆盖 + 360ms 收回，中点切页并聚焦新 h1（`tabindex=-1`、`preventScroll`）；reduced-motion 即时切换且不渲染遮罩。
+- **印章反馈**：`useSeal().stamp(text)` 全局单实例；`SealStamp` 右下（播放器/手机底栏上方），苔绿方印 `#3E5C4B`、米白 28px 宋体、−3°；出现 420ms scale1.35→1 / rotate−6→−3，停留 1.4s；reduced-motion 无过渡。已接入日记存、心情记、种花种。
+- **线稿图标**：`JyIcon.vue` 24×24、stroke currentColor、1.5px、圆角端点，30 枚清单见 `paths.js`；界面接入待设计稿确认（U2 审批关口）。
+- **首页 Hero**：昼夜雾/光颜色 3 秒插值、夜间桌面 4 盏点光、前 600px 桌面相机视差与字标上移淡出；手机关闭点光/视差。三张入口卡桌面 `2fr 1fr`（听占左列两行），平板/手机回退；三章 72px 旧金 0.18 水印、IntersectionObserver 字距 0.3em→0.08em。
+- **琴音音染**：详情页顶部 240px radial-gradient 使用 `YIN_INFO` 低饱和色；播放时透明度随 AudioVisualizer 只读 `energy` 呼吸，停止/暂停回落。
+- **页面收口**：日记时间轴发丝线；心情月历低饱和色块与纯 SVG 月度折线；商店竖版标本卡；个人页横版名片（40px 数字）；认证桌面左剪影右表单；胶囊开启折角展开。
+- **验收基线与未完成项**：见 `docs/UI_IMPLEMENTATION_STATUS.md`；未测项（Lighthouse、低端机 fps、实体设备）不得写成通过。

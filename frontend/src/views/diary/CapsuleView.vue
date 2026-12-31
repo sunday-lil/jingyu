@@ -142,7 +142,7 @@ onBeforeUnmount(() => {
   <div class="capsule-view">
     <header class="capsule-header">
       <button class="back-btn" @click="router.push('/diary')">← 回日记海岸</button>
-      <h1 class="capsule-title">🌳 时光胶囊</h1>
+      <h1 class="capsule-title">时光胶囊</h1>
       <p class="capsule-verse">"不想漂走的日记，埋在树下，等时间替你保管。"</p>
       <button class="btn btn--primary" @click="goWrite">✍️ 写一颗胶囊</button>
       <button class="btn btn--ghost" @click="goTrash">🗑 回收站</button>
@@ -182,12 +182,12 @@ onBeforeUnmount(() => {
       <div v-if="loading" class="capsule-state">正在拨开树根旁的土…</div>
       <div v-else-if="errorMsg" class="capsule-state">{{ errorMsg }}</div>
       <div v-else-if="notes.length === 0" class="capsule-state">
-        <div class="capsule-state__emoji">🌱</div>
+        <div class="capsule-state__emoji" aria-hidden="true">种</div>
         <p>这里还没有胶囊。写一段不想被海风吹走的话，把它埋在树下。</p>
         <button class="btn btn--primary" @click="goWrite">写第一颗胶囊</button>
       </div>
       <div v-else class="capsule-notes">
-        <article v-for="note in notes" :key="note.id" class="capsule-note card">
+        <article v-for="note in notes" :key="note.id" class="capsule-note card" :class="{ 'capsule-note--opened': note.status === 'opened' }">
           <div class="capsule-note__head">
             <span class="capsule-note__date">🌳 {{ formatDate(note.created_at) }}</span>
             <button class="capsule-note__delete" @click="removeNote(note.id)">移入回收站</button>
@@ -227,13 +227,19 @@ onBeforeUnmount(() => {
   margin: 0 auto;
   padding: 28px 24px 90px;
 }
-.capsule-header { text-align: center; margin-bottom: 20px; }
+.capsule-header { text-align: center; padding: 30px 0 34px; margin-bottom: 30px; border-bottom: 1px solid var(--color-border-strong); }
 .back-btn {
   position: absolute; left: 24px; top: 28px;
   background: none; border: none; color: #8B7B5E;
   cursor: pointer; font-size: 0.9rem;
 }
-.capsule-title { font-size: 1.9rem; color: #5C5348; margin: 18px 0 8px; }
+.capsule-title { font-family: var(--font-serif); font-size: clamp(38px, 5vw, 62px); font-weight: 500; line-height: 1.16; letter-spacing: 0.08em; color: var(--color-text-primary); margin: 18px 0 8px; }
+.capsule-note--opened { animation: envelope-open 0.45s var(--ease-apple); }
+@keyframes envelope-open {
+  from { clip-path: polygon(0 0, 100% 0, 100% 35%, 50% 55%, 0 35%); opacity: .4; }
+  to { clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 100%, 0 100%); opacity: 1; }
+}
+@media (max-width: 768px) { .capsule-title { font-size: 35px; } }
 .capsule-verse { color: #9A8F7E; font-size: 0.9rem; margin-bottom: 18px; }
 
 .tree-scene {

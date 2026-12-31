@@ -54,6 +54,11 @@ function finishLogin() {
 
 <template>
   <div class="auth-page">
+    <aside class="auth-aside" aria-hidden="true">
+      <div class="auth-aside__scene"><span class="auth-aside__sun"></span><span class="auth-aside__island"></span></div>
+      <p class="auth-aside__kicker">JINGYU · A QUIET ISLAND</p>
+      <p class="auth-aside__verse">潮声不止，<br>心安自屿。</p>
+    </aside>
     <div class="auth-card card">
       <div class="auth-card__icon" aria-hidden="true">静</div>
       <h1 class="auth-card__title">回到静屿</h1>
@@ -116,8 +121,22 @@ function finishLogin() {
 .auth-page {
   min-height: 70vh;
   display: grid;
-  place-items: center;
-  padding: 40px 16px;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: 48px;
+  align-items: center;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 24px;
+}
+.auth-aside { text-align: left; }
+.auth-aside__scene { position: relative; height: 240px; overflow: hidden; border-radius: 16px; background: linear-gradient(180deg, var(--color-bg-card), var(--color-bg-deep)); border: 1px solid var(--color-border); }
+.auth-aside__sun { position: absolute; width: 68px; height: 68px; border-radius: 50%; top: 48px; right: 70px; border: 1px solid var(--color-gold); opacity: .55; }
+.auth-aside__island { position: absolute; width: 220px; height: 80px; left: 50%; bottom: 38px; transform: translateX(-50%); border-radius: 50% 50% 8% 8%; background: var(--color-accent); opacity: .85; box-shadow: 0 0 0 16px rgba(62, 92, 75, .08), 0 0 0 36px rgba(62, 92, 75, .04); }
+.auth-aside__kicker { margin: 22px 0 8px; font-size: 10px; letter-spacing: .26em; color: var(--color-gold); }
+.auth-aside__verse { margin: 0; font-family: var(--font-serif); font-size: 32px; line-height: 1.5; letter-spacing: .14em; color: var(--color-text-primary); }
+@media (max-width: 768px) {
+  .auth-page { grid-template-columns: 1fr; gap: 0; padding: 20px 14px; min-height: auto; }
+  .auth-aside { display: none; }
 }
 .auth-card {
   max-width: 420px;

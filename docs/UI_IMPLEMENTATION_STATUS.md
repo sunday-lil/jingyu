@@ -1,47 +1,45 @@
-# UI 改造执行状态
+# UI 改造执行状态（v2.8.0「潮汐手账」）
 
-## 范围与顺序
+## 依据
+- 执行依据：[UI_DESIGN_PLAN.md](UI_DESIGN_PLAN.md)（T1–T9）与 [UI_UPGRADE_PLAN.md](UI_UPGRADE_PLAN.md)（U1–U15）。
+- T1（72e0d77）、T2（c343594）已单独提交；T3 起按用户要求统一在一个 commit 收尾。
+- 图像/图标稿审批、依赖移除与 P3 建议保留审批关口，执行中未擅自删除依赖。
 
-执行依据：[UI_DESIGN_PLAN.md](UI_DESIGN_PLAN.md) 与 [UI_UPGRADE_PLAN.md](UI_UPGRADE_PLAN.md)。
-先完成 T1–T5，再推进后续任务；保留方案内图标设计稿、依赖删除和 P3 建议的审批关口。
+## 基础修补
+| 任务 | 状态 | 证据/说明 |
+|---|---|---|
+| T1 播放器 44px | 完成 | 普通/手机 44px，面板 44px；专项七宽度通过 |
+| T2 方印页首 | 完成 | 认证三页/404 方印；改前 `72e0d77` 重建对照，35 项通过 |
+| T3 Tailwind 五音色 | 完成 | 改为 DESIGN.md 低饱和色；源码无旧色名引用 |
+| T4 键盘语义 | 完成 | 头像 button 可用 Enter 打开；进度条 slider 左右键 ±5% |
+| T5 手机顶栏触控 | 完成 | 铃铛 44px、登录/离开 44px；320/390/768 实测 |
+| T6 输入框统一 | 完成 | `.form-input` 8px 圆角、min-height 46px；各页 scoped 样式仍可能覆盖，未逐页改写 |
+| T7 清理未使用变量 | 完成 | 删除 `--surface-mist`，保留 `--grain` |
+| T8 页首骨架对齐 | 完成 | 调理/花坊/花田/心情页首间距与标题规格 |
+| T9 功能位 emoji | 大部分完成 | 花田、个人页、指南、通知、胶囊、回收站、心情日历功能位已替换；头像、花朵阶段等语义图形保留；部分结果卡与表单按钮 emoji 未清理 |
 
-## T1：代码与专项回归通过
+## 升级任务
+| 任务 | 状态 | 说明 |
+|---|---|---|
+| U1 时段令牌 | 完成 | `useIslandTime.js` 5 分钟刷新、`?phase=` 测试覆盖、`data-phase`、四时段令牌；边界单测通过 |
+| U2 线稿图标集 | 组件与审批稿完成 | 30 个 24×24 1.5px 线稿，`JyIcon.vue`+`paths.js`，设计稿 `artifacts/ui-upgrade/U2/icon-sheet.svg`；按文档未接入页面，等待负责人确认 |
+| U3 印章反馈 | 完成 | `useSeal` 单实例；`SealStamp` 支持 reduced-motion；已接入日记「存」、心情「记」、种花「种」；生命周期单测通过 |
+| U4 潮汐过场 | 完成 | 点击落点/键盘中心、中点换页、h1 焦点、历史、刷新、reduced-motion、播放不中断；专项通过 |
+| U5 导航与播放器 | 部分完成 | 顶栏滚动收紧 56px、滑动短线、手机圆点、播放三竖线/长标题滚动已实现；图标替换待 U2 审批 |
+| U6 Hero 昼夜/视差 | 完成（基础） | 四时段雾/光/天空色调 3 秒插值、桌面点光与滚动视差、手机仅天色变化；未做低端设备专项 fps 测量 |
+| U7 首页编辑化 | 完成 | 听卡 2 列、另两张叠放；三章 72px 旧金水印；IntersectionObserver 字距 0.3em→0.08em + 上移 24px |
+| U8 琴音音染 | 完成 | 详情页 240px radial-gradient 音染；AudioVisualizer 只读 expose energy，播放时透明度呼吸 |
+| U9 日记落笔 | 完成 | 聚焦时周边 0.4 透明；保存盖章「存」；列表改手账时间轴与键盘可操作行 |
+| U10 心情潮位 | 完成（基础） | 月历低饱和色块、打卡盖章「记」、纯 SVG 月度折线；原 emoji 仍用于图例/环状图之外语义位 |
+| U11 花田生长 | 部分完成 | 商店花种兑换盖章「种」；浇水到花苞/盛开时盖章并触发卡片 0.8s GSAP 生长；3D 花田按 phase 调光；商店标本卡样式。注意 3D growFromNow 仍使用既有 bloom 曲线而非严格 800ms |
+| U12 岛主名片 | 部分完成 | 横版名片、方印头像、露水/落叶/徽章 40px 数字；个人页 EmojiIcon 功能位清零；JyIcon 替换与删除依赖未做（待审批）。徽章数由 myItems 统计 |
+| U13 认证分栏 | 完成 | 登录/注册/找回密码桌面左剪影+诗句右表单，手机单栏方印；密码显隐等旧图标未清理 |
+| U14 其余页面收口 | 部分完成 | 通知/拾瓶/胶囊/回收站页首规格统一、部分空态去 emoji、胶囊开启折角展开动画；N2/N4/N5 共享组件未新建（按方案属待批准），各页仍用自有类 |
+| U15 全站回归 | 部分完成 | 8 个既有/新增 e2e smoke 通过；`ui_upgrade_pages.py` 18 页×2 宽度=36 项通过并截图；38 pytest；对比度手工计算全部 ≥4.5:1；Lighthouse ≥90% 未执行，低端机 fps 未实测 |
 
-- 修改文件：[GlobalPlayer.vue](../frontend/src/components/GlobalPlayer.vue)。
-- 普通控制按钮最小宽高：36px → 44px。
-- 手机控制按钮最小宽高：40px → 44px。
-- 展开面板按钮最小高度：34px → 44px。
-- 未修改播放逻辑、控件顺序、图标字号。
-- `git diff --check`：通过。
-- `python -m pytest -q tests`：38 passed，538 warnings，22.41 秒；警告来自依赖弃用提示。此结果只证明隔离后端回归通过，不代表 UI 验收完成。
-- `node tests/test_player_intervals.mjs`：输出 `PLAYER_INTERVALS_OK`，退出码 0。
-- 用户在本机将本次构建的 TEMP/TMP/TMPDIR 指向 `artifacts/build-temp` 后，生产构建成功：226 modules、2.36 秒、`BUILD_EXIT_CODE=0`。
-- 随后在当前工作区实跑 `b_player_smoke.py`、`b_player_deep_smoke.py`、`b_ui_smoke.py`：全部通过，退出码 0。
-- `b12_layout_smoke.py`：通过；属于模拟视口与 CSS zoom，不代表实体软键盘验证。
-- `ui_player_targets.py`：320/390/768/769/1024/1280/1440 七宽度的 scrollWidth 均等于 innerWidth，控制按钮宽高均 ≥44px，面板按钮高 ≥44px，无控制按钮换行、无播放器/底栏重叠、无 pageerror。
-- 390/1440 截图及 measurements.json 保存在 `artifacts/ui-upgrade/T1/`。before-css-fixture 是隔离页面注入旧尺寸 CSS 的对比夹具，并非改动前保存的历史截图；已查看手机 after 截图。
-- 已提交并推送 `72e0d77`，本地与远端 SHA 一致；生产自动部署结果未核验。
-
-## 构建环境记录（已找到可用办法）
-
-执行 `npm run build --prefix frontend` 两次，均失败于 esbuild 删除 Windows 临时文件，错误为 `Access is denied`。第二次涉及：
-
-```text
-C:\Users\dog51\AppData\Local\Temp\esbuild-65fa8acefce3379bedc6fa0d39785e9091559c5094d6c65342d13efe7e7f538c
-```
-
-后续权限诊断未发现工具可修复的权限缺失，没有修改任何 Windows 权限。小文本转换正常，大文本转换复现临时文件删除错误。用户在本机把本次构建的 TEMP/TMP/TMPDIR 指向项目内 `artifacts/build-temp` 后构建成功；结束后恢复环境变量。无需改依赖、系统 Node 或构建配置。根因尚未最终确定，不能写成已证明 ACL 缺失。
-
-本次浏览器回归使用用户成功构建后的产物。后续构建继续使用经过验证的项目内临时目录，仅对构建进程生效。
-
-## T2：代码与七宽度专项检查通过
-
-- 三个认证页面卡头替换为 36×36 的「静」方印，404 替换为 48×48 的「屿」方印，添加 aria-hidden；身心调理 h1 移除叶子 emoji。
-- 保留表单逻辑、路由和结果卡 emoji；未扩大替换范围。
-- 进程级项目内临时目录构建成功（2.88 秒）；A UI、B UI、B12 布局回归通过；pytest 38 passed / 538 warnings。
-- `ui_seal_headers.py` 的五页×七宽度共 35 项检查通过，截图与测量在 `artifacts/ui-upgrade/T2/after/`。另从 `72e0d77` 重建改前五页并通过 35 项检查，对照图在 `before-72e0d77/`；已查看手机登录页改前及改后截图。最新源码与构建已恢复并复验通过。
-- 下一步提交 T2，再进入 T3；生产部署结果单独核验。
-
-## 其余任务
-
-T3–T9、U1–U15：未实施。P3 与方案中明确要求批准的事项：未代替负责人批准。
+## 已知偏差与限制
+- U2 图标未接入页面（文档要求负责人确认设计稿）。
+- U5/U12 的 JyIcon 接入、删除 EmojiIcon/twemoji/@vueuse/motion 均待批准，未执行。
+- P3 的 N1–N6 未开工（方案标注须负责人逐条批准）。
+- U6 未做帧率测量；U15 未跑 Lighthouse 与实体移动设备；3D 效果在无 WebGL 环境走 SVG 降级。
+- 构建环境：本机直接 `npm run build` 会因 esbuild 删除系统 Temp 临时文件被拒；使用 `TEMP/TMP/TMPDIR=artifacts/build-temp` 构建成功，未改系统权限、依赖或构建配置。

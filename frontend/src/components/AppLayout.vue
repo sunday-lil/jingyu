@@ -13,6 +13,10 @@ const userStore = useUserStore()
 const player = usePlayerStore()
 watch(() => userStore.userId, (uid) => player.setOwner(uid), { immediate: true })
 const writingFocus = ref(false)
+const navScrolled = ref(false)
+const onNavScroll = () => {
+  navScrolled.value = window.scrollY > 24
+}
 const hidePlayerVisual = computed(() => route.name === 'diary-write' && writingFocus.value)
 const reservePlayerSpace = computed(() => !!player.current && !hidePlayerVisual.value)
 
@@ -45,6 +49,8 @@ watch(() => userStore.userId, (uid) => {
   if (uid) fetchUnread()
 })
 onMounted(() => {
+  onNavScroll()
+  window.addEventListener('scroll', onNavScroll, { passive: true })
   fetchUnread()
   notifTimer = setInterval(() => { if (!document.hidden) fetchUnread() }, 60_000)
   document.addEventListener('focusin', onFocusIn, true)
@@ -54,6 +60,7 @@ onMounted(() => {
   window.addEventListener('notifications-changed', onNotificationsChanged)
 })
 onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onNavScroll)
   if (notifTimer) clearInterval(notifTimer)
   document.removeEventListener('focusin', onFocusIn, true)
   document.removeEventListener('focusout', onFocusOut, true)
@@ -204,7 +211,7 @@ onBeforeUnmount(() => {
     <AmbientBackground />
 
     <!-- ── 桌面端（≥1025px）顶部完整导航 ── -->
-    <header class="desktop-nav safe-top">
+    <header class="desktop-nav safe-top" :class="{ 'desktop-nav--scrolled': navScrolled }">
       <div class="nav-inner nav-inner--desktop">
         <router-link to="/" class="nav-brand" :class="{ 'is-active': activeNav === 'home' }" :aria-current="activeNav === 'home' ? 'page' : undefined">
           <span class="nav-brand__seal" aria-hidden="true">静</span>
@@ -419,7 +426,7 @@ onBeforeUnmount(() => {
 .mobile-tabbar { display: none; }
 
 @media (min-width: 1025px) {
-  .desktop-nav {
+.desktop-nav {
     display: block;
     position: sticky;
     top: 0;
@@ -427,8 +434,14 @@ onBeforeUnmount(() => {
     background: rgba(246, 242, 234, 0.82);
     backdrop-filter: blur(18px) saturate(120%);
     -webkit-backdrop-filter: blur(18px) saturate(120%);
-    border-bottom: 1px solid var(--color-border);
-  }
+  border-bottom: 1px solid var(--color-border);
+  border-bottom-color: transparent;
+  transition: border-color 0.25s var(--ease-soft), box-shadow 0.25s var(--ease-soft);
+}
+.desktop-nav--scrolled {
+  border-bottom-color: var(--color-border-strong);
+  box-shadow: 0 8px 20px -18px rgba(36, 40, 31, 0.25);
+}
 }
 
 .nav-inner {
@@ -439,7 +452,8 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 24px;
 }
-.nav-inner--desktop { padding: 12px 40px; }
+.nav-inner--desktop { height: 64px; padding: 12px 40px; transition: height 0.25s var(--ease-soft), padding 0.25s var(--ease-soft); }
+.desktop-nav--scrolled .nav-inner--desktop { height: 56px; padding-top: 6px; padding-bottom: 6px; }
 .nav-inner--tablet { padding: 10px 22px; gap: 16px; }
 
 /* 品牌：墨绿印章 + 宋体字 + 极小的拉丁名 */
@@ -507,7 +521,8 @@ onBeforeUnmount(() => {
   content: "";
   position: absolute;
   left: 13px;
-  right: 13px;
+  right: auto;
+  width: 20px;
   bottom: 4px;
   height: 1px;
   background: var(--color-accent);
@@ -516,7 +531,7 @@ onBeforeUnmount(() => {
   transition: transform 0.4s var(--ease-apple);
 }
 .nav-link:hover { color: var(--color-text-primary); }
-.nav-link:hover::after { transform: scaleX(0.6); }
+.nav-link:hover::after { transform: scaleX(0.55); }
 .nav-link.is-active { color: var(--color-accent-dark); font-weight: 600; }
 .nav-link.is-active::after { transform: scaleX(1); }
 
@@ -774,8 +789,8 @@ onBeforeUnmount(() => {
   }
   .mobile-topbar__bell {
     position: relative;
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
     display: grid;
     place-items: center;
     color: var(--color-text-secondary);
@@ -797,7 +812,7 @@ onBeforeUnmount(() => {
   }
   .mobile-topbar__logout,
   .mobile-topbar__login {
-    min-height: 32px;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
     padding: 0 7px;
@@ -846,6 +861,18 @@ onBeforeUnmount(() => {
     background: none;
     border: none;
     cursor: pointer;
+    position: relative;
+  }
+  .tabbar-item.is-active::before {
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    transform: translateX(-50%);
   }
   .tabbar-item.is-active { color: var(--color-accent-dark); background: var(--color-accent-soft); }
   .tabbar-item__icon {

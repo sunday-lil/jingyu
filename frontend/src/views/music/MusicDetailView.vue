@@ -8,16 +8,26 @@ import AudioVisualizer from '@/components/AudioVisualizer.vue'
 
 const props = defineProps({ yin: { type: String, required: true } })
 const YIN_INFO = {
-  gong: { name: '宫', element: '土', organ: '脾', color: '#E8B8A8', description: '安神厚德，如大地承载' },
-  shang: { name: '商', element: '金', organ: '肺', color: '#E8C5A8', description: '肃降清心，如秋露澄澈' },
-  jue: { name: '角', element: '木', organ: '肝', color: '#A8C5A0', description: '疏达生发，如春风化雨' },
-  zhi: { name: '徵', element: '火', organ: '心', color: '#E8A8B8', description: '温养喜悦，如夏阳和煦' },
-  yu: { name: '羽', element: '水', organ: '肾', color: '#A8B8C5', description: '润下守静，如冬潭深沉' },
+  gong: { name: '宫', element: '土', organ: '脾', color: '#C9A792', description: '安神厚德，如大地承载' },
+  shang: { name: '商', element: '金', organ: '肺', color: '#D4BE9E', description: '肃降清心，如秋露澄澈' },
+  jue: { name: '角', element: '木', organ: '肝', color: '#9DB39A', description: '疏达生发，如春风化雨' },
+  zhi: { name: '徵', element: '火', organ: '心', color: '#CC9DA4', description: '温养喜悦，如夏阳和煦' },
+  yu: { name: '羽', element: '水', organ: '肾', color: '#96A9B6', description: '润下守静，如冬潭深沉' },
 }
 const route = useRoute()
 const player = usePlayerStore()
 const yinKey = computed(() => props.yin || route.params.yin)
 const yinInfo = computed(() => YIN_INFO[yinKey.value] || YIN_INFO.gong)
+const yinEnergy = computed(() => Number(visualizerRef.value?.energy || 0))
+const yinTintOpacity = computed(() => {
+  if (!isPlaying.value) return 0.26
+  if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0.32
+  return 0.24 + Math.min(0.22, yinEnergy.value * 0.36)
+})
+const yinTintStyle = computed(() => ({
+  '--yin-tint': yinInfo.value.color,
+  '--yin-tint-opacity': yinTintOpacity.value,
+}))
 const musics = ref([])
 const loading = ref(false)
 const errorMsg = ref('')
@@ -67,6 +77,7 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
 
 <template>
   <div class="music-detail-view" :style="{ '--accent': yinInfo.color }">
+    <div class="music-detail-view__tint" :style="yinTintStyle" aria-hidden="true"></div>
     <!-- 顶部信息 -->
     <header class="detail-header">
       <div class="detail-header__inner">
@@ -164,10 +175,22 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
 
 <style scoped>
 .music-detail-view {
+  position: relative;
   min-height: 100vh;
   min-height: 100dvh;
   padding-bottom: 140px;
 }
+.music-detail-view__tint {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 240px;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 0%, var(--yin-tint, var(--accent)) 0%, transparent 68%);
+  opacity: var(--yin-tint-opacity, 0.26);
+  transition: opacity 0.9s var(--ease-soft);
+  z-index: 0;
+}
+.detail-header, .visualizer-wrap, .track-list, .player { position: relative; z-index: 1; }
 
 /* 顶部信息区 */
 .detail-header {

@@ -4,9 +4,11 @@ import { useRouter } from 'vue-router'
 import gsap from 'gsap'
 import api from '@/api'
 import { useUserStore } from '@/stores/user'
+import { useSeal } from '@/composables/useSeal'
 
 const router = useRouter()
 const userStore = useUserStore()
+const { stamp } = useSeal()
 
 // v2.3：双资源系统（露水 + 落叶）
 const myEnergy = computed(() => userStore.energy)
@@ -135,6 +137,7 @@ const exchange = async (item) => {
         // 花种直接种到花田
         const gi = res.garden_item || {}
         if (gi.is_flower_seed) {
+          stamp('种')
           showToast(`${item.image} 「${item.name}」已种到屿上花田 🌱`, 2800)
         } else {
           showToast(`${item.image} ${item.name} 已收入囊中 ✨`, 2800)
@@ -330,13 +333,16 @@ onBeforeUnmount(() => {
 /* 标题 */
 .shop-header {
   text-align: center;
-  margin-bottom: 24px;
+  padding: 30px 0 34px;
+  margin-bottom: 30px;
+  border-bottom: 1px solid var(--color-border-strong);
 }
 .shop-header__title {
   font-family: var(--font-serif, serif);
-  font-size: 30px;
+  font-size: clamp(38px, 5vw, 62px);
   font-weight: 500;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
+  line-height: 1.16;
   color: var(--color-text-primary, #3D3327);
   margin: 0 0 6px;
 }
@@ -467,19 +473,21 @@ onBeforeUnmount(() => {
 }
 .shop-group__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
   gap: 16px;
 }
 
 /* 卡片 */
 .shop-card {
-  padding: 20px 16px;
+  padding: 20px 16px 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 246, 240, 0.92) 100%);
-  transition: transform 0.25s var(--ease-soft, ease), box-shadow 0.25s;
+  background: var(--color-bg-card);
+  border-radius: 10px;
+  box-shadow: none;
+  transition: transform 0.25s var(--ease-soft), border-color 0.25s;
 }
 .shop-card:hover {
   transform: translateY(-4px);
@@ -492,18 +500,26 @@ onBeforeUnmount(() => {
   background: linear-gradient(180deg, rgba(232, 197, 168, 0.22) 0%, rgba(255, 246, 240, 0.92) 100%);
 }
 .shop-card__emoji {
-  font-size: 44px;
+  font-size: 40px;
   line-height: 1;
   margin-bottom: 10px;
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.08));
 }
 .shop-card__name {
   font-family: var(--font-serif, serif);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 500;
   color: var(--color-text-primary, #3D3327);
   margin-bottom: 6px;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.06em;
+}
+.shop-card__name::after {
+  content: '';
+  display: block;
+  width: 24px;
+  height: 1px;
+  margin: 10px auto 0;
+  background: var(--color-line);
 }
 .shop-card__desc {
   font-size: 12px;
@@ -530,9 +546,10 @@ onBeforeUnmount(() => {
   font-size: 16px;
 }
 .shop-card__cost-num {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 500;
-  color: var(--color-text-primary, #3D3327);
+  color: var(--color-gold);
+  font-family: var(--font-latin);
 }
 .shop-card__btn {
   min-width: 76px;
@@ -596,7 +613,7 @@ onBeforeUnmount(() => {
     padding: 20px 14px 80px;
   }
   .shop-header__title {
-    font-size: 24px;
+    font-size: 35px;
   }
   .shop-header__verse {
     font-size: 12px;

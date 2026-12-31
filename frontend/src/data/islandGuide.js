@@ -10,7 +10,7 @@
  */
 export const GUIDE_SECTIONS = [
   {
-    icon: '🎵', title: '琴音疗心',
+    icon: '琴', title: '琴音疗心',
     desc: '宫商角徵羽五音古曲 + 西洋曲谱两个子板块。',
     reward: '每听一曲 +1 露水 · 听满 10 首解锁「琴音知音」徽章',
     details: [
@@ -21,7 +21,7 @@ export const GUIDE_SECTIONS = [
     ],
   },
   {
-    icon: '📖', title: '日记海岸',
+    icon: '记', title: '日记海岸',
     desc: '把心事写进瓶子，让它漂向远方。',
     reward: '每写一篇 +2 露水 · 拾瓶与留鼓励亦有露水',
     details: [
@@ -33,7 +33,7 @@ export const GUIDE_SECTIONS = [
     ],
   },
   {
-    icon: '🗓', title: '情绪日历',
+    icon: '心', title: '情绪日历',
     desc: '记录每天的心情轨迹，画进日历里。',
     reward: '每次打卡 +1 露水 · 连续 7 天解锁「七日静心」徽章',
     details: [
@@ -44,7 +44,7 @@ export const GUIDE_SECTIONS = [
     ],
   },
   {
-    icon: '🌿', title: '身心调理',
+    icon: '养', title: '身心调理',
     desc: '说说不舒服的地方，配一曲、一式与温和好物。',
     reward: '古琴 + 八段锦 + 香囊/手串/食疗 · 跟练打卡 +1 露水',
     details: [
@@ -55,7 +55,7 @@ export const GUIDE_SECTIONS = [
     ],
   },
   {
-    icon: '🍂', title: '落叶花坊',
+    icon: '坊', title: '落叶花坊',
     desc: '落叶归根，化作春泥换花种。',
     reward: '落叶换花种 · 露水换装扮与小动物',
     details: [
@@ -66,7 +66,7 @@ export const GUIDE_SECTIONS = [
     ],
   },
   {
-    icon: '🌸', title: '屿上花田',
+    icon: '田', title: '屿上花田',
     desc: '在静屿的土壤里，种下属于你的花。',
     reward: '露水浇灌至花开 · 枯花拾取化作落叶',
     details: [
@@ -82,7 +82,7 @@ export const GUIDE_SECTIONS = [
 // 个人主页额外追加的「我的」指南项（首页不展示）
 const PROFILE_EXTRA_SECTIONS = [
   {
-    icon: '👤', title: '我的',
+    icon: '我', title: '我的',
     desc: '岛上足迹、资源、物件一览。',
     details: [
       '岛上足迹：日记数、打卡天数、听曲数、花朵数、收到鼓励数、岛上物件数，点击可跳转对应板块。',

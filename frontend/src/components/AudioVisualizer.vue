@@ -72,6 +72,7 @@ const accentColor = computed(() => YIN_COLORS[props.yinKey] || YIN_COLORS.gong)
 const shouldRenderCanvas = computed(() => shouldUseCanvas())
 
 const canvasRef = ref(null)
+const energy = ref(0)
 const currentMode = ref(0)  // 0-3，对应 MODES 索引
 const modeToast = ref('')   // 模式切换提示
 let modeToastTimer = null
@@ -116,7 +117,7 @@ const connect = (audioEl) => {
   }
 }
 
-defineExpose({ connect })
+defineExpose({ connect, energy })
 
 // 点击 canvas 切换模式
 const onCanvasClick = () => {
@@ -218,6 +219,7 @@ const startRender = () => {
       }
     }
     lastBassEnergy = bassEnergy
+    energy.value = props.isPlaying ? totalEnergy : 0
 
     // 频响主色：低频强 → 暖色（gong/zhi），高频强 → 冷色（yu/shang）
     const warmWeight = bassEnergy + midEnergy * 0.5

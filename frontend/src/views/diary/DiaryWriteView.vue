@@ -5,11 +5,18 @@ import gsap from 'gsap'
 import api from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useDiaryDraftStore } from '@/stores/diaryDraft'
+import { useSeal } from '@/composables/useSeal'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 const draftStore = useDiaryDraftStore()
+const { stamp } = useSeal()
+const writingFocused = ref(false)
+const onWriterFocus = () => { writingFocused.value = true }
+const onWriterBlur = (event) => {
+  if (!event.currentTarget.contains(event.relatedTarget)) writingFocused.value = false
+}
 
 // 日记内容（明文）
 const content = ref('')
@@ -288,6 +295,7 @@ const handleSubmit = async () => {
       return
     }
     savedCleanly = true
+    stamp('存')
     serverDraft.value = null
     draftStatus.value = 'idle'
     dirtySince = 0
@@ -306,6 +314,7 @@ const handleSubmit = async () => {
       showToast('已保存，只有你能看到')
     }
     setTimeout(() => {
+      stamp('存')
       if (isCapsule) router.push('/diary/capsule?buried=1')
       else if (isFuture) router.push('/diary/capsule')
       else router.push('/diary')
@@ -361,7 +370,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="diary-write-view">
+  <div class="diary-write-view" :class="{ 'diary-write-view--focused': writingFocused }">
     <!-- 大海动效背景（SVG 波浪 + CSS 动画） -->
     <div class="sea-bg" aria-hidden="true">
       <svg class="sea-bg__wave sea-bg__wave--1" viewBox="0 0 1440 200" preserveAspectRatio="none">
@@ -400,6 +409,8 @@ onBeforeUnmount(() => {
           class="form-input content-area"
           placeholder="此刻心里在想什么…"
           rows="10"
+          @focus="onWriterFocus"
+          @blur="onWriterBlur"
         ></textarea>
         <div class="content-hint content-hint--row">
           <span>日记将以明文保存，可随时回看 · {{ draftStatusText }}</span>
@@ -512,6 +523,14 @@ onBeforeUnmount(() => {
   margin: 0 auto;
   padding: 32px 24px 80px;
   position: relative;
+}
+.diary-write-view--focused .write-header,
+.diary-write-view--focused .write-form > *:not(.form-group:first-child):not(.submit-btn),
+.diary-write-view--focused .form-group:first-child > .form-label,
+.diary-write-view--focused .form-group:first-child > .content-hint,
+.diary-write-view--focused .sea-bg {
+  opacity: 0.4;
+  transition: opacity 0.35s var(--ease-soft);
 }
 
 /* 大海动效背景 */

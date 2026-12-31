@@ -187,10 +187,14 @@ onBeforeUnmount(() => {
           v-for="d in diaries"
           :key="d.id"
           class="diary-item"
+          role="button"
+          tabindex="0"
           @click="openDetail(d)"
+          @keydown.enter.prevent="openDetail(d)"
+          @keydown.space.prevent="openDetail(d)"
         >
           <div class="diary-item__dot" :class="{ 'diary-item__dot--bottle': d.is_public, 'diary-item__dot--secret': !d.is_public }">
-            {{ d.is_public ? '🍾' : '🌳' }}
+            {{ d.is_public ? '海' : '记' }}
           </div>
           <div class="diary-item__body">
             <div class="diary-item__date">{{ formatDate(d.created_at) }}</div>
@@ -375,48 +379,51 @@ onBeforeUnmount(() => {
 .timeline__list::before {
   content: '';
   position: absolute;
-  left: 33px;
+  left: 21px;
   top: 8px;
   bottom: 8px;
-  width: 2px;
-  background: linear-gradient(to bottom, transparent, var(--color-border, rgba(139, 123, 94, 0.15)), transparent);
+  width: 1px;
+  background: var(--color-line);
 }
 .diary-item {
   position: relative;
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 16px 20px 16px 12px;
-  margin-bottom: 12px;
-  background: rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--color-border, rgba(139, 123, 94, 0.15));
-  border-radius: var(--radius-lg, 20px);
+  padding: 16px 18px 16px 6px;
+  margin-bottom: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
   cursor: pointer;
-  transition: transform 0.25s var(--ease-soft), box-shadow 0.25s var(--ease-soft), background 0.25s;
+  transition: background 0.25s var(--ease-soft);
+  min-height: 44px;
 }
 .diary-item:hover {
-  transform: translateX(4px);
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow: var(--shadow-md, 0 6px 20px rgba(139, 123, 94, 0.1));
+  background: var(--color-bg-card-hover);
 }
+.diary-item:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .diary-item__dot {
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
+  font-size: 13px;
+  font-family: var(--font-serif);
+  color: var(--color-accent-dark);
   flex-shrink: 0;
   z-index: 1;
-  box-shadow: 0 0 0 4px var(--color-bg-primary, #F9F6F0);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: 0 0 0 4px var(--color-bg-primary);
 }
 .diary-item__dot--bottle {
-  background: linear-gradient(135deg, rgba(168, 197, 232, 0.35), rgba(232, 240, 246, 0.5));
+  background: var(--color-bg-card);
 }
 .diary-item__dot--secret {
-  background: linear-gradient(135deg, rgba(184, 213, 186, 0.35), rgba(232, 246, 233, 0.5));
+  background: var(--color-bg-card);
 }
 .diary-item__body {
   flex: 1;

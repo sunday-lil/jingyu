@@ -293,7 +293,9 @@ onBeforeUnmount(() => {
 }
 
 .pick-header {
-  margin-bottom: 24px;
+  padding: 30px 0 34px;
+  margin-bottom: 30px;
+  border-bottom: 1px solid var(--color-border-strong);
 }
 .back-btn {
   font-size: 13px;
@@ -310,11 +312,12 @@ onBeforeUnmount(() => {
 }
 .pick-title {
   font-family: var(--font-serif, serif);
-  font-size: 28px;
+  font-size: clamp(38px, 5vw, 62px);
   color: var(--color-text-primary, #3D3327);
   margin: 0 0 6px;
   font-weight: 500;
-  letter-spacing: 0.1em;
+  line-height: 1.16;
+  letter-spacing: 0.08em;
 }
 .pick-verse {
   font-family: var(--font-serif, serif);

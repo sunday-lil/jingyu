@@ -3,7 +3,7 @@
 > 写给接手这个项目的下一个 AI（Cursor / Copilot / Devin / 任何 Agent）。
 > 本文 = 项目元信息 + 关键决策 + 踩坑清单；完整文档地图见 [README.md](README.md)。
 
-> **当前版本：v2.7.10（2026-12-30）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
+> **当前版本：v2.8.0（2026-12-30）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
 
 ---
 
@@ -13,7 +13,7 @@
 **类型**：治愈系身心疗愈 Web 应用
 **性质**：非商业 / 纯治愈 / 隐私边界清晰 / 轻运营
 **代码体量**：约 3 000 行 Python（FastAPI 纯 API 后端 + SPA fallback）+ Vue 3 SPA 工程化前端（`frontend/`，约 3 000 行 `.vue`/`.js`）
-**当前阶段**：v2.7.10（2026-12-30）——A 阶段已独立验收、推送；B01–B06 已落地；v2.7.2 修复首页/播放器回归；v2.7.3 完成「雾海编辑风」视觉刷新；v2.7.4 新增 Windows `deploy.ps1`；v2.7.5 修复 npm 12 锁文件官方 registry；v2.7.6 启用 Ubuntu 自动更新/每日备份 timer；v2.7.7 曾自定义独立后端服务，v2.7.8 按用户《服务器 AI 全权托管指南》纠正为 `start.py` 管理，自动更新按指南执行；v2.7.9 将自动更新轮询周期由 5 分钟改为 8 小时；v2.7.10 自动更新部署顺序改为「更新代码 → `start.py stop` → 重新编译（pip / npm ci 按需，`npm run build` 每次）→ `start.py start`」。业务功能/路由未改；实体设备未测矩阵仍见 B 阶段报告。
+**当前阶段**：v2.8.0（2026-12-30）——A 阶段已独立验收、推送；B01–B06 已落地；v2.7.2 修复首页/播放器回归；v2.7.3 完成「雾海编辑风」视觉刷新；v2.7.4 新增 Windows `deploy.ps1`；v2.7.5 修复 npm 12 锁文件官方 registry；v2.7.6 启用 Ubuntu 自动更新/每日备份 timer；v2.7.7 曾自定义独立后端服务，v2.7.8 按用户《服务器 AI 全权托管指南》纠正为 `start.py` 管理，自动更新按指南执行；v2.7.9 将自动更新轮询周期由 5 分钟改为 8 小时；v2.8.0 自动更新部署顺序改为「更新代码 → `start.py stop` → 重新编译（pip / npm ci 按需，`npm run build` 每次）→ `start.py start`」。业务功能/路由未改；实体设备未测矩阵仍见 B 阶段报告。
 
 ---
 
@@ -232,7 +232,7 @@ webwrold/
 
 ## 4. 实现阶段（摘要）
 
-> 逐版本细节（v2.2.2 → v2.7.10）
+> 逐版本细节（v2.2.2 → v2.8.0）
 
 | 阶段 | 主要内容 | 代码落点 |
 |---|---|---|
@@ -1033,7 +1033,7 @@ TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'
 ### 6.35 Ubuntu 自动更新/备份（2026-12-27 v2.7.6 加）
 
 - 脚本位置：`scripts/linux/`；服务器安装副本：`/usr/local/sbin/jingyu-auto-update`、`/usr/local/sbin/jingyu-backup`；unit/logrotate 由 `install-jingyu-ops.sh` 安装。改了仓库脚本必须重新运行 installer。
-- systemd timer：`jingyu-auto-update.timer` 开机 2 分钟后首次、之后每 8 小时（v2.7.9 起）；`jingyu-backup.timer` 每日 03:30 随机延迟最多 10 分钟。`systemctl list-timers 'jingyu-*' --no-pager` 检查下次触发。v2.7.10 起自动更新部署阶段固定为：`git reset --hard origin/main` → `python start.py stop` →（`requirements.txt` 变化时 `pip install -r`；`frontend/` 变化时 `npm ci --registry=https://registry.npmjs.org`；**每次** `npm run build`）→ `python start.py start` → `status` → 健康检查；`stop` 失败、`build` 失败或 `start` 后健康检查失败均走 `ERR` trap 回滚旧提交/旧 `static/dist` 并 `start.py restart` 恢复旧版。改 `scripts/linux/` 后必须重新 scp/安装运行副本到 `/usr/local/sbin/jingyu-auto-update`。
+- systemd timer：`jingyu-auto-update.timer` 开机 2 分钟后首次、之后每 8 小时（v2.7.9 起）；`jingyu-backup.timer` 每日 03:30 随机延迟最多 10 分钟。`systemctl list-timers 'jingyu-*' --no-pager` 检查下次触发。v2.8.0 起自动更新部署阶段固定为：`git reset --hard origin/main` → `python start.py stop` →（`requirements.txt` 变化时 `pip install -r`；`frontend/` 变化时 `npm ci --registry=https://registry.npmjs.org`；**每次** `npm run build`）→ `python start.py start` → `status` → 健康检查；`stop` 失败、`build` 失败或 `start` 后健康检查失败均走 `ERR` trap 回滚旧提交/旧 `static/dist` 并 `start.py restart` 恢复旧版。改 `scripts/linux/` 后必须重新 scp/安装运行副本到 `/usr/local/sbin/jingyu-auto-update`。
 - CI 门控：自动更新先查 `api.github.com/repos/sunday-lil/jingyu/actions/runs?head_sha=<target>`，只接受 `name=ci`、`status=completed`、`conclusion=success` 的 run；无 run / 运行中 / 失败 / API 不可达均跳过并保留当前版本。不要去掉此门控。
 - 失败回滚：`ERR` trap 在合并、pip、npm、build、restart、health 检查失败时 `git reset --hard` 回旧 SHA、恢复旧 `static/dist`、重启旧服务并再检查 `/api/music`。不自动恢复数据库（备份保留在 `/var/backups/jingyu/autodeploy/<stamp>-<sha>/`）；回滚仍失败记 CRITICAL，需要人工。
 - 安全加固：生产 `.env` 已 `chmod 600`、`QI_DEBUG=false`，原 `.env` 备份在 `/root/jingyu-env-before-hardening-*.bak`（600）；自动更新/备份中的 `.env` 与证书私钥属于敏感数据，永远不进 Git。每日备份在 `/var/backups/jingyu/daily/`，保留 14 份。
@@ -1402,5 +1402,5 @@ git commit -m "chore(deps): bump bcrypt to 4.2"
 
 ---
 
-> 最后更新：2026-12-30（v2.7.10：自动更新改为「更新完 → 停服务 → 重新编译 → 启服务」）。
-> 代码版本：v2.7.10（2026-12-30）。
+> 最后更新：2026-12-30（v2.8.0：自动更新改为「更新完 → 停服务 → 重新编译 → 启服务」）。
+> 代码版本：v2.8.0（2026-12-30）。

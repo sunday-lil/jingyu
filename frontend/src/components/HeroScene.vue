@@ -33,6 +33,7 @@ import {
   isIOS,
   getWebGLCaps,
   smartRAF,
+  prefersReducedMotion,
 } from '@/utils/visual'
 import {
   createRenderer,
@@ -53,7 +54,40 @@ const props = defineProps({
     type: String,
     default: '520px',
   },
+  phase: {
+    type: String,
+    default: 'day',
+    validator: (value) => ['dawn', 'day', 'dusk', 'night'].includes(value),
+  },
 })
+
+// U6 · 昼夜预设。色值均来自 DESIGN.md 令牌（tide wash 的 RGB 与既有墨/纸/羽色）。
+const HERO_PHASE_PRESETS = {
+  dawn: {
+    fogColor: 0xECD6C4, fogDensity: [0.055, 0.04],
+    keyColor: 0xFFF4E0, keyIntensity: 1.24,
+    fillColor: 0xECD6C4, fillIntensity: 0.37,
+    rimColor: 0xECD6C4, rimIntensity: 0.4, night: 0,
+  },
+  day: {
+    fogColor: 0xE8DCC8, fogDensity: [0.05, 0.035],
+    keyColor: 0xFFF4E0, keyIntensity: 1.4,
+    fillColor: 0xFFF0E0, fillIntensity: 0.4,
+    rimColor: 0xE8B8C5, rimIntensity: 0.35, night: 0,
+  },
+  dusk: {
+    fogColor: 0xD6B082, fogDensity: [0.055, 0.042],
+    keyColor: 0xD6B082, keyIntensity: 1.12,
+    fillColor: 0xD6B082, fillIntensity: 0.33,
+    rimColor: 0xD6B082, rimIntensity: 0.46, night: 0,
+  },
+  night: {
+    fogColor: 0x243038, fogDensity: [0.07, 0.052],
+    keyColor: 0x96A9B6, keyIntensity: 0.72,
+    fillColor: 0x96A9B6, fillIntensity: 0.22,
+    rimColor: 0x96A9B6, rimIntensity: 0.44, night: 1,
+  },
+}
 
 const containerRef = ref(null)
 const showThree = ref(false)
@@ -324,6 +358,55 @@ const initScene = async () => {
   const rimLight = new THREE.DirectionalLight(0xE8B8C5, 0.35)
   rimLight.position.set(-6, 5, -8)
   scene.add(rimLight)
+  const nightLights = []
+
+  // 时段参数在 3 秒内平滑插值；切换时从当前已插值状态出发，避免回跳。
+  const makePhaseState = (cfg) => ({
+    fogColor: new THREE.Color(cfg.fogColor),
+    fogDensity: mobile ? cfg.fogDensity[0] : cfg.fogDensity[1],
+    keyColor: new THREE.Color(cfg.keyColor),
+    keyIntensity: cfg.keyIntensity,
+    fillColor: new THREE.Color(cfg.fillColor),
+    fillIntensity: cfg.fillIntensity,
+    rimColor: new THREE.Color(cfg.rimColor),
+    rimIntensity: cfg.rimIntensity,
+    night: cfg.night,
+  })
+  const clonePhaseState = (state) => ({
+    fogColor: state.fogColor.clone(), fogDensity: state.fogDensity,
+    keyColor: state.keyColor.clone(), keyIntensity: state.keyIntensity,
+    fillColor: state.fillColor.clone(), fillIntensity: state.fillIntensity,
+    rimColor: state.rimColor.clone(), rimIntensity: state.rimIntensity,
+    night: state.night,
+  })
+  const phasePresets = Object.fromEntries(
+    Object.entries(HERO_PHASE_PRESETS).map(([name, cfg]) => [name, makePhaseState(cfg)]),
+  )
+  const initialPhase = phasePresets[props.phase] || phasePresets.day
+  const currentPhase = clonePhaseState(initialPhase)
+  let fromPhase = clonePhaseState(initialPhase)
+  let toPhase = clonePhaseState(initialPhase)
+  let phaseStartedAt = performance.now()
+  const applyPhaseValues = () => {
+    scene.fog.color.copy(currentPhase.fogColor)
+    scene.fog.density = currentPhase.fogDensity
+    keyLight.color.copy(currentPhase.keyColor)
+    keyLight.intensity = currentPhase.keyIntensity
+    fillLight.color.copy(currentPhase.fillColor)
+    fillLight.intensity = currentPhase.fillIntensity
+    rimLight.color.copy(currentPhase.rimColor)
+    rimLight.intensity = currentPhase.rimIntensity
+    for (const { light, bulb } of nightLights) {
+      light.intensity = currentPhase.night * 2.4
+      bulb.material.opacity = currentPhase.night * 0.9
+    }
+  }
+  applyPhaseValues()
+  const setPhase = (name) => {
+    fromPhase = clonePhaseState(currentPhase)
+    toPhase = clonePhaseState(phasePresets[name] || phasePresets.day)
+    phaseStartedAt = performance.now()
+  }
 
   // ─── 水面（PBR + 顶点位移 shader 注入） ───
   const seaSegs = mobile ? 80 : 160
@@ -495,6 +578,29 @@ const initScene = async () => {
     islands.push(islandGroup)
   }
 
+  // 夜间岛上灯火：桌面端 4 个暖黄点光 + 可见灯点，手机端不创建。
+  if (!mobile && islands[0]) {
+    const lampColor = 0xD8C6A0
+    const lampPositions = [
+      [-0.82, 0.3, 0.52],
+      [0.78, 0.32, 0.48],
+      [0.12, 0.38, -0.66],
+      [0.92, 0.28, -0.22],
+    ]
+    for (const position of lampPositions) {
+      const light = new THREE.PointLight(lampColor, 0, 5.5, 2)
+      light.position.set(...position)
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 8, 8),
+        new THREE.MeshBasicMaterial({ color: lampColor, transparent: true, opacity: 0 }),
+      )
+      bulb.position.copy(light.position)
+      islands[0].add(light)
+      islands[0].add(bulb)
+      nightLights.push({ light, bulb })
+    }
+  }
+
   // ─── 柔光粒子（替代方形点） ───
   const dustCount = mobile ? 60 : 140
   const dustPos = new Float32Array(dustCount * 3)
@@ -652,9 +758,36 @@ const initScene = async () => {
 
   // ─── 渲染循环 ───
   const clock = new THREE.Clock()
+  let scrollProgress = 0
+  let appliedParallaxY = 0
+  let appliedParallaxZ = 0
+  const onScroll = () => {
+    if (mobile || prefersReducedMotion()) {
+      scrollProgress = 0
+      return
+    }
+    scrollProgress = Math.min(1, Math.max(0, window.scrollY / 600))
+  }
+  window.addEventListener('scroll', onScroll, { passive: true })
+  onScroll()
 
   const render = () => {
     const t = clock.getElapsedTime()
+
+    // 昼夜 3 秒平滑插值。
+    const phaseRaw = Math.min(1, (performance.now() - phaseStartedAt) / 3000)
+    const phaseEase = phaseRaw * phaseRaw * (3 - 2 * phaseRaw)
+    const mix = (a, b) => a + (b - a) * phaseEase
+    currentPhase.fogColor.copy(fromPhase.fogColor).lerp(toPhase.fogColor, phaseEase)
+    currentPhase.fogDensity = mix(fromPhase.fogDensity, toPhase.fogDensity)
+    currentPhase.keyColor.copy(fromPhase.keyColor).lerp(toPhase.keyColor, phaseEase)
+    currentPhase.keyIntensity = mix(fromPhase.keyIntensity, toPhase.keyIntensity)
+    currentPhase.fillColor.copy(fromPhase.fillColor).lerp(toPhase.fillColor, phaseEase)
+    currentPhase.fillIntensity = mix(fromPhase.fillIntensity, toPhase.fillIntensity)
+    currentPhase.rimColor.copy(fromPhase.rimColor).lerp(toPhase.rimColor, phaseEase)
+    currentPhase.rimIntensity = mix(fromPhase.rimIntensity, toPhase.rimIntensity)
+    currentPhase.night = mix(fromPhase.night, toPhase.night)
+    applyPhaseValues()
 
     // 水面 shader 时间更新
     if (seaMat.userData.shader) {
@@ -690,6 +823,19 @@ const initScene = async () => {
     dust.geometry.attributes.position.needsUpdate = true
 
     controls.update()
+
+    // 桌面端前 600px 滚动视差：相机缓慢下降并拉近；手机端关闭。
+    if (isFlying) {
+      appliedParallaxY = 0
+      appliedParallaxZ = 0
+    } else if (!mobile) {
+      const targetY = -0.6 * scrollProgress
+      const targetZ = -1.8 * scrollProgress
+      camera.position.y += targetY - appliedParallaxY
+      camera.position.z += targetZ - appliedParallaxZ
+      appliedParallaxY = targetY
+      appliedParallaxZ = targetZ
+    }
     composer.render()
   }
   const stopRAF = smartRAF(render)
@@ -712,7 +858,8 @@ const initScene = async () => {
     sea, seaPositions, seaMat, islands, dust, spriteTex,
     envMap, pmrem,
     stopRAF, ro,
-    onPointerDown, onFirstInteract,
+    onPointerDown, onFirstInteract, onScroll,
+    applyPhase: setPhase,
     container,
     _THREE: THREE,
   }
@@ -724,6 +871,9 @@ watch(autoRotate, (v) => {
   if (t && t.controls && !t._flying) {
     t.controls.autoRotate = v
   }
+})
+watch(() => props.phase, (value) => {
+  if (three.value?.applyPhase) three.value.applyPhase(value)
 })
 
 const onResetView = () => {
@@ -772,6 +922,7 @@ onBeforeUnmount(() => {
     t.renderer.domElement.removeEventListener('pointerdown', t.onFirstInteract)
     t.renderer.domElement.removeEventListener('wheel', t.onFirstInteract)
   }
+  if (t.onScroll) window.removeEventListener('scroll', t.onScroll)
 
   // 释放几何/材质/纹理（递归）
   disposeObject3D(t.scene)
@@ -789,6 +940,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="hero-scene"
+    :class="'hero-scene--' + phase"
     :style="{ height }"
     role="img"
     aria-label="浮岛雾海场景"
@@ -878,6 +1030,21 @@ onBeforeUnmount(() => {
   background: linear-gradient(180deg, #FAF8F4 0%, #F0EDE5 100%);
   box-shadow: 0 12px 40px rgba(74, 68, 56, 0.08);
 }
+.hero-scene--dawn {
+  background: linear-gradient(180deg, var(--tide-dawn-wash) 0%, transparent 72%), linear-gradient(180deg, var(--color-bg-primary) 0%, var(--color-bg-deep) 100%);
+}
+.hero-scene--dusk {
+  background: linear-gradient(180deg, var(--tide-dusk-wash) 0%, transparent 72%), linear-gradient(180deg, var(--color-bg-primary) 0%, var(--color-bg-deep) 100%);
+}
+.hero-scene--dawn .hero-scene__canvas-wrap { opacity: 0.82; }
+.hero-scene--dusk .hero-scene__canvas-wrap { opacity: 0.86; }
+.hero-scene--night .hero-scene__canvas-wrap { opacity: 0.9; }
+.hero-scene--night {
+  background: linear-gradient(180deg, var(--color-ink) 0%, var(--tide-night-wash) 55%, var(--color-ink) 100%);
+}
+.hero-scene--dawn .hero-scene__fallback svg { filter: sepia(0.08) brightness(1.02); }
+.hero-scene--dusk .hero-scene__fallback svg { filter: sepia(0.18) brightness(0.97); }
+.hero-scene--night .hero-scene__fallback svg { filter: brightness(0.55) saturate(0.75); }
 
 .hero-scene__canvas-wrap,
 .hero-scene__fallback {

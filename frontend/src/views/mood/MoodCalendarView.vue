@@ -3,19 +3,21 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import gsap from 'gsap'
 import api from '@/api'
 import { useUserStore } from '@/stores/user'
+import { useSeal } from '@/composables/useSeal'
 
 const userStore = useUserStore()
+const { stamp } = useSeal()
 
 // 心情常量（与后端 app/utils/constants.py:MOOD_INFO 完全对齐 —— v2.3 七种心情）
 // score 用于趋势条高度计算（1~5）
 const MOOD_INFO = {
-  ecstatic: { emoji: '🤩', label: '极度开心', score: 5, color: '#FFD56B' },
-  happy:    { emoji: '😊', label: '开心',     score: 4, color: '#F6B26B' },
-  calm:     { emoji: '😌', label: '平静',     score: 3, color: '#A8D5BA' },
-  tired:    { emoji: '😪', label: '疲惫',     score: 2, color: '#B8B5C5' },
-  anxious:  { emoji: '😰', label: '焦虑',     score: 2, color: '#9BB5D5' },
-  angry:    { emoji: '😠', label: '生气',     score: 1, color: '#E89A9A' },
-  sad:      { emoji: '😢', label: '悲伤',     score: 1, color: '#A5A8C5' },
+  ecstatic: { emoji: '🤩', label: '极度开心', score: 5, color: '#C9A792' },
+  happy:    { emoji: '😊', label: '开心',     score: 4, color: '#D4BE9E' },
+  calm:     { emoji: '😌', label: '平静',     score: 3, color: '#9DB39A' },
+  tired:    { emoji: '😪', label: '疲惫',     score: 2, color: '#CC9DA4' },
+  anxious:  { emoji: '😰', label: '焦虑',     score: 2, color: '#96A9B6' },
+  angry:    { emoji: '😠', label: '生气',     score: 1, color: '#C9A792' },
+  sad:      { emoji: '😢', label: '悲伤',     score: 1, color: '#96A9B6' },
 }
 
 // 心情列表（用于渲染按钮，按 score 降序排列：从开心到悲伤）
@@ -104,7 +106,7 @@ const toastVisible = ref(false)
 const toastText = ref('')
 let toastTimer = null
 const showToast = (text, duration = 2500) => {
-  toastText.value = text
+  toastText.value = String(text).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '').trim()
   toastVisible.value = true
   if (toastTimer) clearTimeout(toastTimer)
   toastTimer = setTimeout(() => {
@@ -170,6 +172,24 @@ const calendarCells = computed(() => {
   }
   return cells
 })
+
+const moodTrendPoints = computed(() => {
+  const cells = calendarCells.value.filter(cell => !cell.empty)
+  const scores = cells.map(cell => cell.moodInfos?.length
+    ? cell.moodInfos.reduce((sum, info) => sum + info.score, 0) / cell.moodInfos.length
+    : null)
+  return cells.map((cell, index) => {
+    const score = scores[index]
+    if (score === null) return null
+    return {
+      date: cell.date,
+      x: 12 + (index / Math.max(1, cells.length - 1)) * 576,
+      y: 68 - ((score - 1) / 4) * 52,
+    }
+  }).filter(Boolean)
+})
+const moodTrendPath = computed(() => moodTrendPoints.value
+  .map((point, index) => `${index ? 'L' : 'M'}${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' '))
 
 // 本月各心情出现次数（从 checkins 数据统计）
 const moodCounts = computed(() => {
@@ -301,10 +321,11 @@ const doCheckin = async () => {
     return
   }
   if (submitting.value) return
-  submitting.value = true
-  const moods = [...selectedMoods.value]
-  try {
-    // 批量提交多个心情
+    submitting.value = true
+    const moods = [...selectedMoods.value]
+    try {
+      stamp('记')
+      // 批量提交多个心情
     const res = await api.post('/mood/checkin/batch', {
       mood_emojis: moods,
     })
@@ -453,6 +474,13 @@ onBeforeUnmount(() => {
 
     <!-- 日历网格 -->
     <section class="calendar card">
+      <div v-if="moodTrendPoints.length" class="mood-trend" aria-label="本月心情走势">
+        <svg viewBox="0 0 600 80" preserveAspectRatio="none" role="img" aria-label="本月心情折线">
+          <line x1="12" y1="68" x2="588" y2="68" stroke="var(--color-line)" stroke-width="1" />
+          <path v-if="moodTrendPoints.length > 1" :d="moodTrendPath" fill="none" stroke="var(--color-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle v-for="point in moodTrendPoints" :key="point.date" :cx="point.x" :cy="point.y" r="3" fill="var(--color-accent)" />
+        </svg>
+      </div>
       <div class="calendar__weekdays">
         <div v-for="w in WEEKDAYS" :key="w" class="calendar__weekday">周{{ w }}</div>
       </div>
@@ -466,18 +494,15 @@ onBeforeUnmount(() => {
             'calendar-cell--today': cell.isToday,
             'calendar-cell--has-mood': cell.moodKeys?.length > 0,
           }"
+          :style="cell.moodInfos?.length ? { '--cell-tone': cell.moodInfos[0].color, '--cell-strength': Math.min(0.55, 0.18 + (cell.moodInfos.reduce((s, m) => s + m.score, 0) / cell.moodInfos.length) * 0.075) } : null"
           :title="cell.moodInfos?.length ? `${cell.date} · ${cell.moodInfos.map(m => m.label).join('、')}` : (cell.date || '')"
         >
           <template v-if="!cell.empty">
-            <div v-if="cell.moodInfos?.length > 0" class="calendar-cell__emojis">
-              <span
-                v-for="(info, idx) in cell.moodInfos.slice(0, 3)"
-                :key="idx"
-                class="calendar-cell__emoji"
-              >{{ info.emoji }}</span>
-              <span v-if="cell.moodInfos.length > 3" class="calendar-cell__more">+{{ cell.moodInfos.length - 3 }}</span>
+            <div class="calendar-cell__day">{{ cell.day }}</div>
+            <div v-if="cell.moodInfos?.length > 0" class="calendar-cell__emojis" aria-hidden="true">
+              <span class="calendar-cell__stroke" :style="{ height: `${6 + cell.moodInfos.length * 4}px` }"></span>
+              <span v-if="cell.moodInfos.length > 1" class="calendar-cell__more">+{{ cell.moodInfos.length - 1 }}</span>
             </div>
-            <div v-else class="calendar-cell__day">{{ cell.day }}</div>
           </template>
         </div>
       </div>
@@ -489,7 +514,7 @@ onBeforeUnmount(() => {
           class="calendar__legend-item"
           :title="m.label"
         >
-          <span class="calendar__legend-emoji">{{ m.emoji }}</span>
+          <span class="calendar__legend-emoji" :style="{ background: m.color }"></span>
           <span class="calendar__legend-label">{{ m.label }}</span>
         </span>
       </div>
@@ -606,13 +631,16 @@ onBeforeUnmount(() => {
 /* 顶部标题 */
 .mood-header {
   text-align: center;
-  margin-bottom: 28px;
+  padding: 30px 0 34px;
+  margin-bottom: 30px;
+  border-bottom: 1px solid var(--color-border-strong);
 }
 .mood-header__title {
   font-family: var(--font-serif, serif);
-  font-size: 30px;
+  font-size: clamp(38px, 5vw, 62px);
   font-weight: 500;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
+  line-height: 1.16;
   color: var(--color-text-primary, #3D3327);
   margin: 0 0 6px;
 }
@@ -785,6 +813,8 @@ onBeforeUnmount(() => {
   padding: 20px;
   margin-bottom: 40px;
 }
+.mood-trend { margin: 0 0 16px; }
+.mood-trend svg { display: block; width: 100%; height: 80px; }
 .calendar__weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -806,9 +836,10 @@ onBeforeUnmount(() => {
 }
 .calendar-cell {
   aspect-ratio: 1;
-  border-radius: var(--radius-md, 14px);
-  background: rgba(255, 255, 255, 0.4);
+  border-radius: 10px;
+  background: rgba(255, 252, 246, 0.55);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   position: relative;
@@ -819,17 +850,18 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 .calendar-cell--today {
-  background: linear-gradient(135deg, rgba(232, 184, 197, 0.22) 0%, rgba(168, 197, 232, 0.22) 100%);
+  background: var(--color-accent-soft);
   box-shadow: inset 0 0 0 2px var(--color-accent, #B8A590);
 }
 .calendar-cell--has-mood {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 246, 240, 0.7) 100%);
+  background: color-mix(in srgb, var(--cell-tone, var(--color-bg-card)) calc(var(--cell-strength, 0.26) * 100%), var(--color-bg-card));
 }
 .calendar-cell__day {
   font-family: var(--font-serif, serif);
-  font-size: 14px;
-  color: var(--color-text-muted, #8B7B5E);
+  font-size: 13px;
+  color: var(--color-text-primary);
 }
+.calendar-cell__stroke { display: block; width: 2px; border-radius: 2px; background: var(--color-accent-dark); opacity: 0.65; }
 .calendar-cell__emojis {
   display: flex;
   align-items: center;
@@ -866,8 +898,10 @@ onBeforeUnmount(() => {
   letter-spacing: 0.05em;
 }
 .calendar__legend-emoji {
-  font-size: 18px;
-  line-height: 1;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
 }
 .calendar__legend-label {
   font-family: var(--font-serif, serif);
@@ -1155,7 +1189,7 @@ onBeforeUnmount(() => {
     padding: 20px 12px 60px;
   }
   .mood-header__title {
-    font-size: 24px;
+    font-size: 35px;
   }
   .mood-picker {
     padding: 22px 14px;

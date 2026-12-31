@@ -19,11 +19,11 @@ export default {
           300: '#C5BCA8',
         },
         // 五音色（古琴音疗）
-        gong: '#E8B8A8',   // 宫 - 土 - 脾
-        shang: '#E8C5A8',  // 商 - 金 - 肺
-        jue: '#A8C5A0',    // 角 - 木 - 肝
-        zhi: '#E8A8B8',    // 徵 - 火 - 心
-        yu: '#A8B8C5',     // 羽 - 水 - 肾
+        gong: '#C9A792',   // 宫 - 土 - 脾
+        shang: '#D4BE9E',  // 商 - 金 - 肺
+        jue: '#9DB39A',    // 角 - 木 - 肝
+        zhi: '#CC9DA4',    // 徵 - 火 - 心
+        yu: '#96A9B6',     // 羽 - 水 - 肾
         // 强调色
         accent: '#3E5C4B',
         accentDark: '#2C4537',

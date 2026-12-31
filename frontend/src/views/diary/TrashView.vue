@@ -74,7 +74,7 @@ onMounted(load)
   <div class="trash-view">
     <header class="trash-header">
       <button class="btn btn--ghost" @click="router.push('/diary')">← 回日记海岸</button>
-      <h1>🗑 回收站</h1>
+      <h1>回收站</h1>
       <p>移入回收站的日记保留 {{ retentionDays }} 天，恢复后仅自己可见，不会重新公开或重新发奖。</p>
       <button class="btn btn--ghost trash-clear" :disabled="busy || !items.length" @click="emptyTrash">清空回收站（{{ total }}）</button>
     </header>
@@ -94,11 +94,13 @@ onMounted(load)
 
 <style scoped>
 .trash-view { max-width: 860px; margin: 0 auto; padding: 28px 20px 80px; }
-.trash-header h1 { margin: 16px 0 8px; color: var(--color-text-primary); }
+.trash-header { padding: 30px 0 34px; margin-bottom: 30px; border-bottom: 1px solid var(--color-border-strong); }
+.trash-header h1 { margin: 16px 0 8px; color: var(--color-text-primary); font-family: var(--font-serif); font-size: clamp(38px, 5vw, 62px); font-weight: 500; line-height: 1.16; letter-spacing: 0.08em; }
 .trash-header p { color: var(--color-text-muted); line-height: 1.7; margin-bottom: 14px; }
 .trash-state { padding: 48px 16px; text-align: center; color: var(--color-text-muted); }
 .trash-list { list-style: none; padding: 0; display: grid; gap: 14px; }
 .trash-item { background: rgba(255,255,255,.65); border: 1px solid var(--color-border); border-radius: 18px; padding: 18px; }
+@media (max-width: 768px) { .trash-header h1 { font-size: 35px; } }
 .trash-item__meta { font-size: 12px; color: var(--color-text-muted); }
 .trash-item__content { white-space: pre-wrap; line-height: 1.8; margin: 12px 0; }
 </style>

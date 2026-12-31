@@ -290,12 +290,21 @@ onBeforeUnmount(() => {
 }
 .therapy-header {
   text-align: center;
-  margin-bottom: 24px;
+  padding: 30px 0 34px;
+  margin-bottom: 30px;
+  border-bottom: 1px solid var(--color-border-strong);
 }
 .therapy-title {
-  font-size: 1.9rem;
+  font-family: var(--font-serif);
+  font-size: clamp(38px, 5vw, 62px);
+  font-weight: 500;
+  line-height: 1.16;
+  letter-spacing: 0.08em;
   color: #5C5348;
   margin: 16px 0 8px;
+}
+@media (max-width: 768px) {
+  .therapy-title { font-size: 35px; }
 }
 .therapy-verse {
   color: #9A8F7E;

@@ -47,6 +47,13 @@ try:
                             errors = []
                             page.on('pageerror', lambda e: errors.append(str(e)))
                             page.goto(base + route, wait_until='networkidle')
+                            if not BEFORE and route == '/login' and width in (390, 1440):
+                                for phase in ('dawn', 'day', 'dusk', 'night'):
+                                    page.goto(base + route + '?phase=' + phase, wait_until='networkidle')
+                                    assert page.locator('.app-shell').get_attribute('data-phase') == phase
+                                    assert page.locator('.app-shell').evaluate('(el)=>getComputedStyle(el).getPropertyValue("--phase-wash").trim()')
+                                    assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
+                                page.goto(base + route, wait_until='networkidle')
                             measured = page.evaluate('({width:innerWidth,scrollWidth:document.documentElement.scrollWidth})')
                             assert measured['width'] == measured['scrollWidth'], (route, measured)
                             assert page.locator('h1').count() == 1

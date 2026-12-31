@@ -48,6 +48,7 @@ const props = defineProps({
     type: String,
     default: '420px',
   },
+  phase: { type: String, default: 'day', validator: (value) => ['dawn', 'day', 'dusk', 'night'].includes(value) },
 })
 const emit = defineEmits(['loaded'])
 
@@ -519,7 +520,23 @@ const initScene = async () => {
     // 暴露闭包变量给外部 onResetView 使用
     _getFlying: () => t_flying,
     _setFlying: (v) => { t_flying = v },
+    growFromNow: () => {
+      clock.start()
+      const until = clock.elapsedTime + 2 + 0.8
+      for (const fd of flowerData) {
+        fd.bloomDelay = clock.elapsedTime + Math.random() * 0.35
+      }
+    },
+    applyPhase: (phase) => {
+      const night = phase === 'night'
+      const dusk = phase === 'dusk'
+      keyLight.intensity = night ? 0.72 : (dusk ? 1.12 : 1.4)
+      fillLight.intensity = night ? 0.22 : 0.4
+      scene.fog.color.setHex(night ? 0x243038 : (dusk ? 0xD6B082 : 0xE8DCC8))
+      renderer.toneMappingExposure = night ? 0.8 : 0.92
+    },
   }
+  three.value.applyPhase(props.phase)
 
   isLoading.value = false
   emit('loaded')
@@ -530,6 +547,10 @@ watch(autoRotate, (v) => {
   const t = three.value
   if (t && t.controls && !t._getFlying()) t.controls.autoRotate = v
 })
+watch(() => props.phase, (phase) => {
+  if (three.value?.applyPhase) three.value.applyPhase(phase)
+})
+defineExpose({ growFromNow: () => three.value?.growFromNow?.(), applyPhase: (phase) => three.value?.applyPhase?.(phase) })
 
 // 重置视角（外部触发）
 const onResetView = () => {

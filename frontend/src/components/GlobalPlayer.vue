@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePlayerStore } from '@/stores/player'
 
@@ -7,6 +7,27 @@ const props = defineProps({ hidden: { type: Boolean, default: false } })
 const router = useRouter()
 const player = usePlayerStore()
 const expanded = ref(false)
+const titleClipEl = ref(null)
+const titleEl = ref(null)
+const marqueeDistance = ref(0)
+
+const measureTitle = () => {
+  nextTick(() => {
+    if (!titleClipEl.value || !titleEl.value) {
+      marqueeDistance.value = 0
+      return
+    }
+    marqueeDistance.value = Math.max(0, titleEl.value.scrollWidth - titleClipEl.value.clientWidth)
+  })
+}
+watch(() => player.current?.title, measureTitle)
+onMounted(() => {
+  measureTitle()
+  window.addEventListener('resize', measureTitle)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', measureTitle)
+})
 
 const formatTime = (sec) => {
   if (!sec || isNaN(sec)) return '00:00'
@@ -29,6 +50,12 @@ const seek = (event) => {
   const rect = event.currentTarget.getBoundingClientRect()
   player.seekRatio((event.clientX - rect.left) / rect.width)
 }
+const seekByKey = (event) => {
+  const delta = { ArrowLeft: -0.05, ArrowRight: 0.05 }[event.key]
+  if (delta === undefined) return
+  event.preventDefault()
+  player.seekRatio(Math.max(0, Math.min(1, player.progress + delta)))
+}
 </script>
 
 <template>
@@ -38,10 +65,24 @@ const seek = (event) => {
         <span aria-hidden="true">{{ player.loading ? '…' : (player.playing ? 'Ⅱ' : '▶') }}</span>
       </button>
       <button class="global-player__info" @click="openTrack">
-        <span class="global-player__title">{{ player.current.title }}</span>
+        <span class="global-player__title-row">
+          <span class="global-player__pulse" :class="{ 'is-playing': player.playing }" aria-hidden="true">
+            <i></i><i></i><i></i>
+          </span>
+          <span class="global-player__title-clip" ref="titleClipEl">
+            <span
+              class="global-player__title"
+              :class="{ 'is-marquee': marqueeDistance > 0 }"
+              :style="{ '--marquee-distance': `${marqueeDistance}px` }"
+              ref="titleEl"
+            >{{ player.current.title }}</span>
+          </span>
+        </span>
         <span class="global-player__status">{{ player.errorMessage || (player.playing ? '正在播放' : '已暂停') }}</span>
       </button>
-      <div class="global-player__progress" @click="seek">
+      <div class="global-player__progress" role="slider" tabindex="0" aria-label="播放进度"
+        aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(player.progress * 100)"
+        @click="seek" @keydown="seekByKey">
         <div class="global-player__progress-bar" :style="{ width: (player.progress * 100) + '%' }"></div>
       </div>
       <span class="global-player__time">{{ formatTime(player.currentTime) }} / {{ formatTime(player.duration) }}</span>
@@ -128,16 +169,57 @@ const seek = (event) => {
   text-align: left;
   padding: 2px 8px;
 }
-.global-player__title {
+.global-player__title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
+}
+.global-player__pulse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 10px;
+  height: 14px;
+  flex: 0 0 10px;
+}
+.global-player__pulse i {
+  display: block;
+  width: 2px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--color-accent);
+  transform-origin: center;
+}
+.global-player__pulse i:nth-child(2) { height: 12px; }
+.global-player__pulse i:nth-child(3) { height: 6px; }
+.global-player__pulse.is-playing i:nth-child(1) { animation: player-pulse 0.9s ease-in-out -0.2s infinite; }
+.global-player__pulse.is-playing i:nth-child(2) { animation: player-pulse 0.8s ease-in-out -0.1s infinite; }
+.global-player__pulse.is-playing i:nth-child(3) { animation: player-pulse 1s ease-in-out infinite; }
+.global-player__title-clip {
+  display: block;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+.global-player__title {
+  display: block;
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
   white-space: nowrap;
   color: var(--color-text-primary);
   font-family: var(--font-serif);
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.06em;
+}
+.global-player__title.is-marquee {
+  animation: global-player-marquee 12s ease-in-out infinite alternate;
 }
 .global-player__status { color: var(--color-text-muted); font-size: 10.5px; letter-spacing: 0.08em; }
 .global-player__progress {
@@ -185,4 +267,16 @@ const seek = (event) => {
 }
 .global-player__control:focus-visible,
 .global-player__info:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+@keyframes player-pulse {
+  0%, 100% { transform: scaleY(0.4); opacity: 0.55; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+@keyframes global-player-marquee {
+  0%, 12% { transform: translateX(0); }
+  88%, 100% { transform: translateX(calc(-1 * var(--marquee-distance, 0px))); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .global-player__pulse.is-playing i { animation: none; }
+  .global-player__title.is-marquee { animation: none; }
+}
 </style>

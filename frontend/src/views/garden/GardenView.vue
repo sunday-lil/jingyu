@@ -5,6 +5,8 @@ import gsap from 'gsap'
 import api from '@/api'
 import { useUserStore } from '@/stores/user'
 import { isMobile } from '@/utils/visual'
+import { useIslandTime } from '@/composables/useIslandTime'
+import { useSeal } from '@/composables/useSeal'
 
 // 异步加载 Three.js 花田组件（按需加载，减小首屏包）
 const FlowerField = defineAsyncComponent(() =>
@@ -13,6 +15,10 @@ const FlowerField = defineAsyncComponent(() =>
 
 const router = useRouter()
 const userStore = useUserStore()
+const { phase } = useIslandTime()
+const { stamp } = useSeal()
+const flowerFieldRef = ref(null)
+const newlyGrownIds = ref(new Set())
 
 // 移动端降低花田花朵数（性能优化 + 兼容性）
 const flowerCount = isMobile() ? 24 : 60
@@ -148,6 +154,15 @@ const waterFlower = async (flower) => {
         ...res,
       }
     }
+    if (res.stage === 'bloom' || res.stage === 'bud') {
+      stamp('种')
+      flowerFieldRef.value?.growFromNow?.()
+      await nextTick()
+      const el = document.querySelector(`.flower-card[data-flower-id="${flower.id}"]`)
+      if (el) {
+        gsap.fromTo(el, { scaleY: 0.2 }, { scaleY: 1, duration: 0.8, ease: 'power3.out', transformOrigin: 'bottom center' })
+      }
+    }
     // 更新露水余额
     if (typeof res?.new_total_energy === 'number') {
       userStore.updateEnergy(res.new_total_energy, res.resource_version)
@@ -164,6 +179,22 @@ const waterFlower = async (flower) => {
   } finally {
     wateringId.value = null
   }
+    if (idx > -1 && !newlyGrownIds.value.has(flower.id)) {
+      const next = new Set(newlyGrownIds.value)
+      next.add(flower.id)
+      newlyGrownIds.value = next
+      nextTick(() => {
+        const el = document.querySelector(`[data-flower-id="${flower.id}"]`)
+        if (!el) return
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+        gsap.fromTo(el, { scaleY: 0.12 }, { scaleY: 1, duration: 0.8, ease: 'power3.out', transformOrigin: 'bottom center' })
+        setTimeout(() => {
+          const current = new Set(newlyGrownIds.value)
+          current.delete(flower.id)
+          newlyGrownIds.value = current
+        }, 820)
+      })
+    }
 }
 
 // 拾取枯花 → 转化为落叶
@@ -219,7 +250,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="garden-view">
+  <div class="garden-view" :class="'garden-view--' + phase">
     <!-- 顶部标题 -->
     <header class="garden-header">
       <h1 class="garden-header__title">屿上花田</h1>
@@ -232,7 +263,7 @@ onBeforeUnmount(() => {
       class="garden-hero"
       :class="{ 'garden-hero--mobile': flowerCount === 24 }"
     >
-      <FlowerField :flower-count="flowerCount" height="360px" />
+      <FlowerField ref="flowerFieldRef" :flower-count="flowerCount" :phase="phase" height="360px" />
       <div class="garden-hero__overlay">
         <p class="garden-hero__hint">{{ flowerCount === 24 ? '轻触花田，看花朵绽放' : '移动鼠标，看花田随风摆动' }}</p>
       </div>
@@ -243,7 +274,7 @@ onBeforeUnmount(() => {
       <div class="resource-card card">
         <div class="resource-card__head">
           <div class="resource-card__label">露水</div>
-          <div class="resource-card__icon">💧</div>
+          <div class="resource-card__icon" aria-hidden="true">露</div>
         </div>
         <div class="resource-card__value">{{ myEnergy }}</div>
         <div class="resource-card__hint">用于浇灌花朵盛开</div>
@@ -251,7 +282,7 @@ onBeforeUnmount(() => {
       <div class="resource-card card">
         <div class="resource-card__head">
           <div class="resource-card__label">落叶</div>
-          <div class="resource-card__icon">🍂</div>
+          <div class="resource-card__icon" aria-hidden="true">叶</div>
         </div>
         <div class="resource-card__value">{{ myLeaves }}</div>
         <div class="resource-card__hint">用于兑换花种（落叶归根）</div>
@@ -275,7 +306,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <button class="btn btn--primary action-bar__cta" @click="goShop">
-        🌿 去落叶花坊换花种
+        去落叶花坊换花种
       </button>
     </section>
 
@@ -290,7 +321,7 @@ onBeforeUnmount(() => {
         正在拾起散落的花种…
       </div>
       <div v-else-if="!flowers.length" class="empty-state card">
-        <div class="empty-emoji">🌱</div>
+        <div class="empty-emoji" aria-hidden="true">种</div>
         <p>花田还空着，去落叶花坊用落叶换一颗花种吧</p>
         <button class="btn btn--ghost" @click="goShop">前往落叶花坊 →</button>
       </div>
@@ -306,6 +337,7 @@ onBeforeUnmount(() => {
               v-for="f in g.items"
               :key="f.id"
               class="flower-card card"
+              :data-flower-id="f.id"
               :class="{ 'flower-card--wilted': f.stage === 'wilted', 'flower-card--bloom': f.stage === 'bloom' }"
             >
               <div class="flower-card__emoji">{{ STAGE_INFO[f.stage]?.emoji || '🌱' }}</div>
@@ -334,8 +366,8 @@ onBeforeUnmount(() => {
                   :disabled="wateringId === f.id"
                   @click="waterFlower(f)"
                 >
-                  <span v-if="wateringId === f.id">💧…</span>
-                  <span v-else>💧 浇水</span>
+                  <span v-if="wateringId === f.id">浇水中…</span>
+                  <span v-else>浇水</span>
                 </button>
                 <button
                   v-else
@@ -343,8 +375,8 @@ onBeforeUnmount(() => {
                   :disabled="collectingId === f.id"
                   @click="collectLeaves(f)"
                 >
-                  <span v-if="collectingId === f.id">🍂…</span>
-                  <span v-else>🍂 拾叶</span>
+                  <span v-if="collectingId === f.id">拾叶中…</span>
+                  <span v-else>拾叶</span>
                 </button>
               </div>
             </div>
@@ -356,7 +388,7 @@ onBeforeUnmount(() => {
     <!-- 我的装扮/徽章 -->
     <section class="items-section" v-if="myItems.length">
       <div class="section-head">
-        <h2 class="section-title">🏝️ 岛上物件</h2>
+        <h2 class="section-title">岛上物件</h2>
         <span class="section-count">{{ myItems.length }} 件</span>
       </div>
       <div class="items-groups">
@@ -400,10 +432,18 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.resource-card__icon, .empty-emoji { font-family: var(--font-serif); color: var(--color-accent); }
 .garden-view {
   max-width: 960px;
   margin: 0 auto;
   padding: 32px 24px 80px;
+  transition: background-color 0.8s var(--ease-soft);
+}
+.garden-view--dawn { background-color: color-mix(in srgb, var(--tide-dawn-wash) 45%, transparent); }
+.garden-view--dusk { background-color: color-mix(in srgb, var(--tide-dusk-wash) 45%, transparent); }
+.garden-view--night {
+  background-color: color-mix(in srgb, var(--tide-night-wash) 45%, transparent);
+  color: var(--color-text-primary);
 }
 
 /* 平板紧凑 */
@@ -420,13 +460,16 @@ onBeforeUnmount(() => {
 /* 标题 */
 .garden-header {
   text-align: center;
-  margin-bottom: 24px;
+  padding: 30px 0 34px;
+  margin-bottom: 30px;
+  border-bottom: 1px solid var(--color-border-strong);
 }
 .garden-header__title {
   font-family: var(--font-serif, serif);
-  font-size: 30px;
+  font-size: clamp(38px, 5vw, 62px);
   font-weight: 500;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
+  line-height: 1.16;
   color: var(--color-text-primary, #3D3327);
   margin: 0 0 6px;
 }
@@ -450,7 +493,10 @@ onBeforeUnmount(() => {
   transform: translateZ(0);
   will-change: transform;
   -webkit-overflow-scrolling: touch;
+  transition: filter 0.8s var(--ease-soft);
 }
+.garden-view--night .garden-hero { filter: brightness(0.82) saturate(0.82); }
+.garden-view--dusk .garden-hero { filter: sepia(0.12) brightness(0.96); }
 .garden-hero__overlay {
   position: absolute;
   bottom: 12px;
@@ -809,7 +855,7 @@ onBeforeUnmount(() => {
     padding: 20px 14px 80px;
   }
   .garden-header__title {
-    font-size: 24px;
+    font-size: 35px;
   }
   .garden-header__verse {
     font-size: 12px;

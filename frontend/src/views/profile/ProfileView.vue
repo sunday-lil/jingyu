@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import gsap from 'gsap'
 import api from '@/api'
 import { useUserStore } from '@/stores/user'
-import EmojiIcon from '@/components/EmojiIcon.vue'
 // v2.5.0：指南数据提取至共享文件（首页「岛上指南」与本页共用，含 reward 字段）
 import { PROFILE_GUIDE_SECTIONS } from '@/data/islandGuide'
 
@@ -49,13 +48,14 @@ const daysOnIsland = computed(() => {
 })
 
 // 当前头像（优先 profile 数据，兜底 store）
-const currentAvatar = computed(() => profile.value?.avatar || userStore.avatar || '🙂')
+const currentAvatar = computed(() => profile.value?.avatar || userStore.avatar || '静')
 
 // 头像是否是图片 URL（vs emoji 文本）
 const isAvatarImage = computed(() => {
   const a = currentAvatar.value
   return !!(a && (a.startsWith('/') || a.startsWith('http')))
 })
+const badgeCount = computed(() => myItems.value.filter(item => item.item_type === 'badge').length)
 const isEditAvatarImage = computed(() => {
   const a = editAvatar.value
   return !!(a && (a.startsWith('/') || a.startsWith('http')))
@@ -246,13 +246,13 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="profile-view">
-    <!-- 顶部个人卡 -->
+    <!-- 顶部个人卡：横版岛主名片 -->
     <header class="profile-hero card">
-      <div class="profile-hero__avatar" @click="openEditModal" title="点击修改头像和昵称">
+      <button type="button" class="profile-hero__avatar" @click="openEditModal" title="点击修改头像和昵称" aria-label="修改头像和昵称">
         <img v-if="isAvatarImage" :src="currentAvatar" class="avatar-img" alt="头像" />
-        <EmojiIcon v-else :emoji="currentAvatar" />
+        <span v-else class="avatar-glyph">{{ currentAvatar }}</span>
         <span class="profile-hero__avatar-edit">✎</span>
-      </div>
+      </button>
       <div class="profile-hero__body">
         <h1 class="profile-hero__name">{{ profile?.nickname || userStore.nickname || '岛主' }}</h1>
         <p class="profile-hero__meta">
@@ -264,9 +264,14 @@ onBeforeUnmount(() => {
         </p>
       </div>
       <div class="profile-hero__actions">
-        <button class="btn btn--ghost profile-hero__btn" @click="openEditModal"><EmojiIcon emoji="✎" /> 编辑</button>
-        <button class="btn btn--ghost profile-hero__btn" @click="goNotifications"><EmojiIcon emoji="🔔" /> 通知</button>
+        <button class="btn btn--ghost profile-hero__btn" @click="openEditModal"><span aria-hidden="true">✎</span> 编辑</button>
+        <button class="btn btn--ghost profile-hero__btn" @click="goNotifications"><span class="function-glyph" aria-hidden="true">信</span> 通知</button>
         <button class="btn btn--ghost profile-hero__btn profile-hero__btn--logout" @click="handleLogout">离开</button>
+      </div>
+      <div class="profile-card-stats" aria-label="岛主资源">
+        <div><strong>{{ profile?.total_energy ?? userStore.energy }}</strong><span>露水</span></div>
+        <div><strong>{{ profile?.leaves ?? userStore.leaves }}</strong><span>落叶</span></div>
+        <div><strong>{{ badgeCount }}</strong><span>徽章</span></div>
       </div>
     </header>
 
@@ -280,7 +285,7 @@ onBeforeUnmount(() => {
         <div class="resource-card card">
           <div class="resource-card__head">
             <div class="resource-card__label">露水</div>
-            <div class="resource-card__icon"><EmojiIcon emoji="💧" /></div>
+            <div class="resource-card__icon function-glyph" aria-hidden="true">露</div>
           </div>
           <div class="resource-card__value">{{ profile.total_energy }}</div>
           <div class="resource-card__hint">浇灌花朵盛开</div>
@@ -288,7 +293,7 @@ onBeforeUnmount(() => {
         <div class="resource-card card">
           <div class="resource-card__head">
             <div class="resource-card__label">落叶</div>
-            <div class="resource-card__icon"><EmojiIcon emoji="🍂" /></div>
+            <div class="resource-card__icon function-glyph" aria-hidden="true">叶</div>
           </div>
           <div class="resource-card__value">{{ profile.leaves }}</div>
           <div class="resource-card__hint">兑换花种</div>
@@ -300,7 +305,7 @@ onBeforeUnmount(() => {
         <h2 class="section-title">岛上足迹</h2>
         <div class="stat-grid">
           <button class="stat-card card" @click="goDiary">
-                  <div class="stat-card__emoji"><EmojiIcon emoji="📖" /></div>
+                  <div class="stat-card__emoji function-glyph" aria-hidden="true">记</div>
                   <div class="stat-card__num">{{ profile.stats.diary_count }}</div>
                   <div class="stat-card__label">日记</div>
                   <div class="stat-card__sub" v-if="profile.stats.public_diary_count">
@@ -308,31 +313,31 @@ onBeforeUnmount(() => {
                   </div>
                 </button>
                 <button class="stat-card card" @click="goCalendar">
-                  <div class="stat-card__emoji"><EmojiIcon emoji="🌙" /></div>
+                  <div class="stat-card__emoji function-glyph" aria-hidden="true">心</div>
                   <div class="stat-card__num">{{ profile.stats.checkin_count }}</div>
                   <div class="stat-card__label">打卡</div>
                   <div class="stat-card__sub">连续 {{ profile.stats.streak }} 天</div>
                 </button>
                 <button class="stat-card card" @click="goMusic">
-                  <div class="stat-card__emoji"><EmojiIcon emoji="🎵" /></div>
+                  <div class="stat-card__emoji function-glyph" aria-hidden="true">音</div>
                   <div class="stat-card__num">{{ profile.stats.listen_count }}</div>
                   <div class="stat-card__label">听曲</div>
                   <div class="stat-card__sub">古琴疗愈</div>
                 </button>
                 <button class="stat-card card" @click="goGarden">
-                  <div class="stat-card__emoji"><EmojiIcon emoji="🌸" /></div>
+                  <div class="stat-card__emoji function-glyph" aria-hidden="true">花</div>
                   <div class="stat-card__num">{{ flowerStats.total }}</div>
                   <div class="stat-card__label">花朵</div>
                   <div class="stat-card__sub">盛开 {{ flowerStats.bloom }}</div>
                 </button>
                 <div class="stat-card card" @click="goNotifications">
-                  <div class="stat-card__emoji"><EmojiIcon emoji="💛" /></div>
+                  <div class="stat-card__emoji function-glyph" aria-hidden="true">暖</div>
                   <div class="stat-card__num">{{ profile.stats.received_encouragement_count }}</div>
                   <div class="stat-card__label">收到鼓励</div>
                   <div class="stat-card__sub">来自漂流瓶</div>
                 </div>
                 <div class="stat-card card" @click="goGarden">
-                  <div class="stat-card__emoji"><EmojiIcon emoji="🧳" /></div>
+                  <div class="stat-card__emoji function-glyph" aria-hidden="true">藏</div>
                   <div class="stat-card__num">{{ profile.stats.garden_item_count }}</div>
                   <div class="stat-card__label">岛上物件</div>
                   <div class="stat-card__sub">装扮/徽章</div>
@@ -345,27 +350,27 @@ onBeforeUnmount(() => {
         <h2 class="section-title">前往各处</h2>
         <div class="quick-grid">
           <button class="quick-card card" @click="goGarden">
-            <span class="quick-card__emoji"><EmojiIcon emoji="🌸" /></span>
+            <span class="quick-card__emoji function-glyph" aria-hidden="true">花</span>
             <span class="quick-card__label">屿上花田</span>
           </button>
           <button class="quick-card card" @click="goShop">
-            <span class="quick-card__emoji"><EmojiIcon emoji="🍂" /></span>
+            <span class="quick-card__emoji function-glyph" aria-hidden="true">坊</span>
             <span class="quick-card__label">落叶花坊</span>
           </button>
           <button class="quick-card card" @click="goDiary">
-            <span class="quick-card__emoji"><EmojiIcon emoji="📖" /></span>
+            <span class="quick-card__emoji function-glyph" aria-hidden="true">记</span>
             <span class="quick-card__label">日记海岸</span>
           </button>
           <button class="quick-card card" @click="goCalendar">
-            <span class="quick-card__emoji"><EmojiIcon emoji="🌙" /></span>
+            <span class="quick-card__emoji function-glyph" aria-hidden="true">心</span>
             <span class="quick-card__label">情绪日历</span>
           </button>
           <button class="quick-card card" @click="goMusic">
-            <span class="quick-card__emoji"><EmojiIcon emoji="🎵" /></span>
+            <span class="quick-card__emoji function-glyph" aria-hidden="true">音</span>
             <span class="quick-card__label">琴音疗心</span>
           </button>
           <button class="quick-card card" @click="goTherapy">
-            <span class="quick-card__emoji"><EmojiIcon emoji="🌿" /></span>
+            <span class="quick-card__emoji function-glyph" aria-hidden="true">养</span>
             <span class="quick-card__label">身心调理</span>
           </button>
         </div>
@@ -381,14 +386,14 @@ onBeforeUnmount(() => {
             :key="i"
             class="guide-card card"
           >
-            <div class="guide-card__head" @click="guideOpen = guideOpen === i ? null : i">
+            <button type="button" class="guide-card__head" :aria-expanded="guideOpen === i" @click="guideOpen = guideOpen === i ? null : i">
               <span class="guide-card__icon">{{ s.icon }}</span>
               <div class="guide-card__body">
                 <div class="guide-card__title">{{ s.title }}</div>
                 <div class="guide-card__desc">{{ s.desc }}</div>
               </div>
               <span class="guide-card__arrow" :class="{ 'guide-card__arrow--open': guideOpen === i }">›</span>
-            </div>
+            </button>
             <transition name="guide-expand">
               <div v-if="guideOpen === i" class="guide-card__details">
                 <p v-for="(d, j) in s.details" :key="j" class="guide-card__detail">{{ d }}</p>
@@ -408,7 +413,7 @@ onBeforeUnmount(() => {
             class="flower-mini"
             :title="`${f.flower_type} · ${STAGE_INFO[f.stage]?.label || ''}`"
           >
-            <div class="flower-mini__emoji"><EmojiIcon :emoji="STAGE_INFO[f.stage]?.emoji || '🌱'" /></div>
+            <div class="flower-mini__emoji function-glyph" aria-hidden="true">{{ STAGE_INFO[f.stage]?.label?.[0] || '种' }}</div>
             <div class="flower-mini__name">{{ f.flower_type }}</div>
             <div class="flower-mini__stage">{{ STAGE_INFO[f.stage]?.label || f.stage }}</div>
           </div>
@@ -420,7 +425,7 @@ onBeforeUnmount(() => {
 
       <!-- 空岛提示（v2.5.3：按需求移除「写一篇日记」按钮，保留引导文案） -->
       <section v-if="!myItems.length && !flowers.length && !profile.stats.diary_count" class="empty-island card">
-        <div class="empty-island__emoji"><EmojiIcon emoji="🏝️" /></div>
+        <div class="empty-island__emoji function-glyph" aria-hidden="true">屿</div>
         <p class="empty-island__text">
           你的小岛还很安静，<br>
           去写一篇日记、听一曲古琴，或种下一朵花吧。
@@ -446,7 +451,7 @@ onBeforeUnmount(() => {
               </div>
               <div class="avatar-upload">
                 <label class="avatar-upload__btn">
-                  📷 拍照 / 从相册选择
+                  拍照 / 从相册选择
                   <input type="file" accept="image/*" @change="onAvatarUpload" hidden />
                 </label>
               </div>
@@ -490,6 +495,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.function-glyph { font-family: var(--font-serif); color: var(--color-accent); }
 .profile-view {
   max-width: 960px;
   margin: 0 auto;
@@ -510,28 +516,37 @@ onBeforeUnmount(() => {
 .profile-hero {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 22px;
   padding: 24px 28px;
   margin-bottom: 22px;
-  background: linear-gradient(135deg, rgba(168, 197, 232, 0.18) 0%, rgba(232, 184, 168, 0.18) 100%);
+  background: var(--surface-paper);
+  border-radius: 10px;
 }
+.profile-card-stats { display: flex; align-items: flex-end; gap: 24px; margin-left: auto; padding-left: 22px; border-left: 1px solid var(--color-line); }
+.profile-card-stats div { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.profile-card-stats strong { font-family: var(--font-serif); font-size: 40px; font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
+.profile-card-stats span { font-size: 11px; letter-spacing: .12em; color: var(--color-text-muted); }
+.avatar-glyph { font-family: var(--font-serif); font-size: 34px; color: #F7F3E9; }
 .profile-hero__avatar {
+  padding: 0;
+  border: none;
   width: 80px;
   height: 80px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.85), rgba(249, 246, 240, 0.9));
+  border-radius: 3px;
+  background: var(--color-accent);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 40px;
   flex-shrink: 0;
-  box-shadow: 0 6px 20px rgba(139, 123, 94, 0.12);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
   position: relative;
   transition: transform 0.25s var(--ease-soft, ease);
 }
 .profile-hero__avatar:hover {
-  transform: scale(1.05);
+  transform: translateY(-2px);
 }
 .profile-hero__avatar-edit {
   position: absolute;
@@ -751,6 +766,11 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 .guide-card__head {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -762,7 +782,9 @@ onBeforeUnmount(() => {
   background: rgba(184, 165, 144, 0.06);
 }
 .guide-card__icon {
-  font-size: 28px;
+  font-family: var(--font-serif);
+  font-size: 23px;
+  color: var(--color-accent);
   flex-shrink: 0;
 }
 .guide-card__body {
@@ -1100,6 +1122,8 @@ onBeforeUnmount(() => {
     flex-direction: row;
     width: 100%;
   }
+  .profile-card-stats { order: 4; width: 100%; margin-left: 0; padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--color-line); justify-content: space-around; }
+  .profile-card-stats div { align-items: center; }
   .profile-hero__btn {
     flex: 1;
   }

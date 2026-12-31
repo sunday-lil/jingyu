@@ -53,6 +53,11 @@ function finishRegister() {
 
 <template>
   <div class="auth-page">
+    <aside class="auth-aside" aria-hidden="true">
+      <div class="auth-aside__scene"><span class="auth-aside__sun"></span><span class="auth-aside__island"></span></div>
+      <p class="auth-aside__kicker">JINGYU · A QUIET ISLAND</p>
+      <p class="auth-aside__verse">留一处留白，<br>给今天的自己。</p>
+    </aside>
     <div class="auth-card card">
       <div class="auth-card__icon" aria-hidden="true">静</div>
       <h1 class="auth-card__title">开启静屿</h1>
@@ -93,7 +98,13 @@ function finishRegister() {
 </template>
 
 <style scoped>
-.auth-page { min-height: 70vh; display: grid; place-items: center; padding: 40px 16px; }
+.auth-page { min-height: 70vh; display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 48px; align-items: center; max-width: 960px; margin: 0 auto; padding: 40px 24px; }
+.auth-aside { text-align: left; }
+.auth-aside__scene { position: relative; height: 240px; overflow: hidden; border-radius: 16px; background: linear-gradient(180deg, var(--color-bg-card), var(--color-bg-deep)); border: 1px solid var(--color-border); }
+.auth-aside__sun { position: absolute; width: 68px; height: 68px; border-radius: 50%; top: 48px; right: 70px; border: 1px solid var(--color-gold); opacity: .55; }
+.auth-aside__island { position: absolute; width: 220px; height: 80px; left: 50%; bottom: 38px; transform: translateX(-50%); border-radius: 50% 50% 8% 8%; background: var(--color-accent); opacity: .85; }
+.auth-aside__kicker { margin: 22px 0 8px; font-size: 10px; letter-spacing: .26em; color: var(--color-gold); }
+.auth-aside__verse { margin: 0; font-family: var(--font-serif); font-size: 32px; line-height: 1.5; letter-spacing: .14em; color: var(--color-text-primary); }
 .auth-card { max-width: 420px; width: 100%; padding: 40px 32px; text-align: center; }
 .auth-card__icon { width: 36px; height: 36px; border-radius: 3px; background: var(--color-accent); color: #F7F3E9; font-family: var(--font-serif); font-size: 18px; margin-bottom: 12px; display: inline-grid; place-items: center; }
 @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
@@ -114,7 +125,8 @@ function finishRegister() {
 
 /* 移动端：减小内边距，避开顶部 topbar */
 @media (max-width: 768px) {
-  .auth-page { min-height: auto; padding: 20px 14px 60px; }
+  .auth-page { grid-template-columns: 1fr; gap: 0; min-height: auto; padding: 20px 14px 60px; }
+  .auth-aside { display: none; }
   .auth-card { padding: 28px 20px; }
   .auth-card__title { font-size: 24px; }
 }
