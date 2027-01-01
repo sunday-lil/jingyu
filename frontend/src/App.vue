@@ -58,6 +58,7 @@ function focusNewHeading(el) {
   const heading = el && el.querySelector && el.querySelector('h1')
   if (!heading) return
   if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
+  heading.classList.add('tide-focus-heading')
   // preventScroll 保留路由自己的滚动恢复，避免焦点把页面拉回顶部。
   requestAnimationFrame(() => heading.focus({ preventScroll: true }))
 }
@@ -172,6 +173,9 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* 路由切换后为读屏/键盘定位 h1，但程序性聚焦不应给标题画绿色框；
+   用户真正用 Tab 聚焦时仍由全局 :focus-visible 提供焦点提示。 */
+:global(.tide-focus-heading:focus) { outline: none !important; box-shadow: none !important; }
 .tide-overlay {
   position: fixed;
   inset: 0;

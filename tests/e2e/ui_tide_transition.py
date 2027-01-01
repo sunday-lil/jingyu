@@ -70,12 +70,12 @@ with (tmp / 'server.log').open('wb') as log:
                 page.wait_for_timeout(140)
                 assert page.locator('h1').inner_text() == old_h1, 'old page should still be displayed in cover half'
                 page.wait_for_timeout(300)
-                expect(page.locator('h1')).to_have_text('以音，安顿此刻。', timeout=2500)
+                expect(page.locator('h1')).to_have_text('琴音疗愈', timeout=2500)
                 assert page.evaluate('document.activeElement && document.activeElement.tagName') == 'H1'
                 page.screenshot(path=str(OUT / 'ti-medpoint-1440.png'))
                 page.wait_for_timeout(600)
                 assert page.locator('.tide-overlay').count() == 0
-                assert page.locator('h1').inner_text() == '以音，安顿此刻。'
+                assert page.locator('h1').inner_text() == '琴音疗愈'
                 assert not errors, errors
 
                 # 2) Keyboard navigation uses viewport center, not a stale pointer location.
@@ -92,7 +92,7 @@ with (tmp / 'server.log').open('wb') as log:
 
                 # 3) Back/forward and refresh do not break layout or leave an overlay.
                 page.go_back()
-                expect(page.locator('h1')).to_have_text('以音，安顿此刻。', timeout=2500)
+                expect(page.locator('h1')).to_have_text('琴音疗愈', timeout=2500)
                 page.wait_for_timeout(700)
                 assert page.locator('.tide-overlay').count() == 0
                 page.go_forward()
@@ -111,7 +111,7 @@ with (tmp / 'server.log').open('wb') as log:
                 page.goto(base + '/', wait_until='networkidle')
                 nav_ready(page)
                 page.locator('.mobile-tabbar .tabbar-item[href="/music"]').click()
-                expect(page.locator('h1')).to_have_text('以音，安顿此刻。', timeout=2500)
+                expect(page.locator('h1')).to_have_text('琴音疗愈', timeout=2500)
                 assert page.locator('.tide-overlay').count() == 0
                 assert page.evaluate('document.activeElement && document.activeElement.tagName') == 'H1'
                 ctx.close()
