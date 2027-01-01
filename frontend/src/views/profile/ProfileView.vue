@@ -6,6 +6,7 @@ import api from '@/api'
 import { useUserStore } from '@/stores/user'
 // v2.5.0：指南数据提取至共享文件（首页「岛上指南」与本页共用，含 reward 字段）
 import { PROFILE_GUIDE_SECTIONS } from '@/data/islandGuide'
+import JyIcon from '@/components/icons/JyIcon.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -387,7 +388,7 @@ onBeforeUnmount(() => {
             class="guide-card card"
           >
             <button type="button" class="guide-card__head" :aria-expanded="guideOpen === i" @click="guideOpen = guideOpen === i ? null : i">
-              <span class="guide-card__icon">{{ s.icon }}</span>
+              <span class="guide-card__icon"><JyIcon :name="({琴:'listen',记:'write',心:'mood',养:'flower',坊:'shop',田:'flower',我:'badge'}[s.icon] || 'more')" :size="22" /></span>
               <div class="guide-card__body">
                 <div class="guide-card__title">{{ s.title }}</div>
                 <div class="guide-card__desc">{{ s.desc }}</div>

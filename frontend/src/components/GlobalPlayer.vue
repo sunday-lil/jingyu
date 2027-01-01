@@ -2,6 +2,7 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePlayerStore } from '@/stores/player'
+import JyIcon from '@/components/icons/JyIcon.vue'
 
 const props = defineProps({ hidden: { type: Boolean, default: false } })
 const router = useRouter()
@@ -62,7 +63,7 @@ const seekByKey = (event) => {
   <div v-if="player.current" class="global-player" role="region" aria-label="全站播放器">
     <div v-show="!props.hidden" class="global-player__bar">
       <button class="global-player__control global-player__control--main" :aria-label="player.playing ? '暂停' : '播放'" @click="player.toggle()">
-        <span aria-hidden="true">{{ player.loading ? '…' : (player.playing ? 'Ⅱ' : '▶') }}</span>
+        <JyIcon :name="player.playing ? 'pause' : 'play'" :size="16" />
       </button>
       <button class="global-player__info" @click="openTrack">
         <span class="global-player__title-row">
@@ -86,10 +87,10 @@ const seekByKey = (event) => {
         <div class="global-player__progress-bar" :style="{ width: (player.progress * 100) + '%' }"></div>
       </div>
       <span class="global-player__time">{{ formatTime(player.currentTime) }} / {{ formatTime(player.duration) }}</span>
-      <button class="global-player__control global-player__control--skip" aria-label="上一首" @click="player.prev()"><span aria-hidden="true">‹</span></button>
-      <button class="global-player__control global-player__control--skip" aria-label="下一首" @click="player.next()"><span aria-hidden="true">›</span></button>
-      <button class="global-player__control global-player__control--quiet" :aria-label="expanded ? '收起播放器控制' : '展开播放器控制'" :aria-expanded="expanded" @click="expanded = !expanded"><span aria-hidden="true">⋯</span></button>
-      <button class="global-player__control global-player__control--quiet" aria-label="关闭播放器" @click="player.close()"><span aria-hidden="true">×</span></button>
+      <button class="global-player__control global-player__control--skip" aria-label="上一首" @click="player.prev()"><JyIcon name="previous" :size="20" /></button>
+      <button class="global-player__control global-player__control--skip" aria-label="下一首" @click="player.next()"><JyIcon name="next" :size="20" /></button>
+      <button class="global-player__control global-player__control--quiet" :aria-label="expanded ? '收起播放器控制' : '展开播放器控制'" :aria-expanded="expanded" @click="expanded = !expanded"><JyIcon name="more" :size="19" /></button>
+      <button class="global-player__control global-player__control--quiet" aria-label="关闭播放器" @click="player.close()"><JyIcon name="close" :size="19" /></button>
     </div>
     <div v-if="expanded && !props.hidden" class="global-player__panel">
       <div class="global-player__row">

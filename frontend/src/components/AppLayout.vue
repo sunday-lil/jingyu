@@ -5,6 +5,7 @@ import { useUserStore } from '@/stores/user'
 import { usePlayerStore } from '@/stores/player'
 import AmbientBackground from '@/components/AmbientBackground.vue'
 import GlobalPlayer from '@/components/GlobalPlayer.vue'
+import JyIcon from '@/components/icons/JyIcon.vue'
 import api from '@/api'
 
 const router = useRouter()
@@ -93,14 +94,14 @@ function onNotificationsChanged(event) {
 // v2.8：导航文字去掉彩色 emoji，改用统一的单色字标（glyph）+ 短注（en）。
 // emoji 只保留在内容卡片里，避免顶栏/底栏变成"表情包拼贴"。
 const navItems = [
-  { name: 'home', label: '静屿', short: '静屿', tab: '首页', path: '/', glyph: '屿', en: 'Home' },
-  { name: 'music-list', label: '琴音疗心', short: '琴音', tab: '听曲', path: '/music', glyph: '琴', en: 'Music' },
-  { name: 'diary-list', label: '日记海岸', short: '日记', tab: '日记', path: '/diary', glyph: '记', en: 'Diary' },
-  { name: 'calendar', label: '情绪日历', short: '日历', tab: '心情', path: '/calendar', glyph: '心', en: 'Mood' },
-  { name: 'music-therapy', label: '身心调理', short: '调理', tab: '调理', path: '/music/therapy', glyph: '养', en: 'Care', hint: '古琴 · 八段锦 · 好物' },
-  { name: 'shop', label: '落叶花坊', short: '花坊', tab: '花坊', path: '/shop', glyph: '坊', en: 'Shop', hint: '落叶换花种' },
-  { name: 'garden', label: '屿上花田', short: '花田', tab: '花田', path: '/garden', glyph: '田', en: 'Garden', hint: '种下你的花' },
-  { name: 'profile', label: '我的', short: '我的', tab: '我的', path: '/profile', glyph: '我', en: 'Me', hint: '岛屿与统计' },
+  { name: 'home', label: '静屿', short: '静屿', tab: '首页', path: '/', icon: 'cloud', en: 'Home' },
+  { name: 'music-list', label: '琴音疗心', short: '琴音', tab: '听曲', path: '/music', icon: 'listen', en: 'Music' },
+  { name: 'diary-list', label: '日记海岸', short: '日记', tab: '日记', path: '/diary', icon: 'write', en: 'Diary' },
+  { name: 'calendar', label: '情绪日历', short: '日历', tab: '心情', path: '/calendar', icon: 'mood', en: 'Mood' },
+  { name: 'music-therapy', label: '身心调理', short: '调理', tab: '调理', path: '/music/therapy', icon: 'flower', en: 'Care', hint: '古琴 · 八段锦 · 好物' },
+  { name: 'shop', label: '落叶花坊', short: '花坊', tab: '花坊', path: '/shop', icon: 'shop', en: 'Shop', hint: '落叶换花种' },
+  { name: 'garden', label: '屿上花田', short: '花田', tab: '花田', path: '/garden', icon: 'flower', en: 'Garden', hint: '种下你的花' },
+  { name: 'profile', label: '我的', short: '我的', tab: '我的', path: '/profile', icon: 'badge', en: 'Me', hint: '岛屿与统计' },
 ]
 const navByName = Object.fromEntries(navItems.map((item) => [item.name, item]))
 const navByNames = (names) => names.map((name) => navByName[name]).filter(Boolean)
@@ -350,7 +351,7 @@ onBeforeUnmount(() => {
         :class="{ 'is-active': activeNav === item.name }"
         :aria-current="activeNav === item.name ? 'page' : undefined"
       >
-        <span class="tabbar-item__icon" aria-hidden="true">{{ item.glyph }}</span>
+            <span class="tabbar-item__icon"><JyIcon :name="item.icon" :size="19" /></span>
         <span class="tabbar-item__label">{{ item.tab }}</span>
       </router-link>
 
@@ -365,7 +366,7 @@ onBeforeUnmount(() => {
         aria-controls="mobile-more-drawer"
         :aria-expanded="mobileMenuOpen"
       >
-        <span class="tabbar-item__icon" :class="{ 'tabbar-more__icon--rotated': mobileMenuOpen }">✦</span>
+        <span class="tabbar-item__icon" :class="{ 'tabbar-more__icon--rotated': mobileMenuOpen }"><JyIcon name="more" :size="19" /></span>
         <span class="tabbar-item__label">更多</span>
       </button>
     </nav>
@@ -396,7 +397,7 @@ onBeforeUnmount(() => {
               :aria-current="activeNav === item.name ? 'page' : undefined"
               @click="closeMoreMenu(false)"
             >
-              <span class="mobile-drawer__icon" aria-hidden="true">{{ item.glyph }}</span>
+              <span class="mobile-drawer__icon"><JyIcon :name="item.icon" :size="19" /></span>
               <span class="mobile-drawer__label">{{ item.label }}</span>
               <span class="mobile-drawer__hint">{{ item.hint }}</span>
             </router-link>
