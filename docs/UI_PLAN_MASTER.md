@@ -80,7 +80,7 @@ node tests/test_ui_foundations.mjs
 
 ## 7. 首页信息架构改造
 
-首页重排的详细执行记录见 [2027-01-01_UI-HOME-IA-REDESIGN-RECORD.md](2027-01-01_UI-HOME-IA-REDESIGN-RECORD.md)。当前执行方向：Hero 极简化 → 登录/注册 → 岛上指南 → 完整名称功能板块；日记本/漂流瓶/时光胶囊区分；花坊规则前置；个人页移除重复使用指南；注册与资料修改拒绝 emoji 昵称。
+首页重排已执行：Hero 极简化 → 登录/注册 → 岛上指南 → 完整名称功能板块；日记本/漂流瓶/时光胶囊区分；花坊规则前置；个人页移除重复使用指南；注册与资料修改拒绝 emoji 昵称。详细执行记录已合并到本文与 `UI_IMPLEMENTATION_STATUS.md`。
 
 ## 6. 文档维护
 

@@ -39,11 +39,11 @@
 | U15 全站回归 | 部分完成 | 8 个既有/新增 e2e smoke 通过；`ui_upgrade_pages.py` 18 页×2 宽度=36 项通过并截图；38 pytest；对比度手工计算全部 ≥4.5:1；Lighthouse ≥90% 未执行，低端机 fps 未实测 |
 
 ## 已知偏差与限制
-- U2 图标未接入页面（文档要求负责人确认设计稿）。
-- U5/U12 的 JyIcon 接入、删除 EmojiIcon/twemoji/@vueuse/motion 均待批准，未执行。
-- P3 的 N1–N6 未开工（方案标注须负责人逐条批准）。
+- U2 图标稿已审核通过并接入全局导航、手机底栏、播放器、个人页指南；EmojiIcon/twemoji/@vueuse/motion 依赖删除仍待单独批准。
+- U5/U12 的 JyIcon 接入已完成；删除旧依赖仍待批准。
+- P3 N1–N5 已完成；N6 大组件拆分未执行，单独排期。
 - U6 未做帧率测量；U15 未跑 Lighthouse 与实体移动设备；3D 效果在无 WebGL 环境走 SVG 降级。
-- U14 未做 N2/N4/N5 共享组件，仅按「若未批准则各自实现」做了页首统一与 `.ui-skeleton`；Shared PageHeader/EmptyState 待批准后再抽离。
+- U14 已完成 N2/N4/N5：EmptyState 日记试点、PageHeader 四页接入、ui-skeleton 通知/日记加载态；N6 大组件拆分仍单独排期。
 
 ## 负责人批准后的追加（2026-12-31）
 - U2 图标稿与删除 EmojiIcon/twemoji/@vueuse/motion 依赖：负责人表示再商量，暂不执行。
