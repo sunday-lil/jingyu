@@ -2,7 +2,7 @@
 
 > 改代码前**必读**。这里汇总了当前仍然有效的开发铁律 + 踩坑复现与修法；逐版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
-> **当前版本：v2.8.0（2026-12-30）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
+> **当前版本：v2.8.1（2027-01-01）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
 
 ---
 
@@ -779,8 +779,15 @@ text.value = res.text
 ### 2.9 改曲目标签 / 时光胶囊 / 找回密码（v2.6.4）
 
 - **曲目标签**：只改 [app/seed.py](../app/seed.py) 的 `SEED_MUSIC[*]["tags"]`，`seed_music()` 会在启动时把老库同 title 行的 tags 同步过去；不要在数据库手改（重启会被种子覆盖）。
-- **时光胶囊**：数据仍是 `diaries.is_public=False`；API 新路径 `GET /api/diary/capsule`，`/api/diary/corner` 仅 deprecated 别名；前端页面 [CapsuleView.vue](../frontend/src/views/diary/CapsuleView.vue)，入口只在日记海岸，不要再加回顶部导航。
+- **时光胶囊**：数据仍是 `diaries.is_public=False`；API 新路径 `GET /api/diary/capsule`（v2.8.1 起支持 `timed_only=true`），`/api/diary/corner` 仅 deprecated 别名；前端页面 [CapsuleView.vue](../frontend/src/views/diary/CapsuleView.vue)，入口只在日记海岸，不要再加回顶部导航。
 - **找回密码**：`users.recovery_code_hash` 只存 bcrypt 哈希；注册/老用户首次登录由 `auth.py` 生成并在响应里返回一次 `recovery_code`；`POST /api/auth/reset-password` 校验后把 hash 置空（下次登录补发）。新增邮件通道时替换发送层，不要明文存码。
+
+### 2.10 首页信息架构 / 日记本与时光胶囊 / 昵称校验（v2.8.1）
+
+- **改首页**：结构只有四块（`IslandFlipbook` → 登录/注册 → 岛上指南 → 功能板块），区块顺序改动必须同步三处：[frontend/src/data/islandGuide.js](../frontend/src/data/islandGuide.js) 的 `GUIDE_SECTIONS`、[frontend/src/views/HomeView.vue](../frontend/src/views/HomeView.vue) 的 `modules`、[frontend/src/components/AppLayout.vue](../frontend/src/components/AppLayout.vue) 的 `navItems`。功能位图标只用 `JyIcon`，不要退回单字或 emoji。
+- **改日记类型**：普通私密日记 = 日记本（`kind=note`，`GET /api/diary/mine?kind=note`）；定时封存 = 时光胶囊（`kind=capsule` + `unlock_at`，`GET /api/diary/capsule?timed_only=true`）。`/api/diary/capsule` 不带参数时保持旧行为（返回全部私密日记）以兼容历史客户端；不要把 `timed_only` 默认设成 `true`，否则旧私密日记会从胶囊入口消失。
+- **改昵称规则**：后端 [app/utils/nickname.py](../app/utils/nickname.py) 的 `contains_emoji` 是唯一判定，前端 [frontend/src/utils/nickname.js](../frontend/src/utils/nickname.js) 保持同样的 emoji 区间；新增入口（如后台改昵称）必须复用，不要各写一份正则。规则同时有测试：`tests/test_c_home_rework.py`。
+- **加树种/花种**：在 [app/utils/constants.py](../app/utils/constants.py) `DEFAULT_SHOP_ITEMS` 追加 `item_type="flower"`、`cost_currency="leaves"` 的条目即可；`seed_shop_items()` 按 name 幂等新增，老库自动补种，已有条目会同步 `image/description/cost/cost_currency`。同步更新 `ARCHITECTURE` 的商品计数与 `README` 的「当前规模」。
 
 ---
 

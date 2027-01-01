@@ -34,7 +34,7 @@ const PAGE_SIZE = 20
 const fetchDiaries = async (reset = true, targetPage = 1) => {
   if (reset) { loading.value = true; errorMsg.value = '' }
   try {
-    const res = await api.get('/diary/mine', { params: { page: targetPage, per_page: PAGE_SIZE } })
+    const res = await api.get('/diary/mine', { params: { page: targetPage, per_page: PAGE_SIZE, kind: 'note' } })
     const items = res?.items || []
     diaries.value = reset ? items : [...diaries.value, ...items.filter(x => !diaries.value.some(y => y.id === x.id))]
     total.value = res?.total ?? diaries.value.length
@@ -167,7 +167,7 @@ onBeforeUnmount(() => {
           <p class="diary-header__verse">"每一篇日记，都是被海风温柔保存的回声"</p>
         </div>
         <div class="diary-header__actions">
-          <button class="btn btn--primary" @click="goWrite">写日记本</button>
+          <button class="btn btn--primary" @click="goWrite">写日记</button>
           <button class="btn btn--ghost" @click="goPick">拾漂流瓶</button>
           <button class="btn btn--ghost" @click="goCapsule">埋进时光胶囊</button>
           <button class="btn btn--ghost" @click="goTrash">回收站</button>
@@ -175,13 +175,15 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div class="diary-mode-note">日记本只对自己可见；写完后可以随时回来查看。</div>
-
-    <!-- 日记时间线（明文） -->
-    <section class="timeline">
+    <!-- 日记本：普通私密日记（kind=note），与漂流瓶、时光胶囊分开存放 -->
+    <section class="timeline" aria-labelledby="notebook-title">
+      <div class="timeline__head">
+        <h2 id="notebook-title" class="timeline__title">日记本</h2>
+        <span class="timeline__sub">只对自己可见 · 写完后可随时回到这里查看</span>
+      </div>
       <div v-if="loading" class="timeline__empty ui-skeleton" aria-label="正在加载日记">日记加载中…</div>
       <div v-else-if="errorMsg" class="timeline__empty">{{ errorMsg }}</div>
-      <EmptyState v-else-if="diaries.length === 0" glyph="记" title="海岸上还没有日记" desc="写一篇只属于自己的日记吧" />
+      <EmptyState v-else-if="diaries.length === 0" glyph="记" title="日记本还是空的" desc="写一篇只属于自己的日记吧" />
       <ul v-else class="timeline__list">
         <li
           v-for="d in diaries"
@@ -201,7 +203,7 @@ onBeforeUnmount(() => {
             <div class="diary-item__preview">{{ (d.content || '').slice(0, 60) }}{{ (d.content || '').length > 60 ? '…' : '' }}</div>
             <div class="diary-item__meta">
               <span class="diary-item__tag" :class="d.is_public ? 'diary-item__tag--bottle' : 'diary-item__tag--secret'">
-                {{ d.is_public ? '漂流瓶' : '时光胶囊' }}
+                {{ d.is_public ? '漂流瓶' : '日记本' }}
               </span>
               <span v-if="d.encouragement_count > 0" class="diary-item__encouragements">
                 收到 {{ d.encouragement_count }} 句鼓励 💛
@@ -231,7 +233,7 @@ onBeforeUnmount(() => {
               <div>
                 <div class="modal-card__date">{{ formatDate(detailModal.diary.created_at) }}</div>
                 <div class="modal-card__tag" :class="detailModal.diary.is_public ? 'modal-card__tag--bottle' : 'modal-card__tag--secret'">
-                  {{ detailModal.diary.is_public ? '漂流瓶 · 公开可见' : '私密日记 · 仅自己可见' }}
+                  {{ detailModal.diary.is_public ? '漂流瓶 · 公开可见' : '日记本 · 仅自己可见' }}
                 </div>
               </div>
             </div>
@@ -353,6 +355,27 @@ onBeforeUnmount(() => {
 }
 
 /* 时间线 */
+.timeline__head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+.timeline__title {
+  font-family: var(--font-serif, serif);
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--color-text-primary, #3D3327);
+  letter-spacing: 0.06em;
+  margin: 0;
+}
+.timeline__sub {
+  font-size: 13px;
+  color: var(--color-text-muted, #8B7B5E);
+}
 .timeline__empty {
   text-align: center;
   padding: 80px 20px;

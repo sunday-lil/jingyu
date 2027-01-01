@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { safeNext } from '@/utils/safeNext'
+import { validateNickname } from '@/utils/nickname'
 import RecoveryCodeModal from '@/components/RecoveryCodeModal.vue'
 
 const router = useRouter()
@@ -23,12 +24,9 @@ onMounted(() => {
 })
 
 async function handleSubmit() {
-  if (!nickname.value.trim()) {
-    errorMsg.value = '请输入昵称'
-    return
-  }
-  if (/\p{Extended_Pictographic}/u.test(nickname.value.trim())) {
-    errorMsg.value = '昵称不能使用 emoji，请使用文字、数字或常规标点'
+  const nicknameError = validateNickname(nickname.value)
+  if (nicknameError) {
+    errorMsg.value = nicknameError
     return
   }
   if (password.value.length < 6) {

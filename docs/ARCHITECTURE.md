@@ -4,7 +4,7 @@
 
 > 🔒 **改了本文件涉及的代码，必须同步更新**：[HANDOFF §12](HANDOFF.md) / [AGENTS.md](../AGENTS.md) / [DEVELOPMENT §1.8](DEVELOPMENT.md) 列出的对应文档。改代码不改文档 = 改了一半。
 
-> **当前版本：v2.8.0（2026-12-30）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文件只解释当前架构与取舍。
+> **当前版本：v2.8.1（2027-01-01）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文件只解释当前架构与取舍。
 
 ---
 
@@ -113,7 +113,7 @@
 
 | 路径 | 视图 | requiresAuth | 说明 |
 |---|---|---|---|
-| `/` | HomeView.vue | 否 | 首页：Hero → 三项常用动作 → 按意图分组 → 指南内具体去向 |
+| `/` | HomeView.vue | 否 | 首页：品牌对开页（介绍/3D 浮岛）→ 登录/注册 → 岛上指南 → 功能板块 |
 | `/login` / `/register` / `/forgot-password` | auth/LoginView.vue / RegisterView.vue / ForgotPasswordView.vue | 否 | 登录 / 注册 / 恢复码重置密码 |
 | `/music` | music/MusicListView.vue | 否 | 五音/西洋曲库六宫格直达；可选的「不知道选哪首？」AI 区在曲库之后，与网格保留 32px 间距 |
 | `/music/western` | music/MusicWesternView.vue | 否 | 西洋曲谱独立列表（必须排在 `:yin` 前） |
@@ -314,7 +314,7 @@ cost_currency: Mapped[str] = mapped_column(String(20), default="dew", nullable=F
 - `collect_wilted_leaves` 显式 `db.query(User).filter(...).update({User.leaves: User.leaves + 2})` 加 2 落叶
 
 **常量层**（[app/utils/constants.py](../app/utils/constants.py)）：
-- `DEFAULT_SHOP_ITEMS` 28 件全部带 `cost_currency`：11 件花种 = `leaves`，12 件装扮 = `dew`，5 件徽章 = `dew`（自动触发）
+- `DEFAULT_SHOP_ITEMS` 31 件全部带 `cost_currency`：14 件花种 = `leaves`，12 件装扮 = `dew`，5 件徽章 = `dew`（自动触发）
 - `DAILY_ENERGY_LIMITS`：`listen_music: 20 / write_diary: 10 / checkin: 5 / encourage: 10`（仅露水有日上限，落叶无日上限）
 
 **资源获取规则**：
@@ -555,12 +555,12 @@ CREATE INDEX ix_mood_checkins_check_date ON mood_checkins (check_date);
 | service 函数 | `upsert_checkin` | `add_checkin` + `get_today_moods` |
 | 30 天趋势 | 单条直接读 | 多条取**平均分**（MOOD_SCORE 映射） |
 
-### 1.1.8.3 落叶花坊双资源经济（DEFAULT_SHOP_ITEMS 28 件 + 每板块徽章）
+### 1.1.8.3 落叶花坊双资源经济（DEFAULT_SHOP_ITEMS 31 件 + 每板块徽章）
 
 **命名**：模块名「落叶花坊」（v2.4.3 起；早期叫「花坊 / 落叶画坊」）。
 
-**常量**（[app/utils/constants.py](../app/utils/constants.py) `DEFAULT_SHOP_ITEMS` 共 28 件）：
-- 11 花种（leaves 资源）：向日葵 / 竹子 / 雏菊 / 莲花 / 薰衣草 / 郁金香 / 樱花 / 桃花 / 青松 / 小麦 / 青叶
+**常量**（[app/utils/constants.py](../app/utils/constants.py) `DEFAULT_SHOP_ITEMS` 共 31 件）：
+- 14 花种（leaves 资源，含 v2.8.1 新增树种）：向日葵 / 竹子 / 雏菊 / 莲花 / 薰衣草 / 郁金香 / 樱花 / 桃花 / 青松 / 小麦 / 青叶 / 枫树 / 柳树 / 桂树
 - 12 装扮（dew 资源）：竹编帽 / 茶具 / 小鸟 / 折扇 / 小鸭 / 油纸伞 / 小狗 / 斗篷 / 鱼竿 / 橘猫 / 乌篷船 / 火烈鸟
 - 5 徽章（dew 资源，自动触发）：琴音知音 / 日记达人 / 七日静心 / 拾瓶旅人 / 花间客
 
@@ -655,7 +655,9 @@ moodCounts computed（从 checkins 统计本月各心情出现次数）
 
 ---
 
-### 1.1.12 首页入口层级与快捷播放（v2.7.1–v2.7.2）
+### 1.1.12 首页入口层级与快捷播放（v2.7.1–v2.7.2，v2.8.1 已由 §1.1.14 取代）
+
+> v2.8.1 起首页不再有「三个主动作 / 记录与舒缓·照料这座岛 / 首页快捷播放」。本节仅保留历史决策与踩坑；当前首页结构见 §1.1.14 与 DESIGN.md §4.1。
 
 **信息层级**：前台以 AppLayout 顶部/底栏承载稳定导航，首页不重复造导航。Hero 之后先给三个任务动作「先听一首 / 写一篇日记 / 记下今天心情」，随后按「记录与舒缓 / 照料这座岛」分组展示其余目的地，最后用「岛上指南」解释具体玩法；指南展开后附对应功能的直达动作，避免把每个子功能都摊平到首屏。它保留全部既有 URL；登录要求仍由路由守卫处理。
 
@@ -676,11 +678,19 @@ moodCounts computed（从 checkins 统计本月各心情出现次数）
 - **令牌**：[main.css](../frontend/src/assets/styles/main.css) `:root` 定义纸面暖白 `#F6F2EA`、墨色 `#24281F`、青苔墨绿 `#3E5C4B`（深苔 `#2C4537`）、旧金 `#82683A`；Tailwind `mist/ink/accent` 与字体栈同步。旧浅木色 `#B8A590/#8B7B5E` 不再用于正文强调（对比度不足），旧金只做编号/细线，纸面文字对比度实测 ≥ 4.7:1。
 - **字体**：正文系统无衬线；Hero 与章节标题用 `Songti SC / STSong / Noto Serif SC / SimSun` 系统宋体，形成杂志式对比；拉丁编号用 Times/Georgia 斜体。**纯系统字体、零网络请求**。
 - **页面壳**：[AppLayout.vue](../frontend/src/components/AppLayout.vue) 桌面吸顶纸面栏（墨绿“静”方印 + 宋体字标 + 7 文字链接 + `aria-current`），平板紧凑，手机固定顶栏 + 浮动纸面 tabbar + 手账式抽屉；[GlobalPlayer.vue](../frontend/src/components/GlobalPlayer.vue) 升级纸面胶囊 + 苔绿主按钮，手机固定在 tabbar 之上。顶栏/底栏不再使用彩色 emoji，通知铃铛为内联 SVG。
-- **首页**：[HomeView.vue](../frontend/src/views/HomeView.vue) Hero 全幅 3D + 左墨绿大字/右纸面理念卡；三个主动作 = 1 张深墨绿主卡 + 2 张纸面卡；探索目录两列错落（I/II、宋体单字字标、斜体序号）；指南为整体纸面账本。`h1` 唯一，所有装饰性图形 `aria-hidden`。
-- **琴音页**：[MusicListView.vue](../frontend/src/views/music/MusicListView.vue) 页首“以音，安顿此刻。”+ 六张 `router-link.yin-card` 声音地图（顶部编号/五行，右下大字水印，描述/入口）；由 `div@click` 改为真实链接，键盘可 Tab/Enter；AI 纸面小站仍在网格之后（间距 ≥24px）；身心调理深墨横幅。
+- **首页**：v2.8.1 起为 `IslandFlipbook` 对开页（品牌标题 + 左介绍 / 右 3D 浮岛），顺序为登录/注册 → 岛上指南 → 功能板块（见 §1.1.14）；`h1` 唯一，所有装饰性图形 `aria-hidden`。
+- **琴音页**：[MusicListView.vue](../frontend/src/views/music/MusicListView.vue) 页首“琴音疗愈”+ 一句专业说明 + 六张 `router-link.yin-card` 声音地图（顶部编号/五行，右下大字水印，描述/入口）；由 `div@click` 改为真实链接，键盘可 Tab/Enter；AI 纸面小站仍在网格之后（间距 ≥24px）；身心调理深墨横幅。
 - **氛围背景**：[AmbientBackground.vue](../frontend/src/components/AmbientBackground.vue) 粒子/雾色改为苔绿/暖沙/雾青，纸面颗粒 `::after` 留在 `z-index:-1` 背景层内部，不覆盖文字。
 - **可访问性/降级**：`:focus-visible` 全站苔绿描边；`prefers-reduced-motion` 统一缩短动画；触控 ≥44px（底栏 ≥48px）；`color-mix` 前给 `.yin-card` 备 `background-color` 回退。**不引入 React/shadcn/Astryx 运行时**；参考它们的是设计令牌、源码归属和 AI 可读契约的方法。
 - **回归约束**：`b_ui_smoke.py` 新增唯一 H1、主行动卡渐变/圆角、手机播放器不压 tabbar、六张 `.yin-card` 为可聚焦 `a[href]` 且顺序为宫/商/角/徵/羽/西洋；现有 7 smoke、38 pytest、播放区间单测全部保持通过。
+
+### 1.1.14 首页信息架构收尾与日记分家（v2.8.1）
+
+- **首页**：[HomeView.vue](../frontend/src/views/HomeView.vue) 只保留四块：`IslandFlipbook`（品牌标题 + 对开页，右页复用 HeroScene）→ 未登录时的登录/注册板块 → 岛上指南 → 功能板块。旧的 GSAP Hero 时间轴、快捷播放区、`03 / 岛上指南` 编号与「现在想做什么 / 继续探索」结构已删除；功能板块顺序与 `islandGuide.js`、`AppLayout.navItems` 一致（身心调理第一、琴音疗心第二），图标统一为 `JyIcon`。
+- **数据来源**：指南文案与详情由 [frontend/src/data/islandGuide.js](../frontend/src/data/islandGuide.js) 单一来源提供，首页与个人页共用；首页快捷链接表 `guideShortcuts` 留在 HomeView。个人页恢复「静屿使用指南」，并移除其下的花朵/重复入口板块。
+- **日记分家**：`GET /api/diary/mine` 新增 `kind`（`note` 强制普通私密）；`GET /api/diary/capsule` 新增 `timed_only`（默认保持旧行为，`true` 只返回定时封存的时光胶囊）。前端日记本列表带 `kind=note`，胶囊页带 `timed_only=true`；写作页发布选项为「保存到日记本 / 放入漂流瓶 / 埋进时光胶囊（内部值 `future`）」，旧 `capsule` 模式草稿按私密处理，历史数据不迁移。`diaries.kind` 仍为 note/bottle/capsule 三值。
+- **昵称校验**：新增 [app/utils/nickname.py](../app/utils/nickname.py) 与 [frontend/src/utils/nickname.js](../frontend/src/utils/nickname.js)，注册与个人资料改昵称共用同一套 emoji 判定；注册页与个人页编辑框均有「昵称不能使用 emoji」提示。
+- **树种扩充**：`DEFAULT_SHOP_ITEMS` 花种由 11 增至 14（新增枫树 14 叶、柳树 16 叶、桂树 22 叶），商店共 31 件；`seed_shop_items()` 启动时按 name 幂等补种，老库自动出现新树种；花坊规则保留在页面上方。
 
 ---
 

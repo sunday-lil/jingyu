@@ -1,4 +1,5 @@
 import os, subprocess, sys, tempfile, time, uuid, shutil
+from datetime import datetime, timedelta
 from pathlib import Path
 import httpx
 from playwright.sync_api import sync_playwright, expect
@@ -29,7 +30,7 @@ try:
         pg.goto(BASE+'/diary/write',wait_until='networkidle')
         assert pg.locator('input[type=radio][value=private]').is_checked()
         pg.locator('textarea.content-area').fill('UI 默认私密测试')
-        pg.get_by_role('button',name='🔒 保存私密日记').click()
+        pg.get_by_role('button',name='🔒 保存到日记本').click()
         pg.wait_for_url('**/diary',timeout=5000)
         pg.get_by_text('UI 默认私密测试').first.wait_for(timeout=5000)
         # J02 public cancel then private save
@@ -39,13 +40,13 @@ try:
         pg.once('dialog',lambda d:d.dismiss())
         pg.get_by_role('button',name='🌊 放入海中').click(); pg.wait_for_timeout(500)
         assert '/diary/write' in pg.url
-        pg.locator('label.publish-option').filter(has_text='保存到你的私密日记').click()
-        pg.get_by_role('button',name='🔒 保存私密日记').click(); pg.wait_for_url('**/diary'); pg.wait_for_timeout(400)
+        pg.locator('label.publish-option').filter(has_text='保存到日记本').click()
+        pg.get_by_role('button',name='🔒 保存到日记本').click(); pg.wait_for_url('**/diary'); pg.wait_for_timeout(400)
         r=c.request.get(BASE+'/api/diary/mine?per_page=100'); items=r.json()['items']
         ours=[x for x in items if x['content'] in ('UI 默认私密测试','UI 取消公开测试')]
         assert len(ours)==2 and all(not x['is_public'] for x in ours), ours
         # J03 capsule page has explicit permanent delete, cancel leaves record
-        cap=c.request.post(BASE+'/api/diary',data={'content':'旧胶囊只读测试','is_public':False}).json()
+        cap=c.request.post(BASE+'/api/diary',data={'content':'旧胶囊只读测试','kind':'capsule','unlock_at':(datetime.now()+timedelta(days=3)).isoformat()}).json()
         pg.goto(BASE+'/diary/capsule',wait_until='networkidle'); pg.wait_for_timeout(400)
         assert pg.get_by_text('取出',exact=True).count()==0
         pg.once('dialog',lambda d:d.dismiss()); pg.get_by_text('移入回收站',exact=True).first.click(); pg.wait_for_timeout(300)
@@ -59,9 +60,9 @@ try:
         # J06 401 draft restore same account: input capsule then emit expired by clearing cookie and submit
         pg.goto(BASE+'/diary/write?mode=capsule',wait_until='networkidle')
         pg.locator('textarea.content-area').fill('登录过期也不能丢的私密稿')
-        assert pg.locator('input[type=radio][value=capsule]').is_checked()
+        assert pg.locator('input[type=radio][value=future]').is_checked()
         c.clear_cookies()
-        pg.get_by_role('button',name='🌳 埋进树下').click()
+        pg.get_by_role('button',name='🕰 埋进时光胶囊').click()
         pg.wait_for_url('**/login**',timeout=5000); pg.wait_for_timeout(300)
         assert 'mode=capsule' in pg.url and 'next=' in pg.url, pg.url
         pg.get_by_placeholder('你的昵称').fill(nick)
@@ -70,8 +71,8 @@ try:
         # recovery code modal may appear for old? newly registered has code; login returns no code.
         assert '/diary/write' in pg.url and 'mode=capsule' in pg.url, pg.url
         assert pg.locator('textarea.content-area').input_value()=='登录过期也不能丢的私密稿'
-        assert pg.locator('input[type=radio][value=capsule]').is_checked()
-        r=c.request.get(BASE+'/api/diary/mine?per_page=100'); assert not any(x['content']=='登录过期也不能丢的私密稿' for x in r.json()['items'])
+        assert pg.locator('input[type=radio][value=future]').is_checked()
+        r=c.request.get(BASE+'/api/diary/mine?per_page=100'); assert not any(x.get('content')=='登录过期也不能丢的私密稿' for x in r.json()['items'])
         # P01 no auto AI call
         author='author_'+uuid.uuid4().hex[:8]; ac=b.new_context(); ar=ac.request.post(BASE+'/api/auth/register',data={'nickname':author,'password':'test-pass-123456'}); assert ar.status==201
         ac.request.post(BASE+'/api/diary',data={'content':'公开的温柔一句话','is_public':True})

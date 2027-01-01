@@ -93,12 +93,13 @@ function onNotificationsChanged(event) {
 // 入口按 route name 声明，避免用数组下标维护导航。
 // v2.8：导航文字去掉彩色 emoji，改用统一的单色字标（glyph）+ 短注（en）。
 // emoji 只保留在内容卡片里，避免顶栏/底栏变成"表情包拼贴"。
+// 顺序与首页功能板块一致：身心调理第一、琴音疗心第二。
 const navItems = [
   { name: 'home', label: '静屿', short: '静屿', tab: '首页', path: '/', icon: 'cloud', en: 'Home' },
+  { name: 'music-therapy', label: '身心调理', short: '调理', tab: '调理', path: '/music/therapy', icon: 'flower', en: 'Care', hint: '古琴 · 八段锦 · 好物' },
   { name: 'music-list', label: '琴音疗心', short: '琴音', tab: '听曲', path: '/music', icon: 'listen', en: 'Music' },
   { name: 'diary-list', label: '日记海岸', short: '日记', tab: '日记', path: '/diary', icon: 'write', en: 'Diary' },
   { name: 'calendar', label: '情绪日历', short: '日历', tab: '心情', path: '/calendar', icon: 'mood', en: 'Mood' },
-  { name: 'music-therapy', label: '身心调理', short: '调理', tab: '调理', path: '/music/therapy', icon: 'flower', en: 'Care', hint: '古琴 · 八段锦 · 好物' },
   { name: 'shop', label: '落叶花坊', short: '花坊', tab: '花坊', path: '/shop', icon: 'shop', en: 'Shop', hint: '落叶换花种' },
   { name: 'garden', label: '屿上花田', short: '花田', tab: '花田', path: '/garden', icon: 'flower', en: 'Garden', hint: '种下你的花' },
   { name: 'profile', label: '我的', short: '我的', tab: '我的', path: '/profile', icon: 'badge', en: 'Me', hint: '岛屿与统计' },

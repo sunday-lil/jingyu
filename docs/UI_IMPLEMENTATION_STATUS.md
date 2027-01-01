@@ -1,4 +1,4 @@
-# UI 改造执行状态（v2.8.0「潮汐手账」）
+# UI 改造执行状态（v2.8.1「潮汐手账」+ 首页信息架构收尾）
 
 ## 依据
 - 执行依据：[UI_DESIGN_PLAN.md](UI_DESIGN_PLAN.md)（T1–T9）与 [UI_UPGRADE_PLAN.md](UI_UPGRADE_PLAN.md)（U1–U15）。
@@ -50,6 +50,27 @@
 - P3 通过：N1 `.btn:disabled` / `.btn[aria-busy]`；N2 `EmptyState.vue` 日记列表试点；N3 `--text-xs/sm/md/base/lg/xl` 令牌；N4 `PageHeader.vue` 接入调理/花坊/花田/心情四页（T8 由共享组件取代）；N5 `.ui-skeleton` 接入通知与日记加载态。N6 大组件拆分未执行（收益低、需逐像素回归，单独排期）。
 - 默认取舍更新：手机端 Hero 夜间也启用 4 盏暖黄点光（与桌面一致）；夜间氛围覆盖全站内容页（`.app-shell[data-phase="night"]` 底色混入 9% 夜雾，卡片与文字保持纸面配色）；手机端滚动视差仍关闭以保留性能。
 - 回归：生产构建通过；`b_ui_smoke`、`b_player_smoke`、`ui_seal_headers`(35)、`ui_tide_transition`、`ui_upgrade_pages`(36)、`test_ui_foundations`、38 pytest 全部通过。
+
+## v2.8.1 首页信息架构收尾（2027-01-01）
+
+按甲方原始清单逐项落地，全部在同一个 commit：
+
+| 需求 | 结果 | 证据 |
+|---|---|---|
+| 「静屿」大标题上方小字去掉、不加方框 | 完成 | `IslandFlipbook.vue` 标题区只有 `h1` + 标题下品牌诗；`b_ui_smoke` 断言 `.island-book__header > *` 为 1 |
+| 「五音·手记·呼吸」「向下散步」去掉 | 完成 | 源码与构建产物已无这两处文案 |
+| 介绍文字与动态图互不遮挡 | 完成 | 对开页左右分栏（平板/手机上下堆叠）；`b_ui_smoke` 断言两页 bounding box 不重叠 |
+| 不分区「现在想做什么/继续探索/岛上指南」，改为先登录注册→指南→功能板块 | 完成 | `HomeView.vue` 模板仅四块；未登录才渲染登录/注册板块 |
+| 功能板块用图标/emoji 代替单字 | 完成 | 七张卡 `module-card__glyph svg` 数量 = 卡片数量 |
+| 用「琴音疗愈」代替「以音，安顿此刻」，介绍专业精简 | 完成 | `MusicListView.vue` h1 + 一句专业说明 |
+| 身心调理在前、琴音疗心在后 | 完成 | 首页 `modules`、`islandGuide.js`、`AppLayout.navItems` 三处同序；`b_ui_smoke` 断言前两项 |
+| 日记海岸「仅自己可见」独立为日记本板块，可随时回看 | 完成 | 写作页三项：保存到日记本 / 放入漂流瓶 / 埋进时光胶囊；`/diary/mine?kind=note`；列表页本册标题 + 提示 |
+| 时光胶囊按指定日期提醒开启 | 完成 | `kind=capsule` + `unlock_at`，`/diary/capsule?timed_only=true`；到期 `future_due` 通知复检通过 |
+| 落叶花坊规则挪到最上边、增加树种 | 完成 | 规则区位于商品列表之前；新增枫树/柳树/桂树，共 14 花种 / 31 件商品 |
+| 「我的」岛上足迹标题用图标，去掉使用指南下方板块 | 完成 | 个人页统计卡换 `JyIcon`；恢复「静屿使用指南」，删除其下花朵板块 |
+| 昵称不允许 emoji，注册页备注 | 完成 | `app/utils/nickname.py` + `frontend/src/utils/nickname.js`；注册页/个人页提示；`test_c_home_rework.py` |
+
+自测：`npm run build` 通过；`pytest -q` 42 passed；`b_ui_smoke`、`a_ui_smoke`、`b_future_smoke`、`b_draft_smoke`、`b12_layout_smoke`、`ui_seal_headers`、`ui_upgrade_pages`、`ui_tide_transition`、`b_player_smoke`、`b_player_deep_smoke`、`ui_player_targets`（7 宽度，改从 `/music/gong` 起播）通过；`node tests/test_ui_foundations.mjs`、`node tests/test_player_intervals.mjs` 通过；桌面/手机截图人工核查。未测项仍是 Lighthouse、低端机 fps、实体设备。
 
 ## 性能优化（2026-12-31）
 - 实测线上首页 1440px 约 26fps：隐藏 Hero canvas 后升至约 49fps、reduced-motion 约 180fps，确认 Hero 3D 是主要瓶颈。

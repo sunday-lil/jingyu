@@ -37,10 +37,11 @@ let needsAnotherSave = false
 let draftRevision = 0
 
 // 发布选项：默认仅自己可见（A01）
-// - private: 仅自己可见的普通私密日记
+// - private: 保存到日记本（仅自己可见，随时可回看）
 // - bottle: 放入漂流瓶（公开可见，允许评论）
-// - capsule: 埋进时光胶囊（埋在树下，仅自己可见）
-const publishChoice = ref((route.query.mode === 'capsule' || route.query.mode === 'corner') ? 'capsule' : 'private')
+// - future: 埋进时光胶囊（封存到指定日期，到期在通知里提醒开启）
+// 旧草稿里的 capsule 模式在恢复时按 private 处理，历史数据不删除、不强制迁移。
+const publishChoice = ref((route.query.mode === 'capsule' || route.query.mode === 'corner') ? 'future' : 'private')
 const title = ref('')
 const unlockPreset = ref('7')
 const customUnlock = ref('')
@@ -110,7 +111,7 @@ const draftStatusText = computed(() => {
 const restoreDraft = () => {
   if (draftStore.ownerId && draftStore.ownerId === userStore.userId && draftStore.content) {
     content.value = draftStore.content
-    publishChoice.value = draftStore.mode || 'private'
+    publishChoice.value = draftStore.mode === 'capsule' ? 'private' : (draftStore.mode || 'private')
     return true
   } else if (draftStore.ownerId !== userStore.userId) {
     draftStore.clear()
@@ -122,7 +123,7 @@ const applyServerDraft = (d) => {
   serverDraft.value = { id: d.id, revision: d.revision }
   draftRevision = d.revision
   content.value = d.content || ''
-  publishChoice.value = d.mode || 'private'
+  publishChoice.value = d.mode === 'capsule' ? 'private' : (d.mode || 'private')
   lastSavedAt.value = d.updated_at || ''
   draftStatus.value = 'saved'
   dirtySince = 0
@@ -139,7 +140,7 @@ const startNewDraft = () => {
   serverDraft.value = null
   draftRevision = 0
   content.value = ''
-  publishChoice.value = (route.query.mode === 'capsule' || route.query.mode === 'corner') ? 'capsule' : 'private'
+  publishChoice.value = (route.query.mode === 'capsule' || route.query.mode === 'corner') ? 'future' : 'private'
   title.value = ''
   draftStatus.value = 'idle'
   lastSavedAt.value = ''
@@ -231,7 +232,7 @@ watch([content, publishChoice], ([text, mode]) => {
 // 提交日记（明文，无密码加密）
 const handleSubmit = async () => {
   if (!content.value.trim()) {
-    showToast(publishChoice.value === 'bottle' ? '写点什么再让它漂出去吧' : (publishChoice.value === 'capsule' ? '写点什么再埋进树下吧' : '写点什么再保存吧'))
+    showToast(publishChoice.value === 'bottle' ? '写点什么再让它漂出去吧' : '写点什么再保存吧')
     return
   }
   if ([...content.value.trim()].length > 5000) {
@@ -242,7 +243,6 @@ const handleSubmit = async () => {
   clearDraftTimers()
   while (savingDraft) await new Promise(resolve => setTimeout(resolve, 30))
   const isPublic = publishChoice.value === 'bottle'
-  const isCapsule = publishChoice.value === 'capsule'
   const isFuture = publishChoice.value === 'future'
   if (isFuture) {
     if (!unlockDate.value) {
@@ -307,16 +307,13 @@ const handleSubmit = async () => {
     } else if (isPublic) {
       showToast('日记已放入海中 🌊')
     } else if (isFuture) {
-      showToast('未来信已封存，到期后才能开启 🕰')
-    } else if (isCapsule) {
-      showToast('胶囊已埋进树下 🌳')
+      showToast('时光胶囊已封存，到期后会提醒你开启 🕰')
     } else {
-      showToast('已保存，只有你能看到')
+      showToast('已保存到日记本，只有你能看到')
     }
     setTimeout(() => {
       stamp('存')
-      if (isCapsule) router.push('/diary/capsule?buried=1')
-      else if (isFuture) router.push('/diary/capsule')
+      if (isFuture) router.push('/diary/capsule')
       else router.push('/diary')
     }, 700)
   } catch (e) {
@@ -403,7 +400,7 @@ onBeforeUnmount(() => {
       <!-- 日记内容（明文，无 emoji 选择，无密码加密） -->
       <div class="form-group">
         <label class="form-label">日记内容</label>
-        <input v-model="title" class="form-input future-title" maxlength="100" placeholder="标题（可选，未来信未开启时只显示标题与日期）">
+        <input v-model="title" class="form-input future-title" maxlength="100" placeholder="标题（可选，时光胶囊未开启时只显示标题与日期）">
         <textarea
           v-model="content"
           class="form-input content-area"
@@ -436,7 +433,7 @@ onBeforeUnmount(() => {
             <span class="publish-option__icon">🔒</span>
             <span class="publish-option__body">
               <span class="publish-option__title">仅自己可见</span>
-              <span class="publish-option__desc">保存到你的私密日记，不会出现在漂流瓶</span>
+              <span class="publish-option__desc">保存到日记本，随时回来查看，不会出现在漂流瓶</span>
             </span>
           </label>
           <label
@@ -456,23 +453,7 @@ onBeforeUnmount(() => {
               <span class="publish-option__desc">公开可见 · 陌生人可拾取并留鼓励</span>
             </span>
           </label>
-          <label
-            class="publish-option"
-            :class="{ 'is-active': publishChoice === 'capsule' }"
-          >
-            <input
-              type="radio"
-              v-model="publishChoice"
-              value="capsule"
-              :disabled="submitting"
-              class="publish-option__radio"
-            >
-            <span class="publish-option__icon">🌳</span>
-            <span class="publish-option__body">
-              <span class="publish-option__title">埋进时光胶囊</span>
-              <span class="publish-option__desc">埋在树下 · 仅自己可见，等时间替你保管</span>
-            </span>
-          </label>
+
           <label
             class="publish-option"
             :class="{ 'is-active': publishChoice === 'future' }"
@@ -486,8 +467,8 @@ onBeforeUnmount(() => {
             >
             <span class="publish-option__icon">🕰</span>
             <span class="publish-option__body">
-              <span class="publish-option__title">写给未来的信</span>
-              <span class="publish-option__desc">封存到指定日期 · 到期前服务端不返回正文</span>
+              <span class="publish-option__title">埋进时光胶囊</span>
+              <span class="publish-option__desc">设定开启日期 · 到期后通知提醒你回来打开</span>
             </span>
           </label>
         </div>
@@ -506,7 +487,7 @@ onBeforeUnmount(() => {
 
       <!-- 提交 -->
       <button class="btn btn--primary submit-btn" :disabled="submitting" @click="handleSubmit">
-        {{ submitting ? '正在保存…' : (publishChoice === 'bottle' ? '🌊 放入海中' : (publishChoice === 'capsule' ? '🌳 埋进树下' : (publishChoice === 'future' ? '🕰 封存未来信' : '🔒 保存私密日记'))) }}
+        {{ submitting ? '正在保存…' : (publishChoice === 'bottle' ? '🌊 放入海中' : (publishChoice === 'future' ? '🕰 埋进时光胶囊' : '🔒 保存到日记本')) }}
       </button>
     </div>
 

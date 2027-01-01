@@ -17,10 +17,10 @@ class DiaryCreateIn(BaseModel):
     operation_id: Optional[str] = Field(None, max_length=80, description="客户端幂等操作号")
     draft_id: Optional[int] = Field(None, ge=1, description="从服务端草稿提交时附带，成功后删除该草稿")
     kind: Optional[Literal["note", "bottle", "capsule"]] = Field(
-        None, description="B05：note=普通私密，bottle=公开漂流瓶，capsule=未来信（封存至 unlock_at）"
+        None, description="B05：note=普通私密（日记本），bottle=公开漂流瓶，capsule=时光胶囊（封存至 unlock_at）"
     )
-    title: Optional[str] = Field(None, max_length=100, description="可选标题；未来信未开启时也可展示")
-    unlock_at: Optional[datetime] = Field(None, description="未来信解封时间（ISO8601）；按 UTC 存库")
+    title: Optional[str] = Field(None, max_length=100, description="可选标题；时光胶囊未开启时也可展示")
+    unlock_at: Optional[datetime] = Field(None, description="时光胶囊解封时间（ISO8601）；按 UTC 存库")
 
     @model_validator(mode="before")
     @classmethod

@@ -7,6 +7,7 @@ import { useUserStore } from '@/stores/user'
 // v2.5.0：指南数据提取至共享文件（首页「岛上指南」与本页共用，含 reward 字段）
 import { PROFILE_GUIDE_SECTIONS } from '@/data/islandGuide'
 import JyIcon from '@/components/icons/JyIcon.vue'
+import { NICKNAME_EMOJI_HINT, validateNickname } from '@/utils/nickname'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -110,8 +111,9 @@ const closeEditModal = () => {
 
 const saveProfile = async () => {
   const nick = editNickname.value.trim()
-  if (nick.length < 2) {
-    showToast('昵称至少 2 个字')
+  const nicknameError = validateNickname(nick)
+  if (nicknameError) {
+    showToast(nicknameError)
     return
   }
   if (!editAvatar.value) {
@@ -286,7 +288,7 @@ onBeforeUnmount(() => {
         <div class="resource-card card">
           <div class="resource-card__head">
             <div class="resource-card__label">露水</div>
-            <div class="resource-card__icon function-glyph" aria-hidden="true">露</div>
+            <div class="resource-card__icon"><JyIcon name="water" :size="22" /></div>
           </div>
           <div class="resource-card__value">{{ profile.total_energy }}</div>
           <div class="resource-card__hint">浇灌花朵盛开</div>
@@ -294,7 +296,7 @@ onBeforeUnmount(() => {
         <div class="resource-card card">
           <div class="resource-card__head">
             <div class="resource-card__label">落叶</div>
-            <div class="resource-card__icon function-glyph" aria-hidden="true">叶</div>
+            <div class="resource-card__icon"><JyIcon name="leaf" :size="22" /></div>
           </div>
           <div class="resource-card__value">{{ profile.leaves }}</div>
           <div class="resource-card__hint">兑换花种</div>
@@ -306,7 +308,7 @@ onBeforeUnmount(() => {
         <h2 class="section-title">岛上足迹</h2>
         <div class="stat-grid">
           <button class="stat-card card" @click="goDiary">
-                  <div class="stat-card__emoji function-glyph" aria-hidden="true">记</div>
+                  <div class="stat-card__emoji"><JyIcon name="write" :size="28" /></div>
                   <div class="stat-card__num">{{ profile.stats.diary_count }}</div>
                   <div class="stat-card__label">日记</div>
                   <div class="stat-card__sub" v-if="profile.stats.public_diary_count">
@@ -314,31 +316,31 @@ onBeforeUnmount(() => {
                   </div>
                 </button>
                 <button class="stat-card card" @click="goCalendar">
-                  <div class="stat-card__emoji function-glyph" aria-hidden="true">心</div>
+                  <div class="stat-card__emoji"><JyIcon name="mood" :size="28" /></div>
                   <div class="stat-card__num">{{ profile.stats.checkin_count }}</div>
                   <div class="stat-card__label">打卡</div>
                   <div class="stat-card__sub">连续 {{ profile.stats.streak }} 天</div>
                 </button>
                 <button class="stat-card card" @click="goMusic">
-                  <div class="stat-card__emoji function-glyph" aria-hidden="true">音</div>
+                  <div class="stat-card__emoji"><JyIcon name="listen" :size="28" /></div>
                   <div class="stat-card__num">{{ profile.stats.listen_count }}</div>
                   <div class="stat-card__label">听曲</div>
                   <div class="stat-card__sub">古琴疗愈</div>
                 </button>
                 <button class="stat-card card" @click="goGarden">
-                  <div class="stat-card__emoji function-glyph" aria-hidden="true">花</div>
+                  <div class="stat-card__emoji"><JyIcon name="flower" :size="28" /></div>
                   <div class="stat-card__num">{{ flowerStats.total }}</div>
                   <div class="stat-card__label">花朵</div>
                   <div class="stat-card__sub">盛开 {{ flowerStats.bloom }}</div>
                 </button>
                 <div class="stat-card card" @click="goNotifications">
-                  <div class="stat-card__emoji function-glyph" aria-hidden="true">暖</div>
+                  <div class="stat-card__emoji"><JyIcon name="notification" :size="28" /></div>
                   <div class="stat-card__num">{{ profile.stats.received_encouragement_count }}</div>
                   <div class="stat-card__label">收到鼓励</div>
                   <div class="stat-card__sub">来自漂流瓶</div>
                 </div>
                 <div class="stat-card card" @click="goGarden">
-                  <div class="stat-card__emoji function-glyph" aria-hidden="true">藏</div>
+                  <div class="stat-card__emoji"><JyIcon name="badge" :size="28" /></div>
                   <div class="stat-card__num">{{ profile.stats.garden_item_count }}</div>
                   <div class="stat-card__label">岛上物件</div>
                   <div class="stat-card__sub">装扮/徽章</div>
@@ -351,50 +353,44 @@ onBeforeUnmount(() => {
         <h2 class="section-title">前往各处</h2>
         <div class="quick-grid">
           <button class="quick-card card" @click="goGarden">
-            <span class="quick-card__emoji function-glyph" aria-hidden="true">花</span>
+            <span class="quick-card__emoji"><JyIcon name="flower" :size="26" /></span>
             <span class="quick-card__label">屿上花田</span>
           </button>
           <button class="quick-card card" @click="goShop">
-            <span class="quick-card__emoji function-glyph" aria-hidden="true">坊</span>
+            <span class="quick-card__emoji"><JyIcon name="shop" :size="26" /></span>
             <span class="quick-card__label">落叶花坊</span>
           </button>
           <button class="quick-card card" @click="goDiary">
-            <span class="quick-card__emoji function-glyph" aria-hidden="true">记</span>
+            <span class="quick-card__emoji"><JyIcon name="write" :size="26" /></span>
             <span class="quick-card__label">日记海岸</span>
           </button>
           <button class="quick-card card" @click="goCalendar">
-            <span class="quick-card__emoji function-glyph" aria-hidden="true">心</span>
+            <span class="quick-card__emoji"><JyIcon name="mood" :size="26" /></span>
             <span class="quick-card__label">情绪日历</span>
           </button>
           <button class="quick-card card" @click="goMusic">
-            <span class="quick-card__emoji function-glyph" aria-hidden="true">音</span>
+            <span class="quick-card__emoji"><JyIcon name="listen" :size="26" /></span>
             <span class="quick-card__label">琴音疗心</span>
           </button>
           <button class="quick-card card" @click="goTherapy">
-            <span class="quick-card__emoji function-glyph" aria-hidden="true">养</span>
+            <span class="quick-card__emoji"><JyIcon name="sun" :size="26" /></span>
             <span class="quick-card__label">身心调理</span>
           </button>
         </div>
       </section>
 
-      <!-- 我的花朵（精简展示） -->
-      <section class="flowers-section" v-if="flowers.length">
-        <h2 class="section-title">我的花朵 · {{ flowers.length }}</h2>
-        <div class="flower-grid">
-          <div
-            v-for="f in flowers.slice(0, 12)"
-            :key="f.id"
-            class="flower-mini"
-            :title="`${f.flower_type} · ${STAGE_INFO[f.stage]?.label || ''}`"
-          >
-            <div class="flower-mini__emoji function-glyph" aria-hidden="true">{{ STAGE_INFO[f.stage]?.label?.[0] || '种' }}</div>
-            <div class="flower-mini__name">{{ f.flower_type }}</div>
-            <div class="flower-mini__stage">{{ STAGE_INFO[f.stage]?.label || f.stage }}</div>
+      <section class="guide-section" aria-labelledby="profile-guide-title">
+        <h2 id="profile-guide-title" class="section-title">静屿使用指南</h2>
+        <div class="guide-list">
+          <div v-for="(s, i) in PROFILE_GUIDE_SECTIONS" :key="s.title" class="guide-card card">
+            <button type="button" class="guide-card__head" :aria-expanded="guideOpen === i" @click="guideOpen = guideOpen === i ? null : i">
+              <span class="guide-card__icon"><JyIcon :name="({琴:'listen',记:'write',心:'mood',养:'flower',坊:'shop',田:'flower',我:'badge'}[s.icon] || 'more')" :size="22" /></span>
+              <span class="guide-card__body"><span class="guide-card__title">{{ s.title }}</span><span class="guide-card__desc">{{ s.desc }}</span></span>
+              <span class="guide-card__arrow" :class="{ 'guide-card__arrow--open': guideOpen === i }" aria-hidden="true">›</span>
+            </button>
+            <div v-if="guideOpen === i" class="guide-card__details"><p v-for="d in s.details" :key="d" class="guide-card__detail">{{ d }}</p></div>
           </div>
         </div>
-        <button v-if="flowers.length > 12" class="btn btn--ghost flower-more" @click="goGarden">
-          查看全部 →
-        </button>
       </section>
 
       <!-- 空岛提示（v2.5.3：按需求移除「写一篇日记」按钮，保留引导文案） -->
@@ -449,6 +445,7 @@ onBeforeUnmount(() => {
                 maxlength="20"
                 placeholder="给自己起个名字"
               />
+              <p class="edit-field__hint">{{ NICKNAME_EMOJI_HINT }}</p>
             </div>
           </div>
           <div class="modal-actions">
@@ -766,6 +763,7 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 .guide-card__title {
+  display: block;
   font-family: var(--font-serif, serif);
   font-size: 15px;
   font-weight: 500;
@@ -774,6 +772,7 @@ onBeforeUnmount(() => {
   letter-spacing: 0.05em;
 }
 .guide-card__desc {
+  display: block;
   font-size: 12px;
   color: var(--color-text-muted, #8B7B5E);
   line-height: 1.5;

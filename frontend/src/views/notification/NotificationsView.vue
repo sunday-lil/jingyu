@@ -27,7 +27,7 @@ const showToast = (text) => {
 // 通知类型映射
 const TYPE_INFO = {
   encouragement: { icon: '💛', label: '鼓励', color: '#F5C875' },
-  future_due:    { icon: '🕰', label: '未来信', color: '#A8C5A0' },
+  future_due:    { icon: '🕰', label: '时光胶囊', color: '#A8C5A0' },
   system:        { icon: '🔔', label: '系统', color: '#A8C5E8' },
 }
 
@@ -103,7 +103,7 @@ const handleNotifClick = async (n) => {
     showToast('内容已不可用')
     return
   }
-  // 鼓励语通知跳到日记海岸；未来信通知跳到胶囊入口。
+  // 鼓励语通知跳到日记海岸；时光胶囊通知跳到胶囊入口。
   if (n.type === 'encouragement' && n.related_id) {
     router.push('/diary')
   } else if (n.type === 'future_due') {

@@ -6,7 +6,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-sunday--lil%2Fjingyu-181717?logo=github)](https://github.com/sunday-lil/jingyu)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Status](https://img.shields.io/badge/status-v2.8.0-success)]()
+[![Status](https://img.shields.io/badge/status-v2.8.1-success)]()
 
 **English** — Jingyu (静屿, "Quiet Isle") is a non-commercial healing web app: guqin five-tone music, a body-mind therapy guide, private diaries, public diary bottles, scheduled future letters, mood calendar, and a garden that grows with check-ins. Built with FastAPI + Vue 3 + Three.js. Self-host in two commands.
 
@@ -62,14 +62,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\deploy.ps1
 # 以下为开发者参考，普通用户可跳过
 
 > 🤖 **接手项目先读**：[AGENTS.md](AGENTS.md)（工作规则）→ [docs/HANDOFF.md](docs/HANDOFF.md)（交接）→ [docs/README.md](docs/README.md)（文档地图）。
-> 📜 **版本更新历史**：[docs/CHANGELOG.md](docs/CHANGELOG.md)（v2.2.2 → v2.7.9）。
-> 🎨 **视觉契约（v2.8.0 起）**：[DESIGN.md](DESIGN.md) 定义「雾海编辑风」与「潮汐手账」升级条款：暖白纸面、墨绿主行动、旧金编号、宋体大字、昼夜时段、潮汐过场与印章反馈。执行状态见 [docs/UI_IMPLEMENTATION_STATUS.md](docs/UI_IMPLEMENTATION_STATUS.md)。
+> 📜 **版本更新历史**：[docs/CHANGELOG.md](docs/CHANGELOG.md)（v2.2.2 → v2.8.1）。
+> 🎨 **视觉契约（v2.8.0 起，v2.8.1 收尾首页）**：[DESIGN.md](DESIGN.md) 定义「雾海编辑风」与「潮汐手账」升级条款：暖白纸面、墨绿主行动、旧金编号、宋体大字、昼夜时段、潮汐过场与印章反馈。执行状态见 [docs/UI_IMPLEMENTATION_STATUS.md](docs/UI_IMPLEMENTATION_STATUS.md)。
 
 ## 0. 一句话速览
 
-**FastAPI（纯 API 后端）+ Vue 3 SPA + SQLite** 的中文治愈系 Web 应用。前台由 AppLayout 承载统一导航和常驻单播放器；首页按“常用动作 → 功能分组 → 展开指南内直达”引导。七大去处：琴音疗心、身心调理、日记海岸（含时光胶囊）、情绪日历、落叶花坊、屿上花田、我的，另有通知中心 / 秘密后台。前端 Vue 3 `<script setup>` + Vite 5 + Vue Router 4 + Pinia + Tailwind CSS + GSAP + @vueuse/motion + Three.js + axios；后端约 3 000 行 Python。无商业元素、无广告、无内购。
+**FastAPI（纯 API 后端）+ Vue 3 SPA + SQLite** 的中文治愈系 Web 应用。前台由 AppLayout 承载统一导航和常驻单播放器；首页按“品牌对开页（介绍 / 3D 浮岛）→ 登录/注册 → 岛上指南 → 功能板块”引导，功能板块与全局导航同序（身心调理第一、琴音疗心第二）。七大去处：身心调理、琴音疗心、日记海岸（含日记本与时光胶囊）、情绪日历、落叶花坊、屿上花田、我的，另有通知中心 / 秘密后台。前端 Vue 3 `<script setup>` + Vite 5 + Vue Router 4 + Pinia + Tailwind CSS + GSAP + @vueuse/motion + Three.js + axios；后端约 3 000 行 Python。无商业元素、无广告、无内购。
 
-**当前规模**：22 首曲目（16 首用户确认可用的古典古筝 + 6 首西洋音频占位）、28 件商店物品、18 张 ORM 表、18 个命名页面路由（含首页）+ `/corner` 兼容重定向 + catch-all 404、19 个 Vue 视图。首页入口层级为常用动作→功能分组→展开指南内的具体去向。
+**当前规模**：22 首曲目（16 首用户确认可用的古典古筝 + 6 首西洋音频占位）、31 件商店物品（14 花种 + 12 装扮 + 5 徽章）、18 张 ORM 表、18 个命名页面路由（含首页）+ `/corner` 兼容重定向 + catch-all 404、19 个 Vue 视图。首页入口层级为品牌对开页→登录/注册→岛上指南→功能板块；功能卡与个人页统计用 JyIcon 线稿图标，不用单字代替。
 
 **AI（可选）**：NVIDIA NIM API（OpenAI 兼容），当前模型 `z-ai/glm-5.3-flash`，3 个场景——漂流瓶鼓励语、情绪日历治愈语、音乐推荐。未配置 `QI_NVIDIA_API_KEY` 时这些端点返回 200 + `available:false` + 友好提示，业务不中断。AI 输出不写数据库。
 
@@ -199,7 +199,7 @@ webwrold/
 | 表 | 关键字段 | 说明 |
 |---|---|---|
 | `users` | id, nickname, password_hash, encryption_salt（遗留）, total_energy（露水）, leaves（落叶）, resource_version, is_admin, avatar | 用户 |
-| `diaries` | id, user_id, content（明文）, kind, title, unlock_at, opened_at, deleted_at, revision, operation_id | 普通私密 / 漂流瓶 / 未来信 / 30 天回收站，乐观 revision 与 operation_id 幂等 |
+| `diaries` | id, user_id, content（明文）, kind, title, unlock_at, opened_at, deleted_at, revision, operation_id | 日记本（普通私密 note）/ 漂流瓶（bottle）/ 时光胶囊（capsule）/ 30 天回收站，乐观 revision 与 operation_id 幂等 |
 | `diary_drafts` | id, user_id, content, mode, revision, updated_at | 服务端草稿，不产生奖励；revision 冲突返回 409 |
 | `mood_checkins` | id, user_id, check_date, mood_emoji, note | 心情打卡（一天可多条） |
 | `musics` | id, title, audio_url, cover_image, yin_type, category, duration, tags | 曲目 |
@@ -209,11 +209,11 @@ webwrold/
 | `music_favorites` | id, user_id, music_id, created_at | 登录用户跨设备收藏，用户+曲目唯一 |
 | `music_recents` | id, user_id, music_id, position_seconds, played_at, updated_at | 登录用户最近曲目与断点位置，用户+曲目唯一 |
 | `diary_picks` | id, user_id, diary_id, created_at | 用户拾取过的不同公开瓶（v2.6.7） |
-| `shop_items` | id, name, item_type, cost, cost_currency, image, description, trigger | 商店物品（28 件） |
+| `shop_items` | id, name, item_type, cost, cost_currency, image, description, trigger | 商店物品（31 件：14 花种 / 12 装扮 / 5 徽章） |
 | `garden_items` | id, user_id, item_id, obtained_at | 用户持有（装扮/徽章） |
 | `user_flowers` | id, user_id, flower_type, stage, watered_count, planted_at, ..., version | 花朵生命周期（version 乐观锁，v2.6.7） |
 | `encouragements` | id, from_user_id, to_user_id, diary_id, content | 匿名鼓励 |
-| `notifications` | id, user_id, type, content, event, object_type, object_id, round, related_id, is_read, created_at | 站内通知；事件+对象+轮次去重，未来信到期补发 |
+| `notifications` | id, user_id, type, content, event, object_type, object_id, round, related_id, is_read, created_at | 站内通知；事件+对象+轮次去重，时光胶囊到期补发 |
 | `baduanjin_checkins` | id, user_id, check_date, move_key, created_at | 八段锦跟练打卡（每天一次） |
 | `therapy_interests` | id, user_id, product_key, product_name, created_at | 好物预约/意向 |
 
@@ -242,7 +242,8 @@ webwrold/
 - **API 客户端**：[frontend/src/api/index.js](frontend/src/api/index.js) axios，`baseURL=/api` + `withCredentials=true` + 401 自动跳登录；**拦截器已解包 `response.data`**，视图里不要再取 `res.data`。
 - **状态**：[frontend/src/stores/user.js](frontend/src/stores/user.js) 只缓存 user 对象到 localStorage，不存 token。
 - **布局**：[AppLayout.vue](frontend/src/components/AppLayout.vue) 桌面纸面顶栏（墨绿方印 + 七个文字链接）/ 平板紧凑 / 移动端固定顶栏 + 浮起纸面胶囊 tabbar + 手账式「更多」抽屉。导航交互图形用单色字标/SVG，不用彩色 emoji。
-- **入口层级（v2.7.2）**：首页先给「先听一首 / 写一篇日记 / 记下今天心情」三个动作；首个可播古典曲由 `/api/music` 选择，若接口失败则回退 `/music`。已有曲目时按钮按 `player.loading / playing` 切换加载、暂停、继续文案，不重选曲目。探索区按「记录与舒缓 / 照料这座岛」分组，指南展开后给出各功能具体去向；指南标题为全宽键盘按钮，链接触控区 ≥44px。
+- **入口层级（v2.8.1）**：首页 = 品牌对开页（`IslandFlipbook`：标题「静屿」上方无小字、不加方框，下方保留品牌诗；左页介绍文案、右页 3D 浮岛，桌面左右分栏、手机上下堆叠，互不遮挡）→ 未登录时的登录/注册板块 → 岛上指南（一册可展开的纸面手账，展开后带直达链接）→ 七张功能板块卡（与指南、全局导航同序，图标用 JyIcon）。已移除旧 Hero 的「现在想做什么 / 继续探索 / 01·02·03 编号」以及「五音·手记·呼吸」「向下散步」文案与底部重复注册横幅。
+- **昵称规则**：注册、个人资料改昵称与后端 [app/utils/nickname.py](app/utils/nickname.py) 共用同一套 emoji 判定，昵称不允许 emoji；注册页与个人页编辑框均有文字提示。
 - **3D / 视觉**：4 个组件（FlowerField / AmbientBackground / HeroScene / AudioVisualizer）+ 共享 [three-helpers.js](frontend/src/utils/three-helpers.js) PBR 工具集 + [SceneHint](frontend/src/components/SceneHint.vue) / [SceneControls](frontend/src/components/SceneControls.vue)；能力检测与 `smartRAF` 在 [visual.js](frontend/src/utils/visual.js)。
 - **跨浏览器 emoji**：[EmojiIcon.vue](frontend/src/components/EmojiIcon.vue) 使用 Iconify + twemoji 离线 SVG；前台新增 emoji 优先用它。
 - **样式**：Tailwind + [main.css](frontend/src/assets/styles/main.css) 系统字体栈（零网络请求）；v2.7.3 视觉契约见 [DESIGN.md](DESIGN.md)，「雾海编辑风」颜色/字体/间距 token 在 `main.css` 与 [tailwind.config.js](frontend/tailwind.config.js) 同步。
@@ -352,7 +353,7 @@ python start.py status                         # 应显示运行中
 curl -I http://127.0.0.1:5000/                 # 200
 curl -I http://127.0.0.1:5000/docs             # 200
 curl -I http://127.0.0.1:5000/api/music        # 200（22 首）
-curl -I http://127.0.0.1:5000/api/garden/shop  # 200（28 件）
+curl -I http://127.0.0.1:5000/api/garden/shop  # 200（31 件）
 curl -I http://127.0.0.1:5000/api/therapy/catalog # 200（八段锦 + 好物目录）
 curl -I http://127.0.0.1:5000/api/auth/me      # 401（未登录）
 curl -I http://127.0.0.1:5000/admin/login      # 200

@@ -47,8 +47,10 @@ with (tmp / 'server.log').open('wb') as log:
                     page = browser.new_page(viewport={'width': width, 'height': 900}, reduced_motion='reduce')
                     errors = []
                     page.on('pageerror', lambda error: errors.append(str(error)))
-                    page.goto(base, wait_until='networkidle')
-                    page.get_by_role('button', name='先听一首').click()
+                    # v2.8.1 首页已移除“先听一首”快捷动作（首页改为品牌对开页 → 登录/注册 → 岛上指南 → 功能板块），
+                    # 因此从琴音详情页点一首曲目来唤起常驻播放器；后续测量项不变。
+                    page.goto(base + '/music/gong', wait_until='networkidle')
+                    page.locator('.track-item').first.click()
                     bar = page.locator('.global-player')
                     bar.wait_for()
                     data = page.evaluate('''() => {

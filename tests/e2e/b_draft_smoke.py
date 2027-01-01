@@ -44,7 +44,7 @@ try:
         page.locator(".draft-prompt").wait_for(timeout=5000)
         page.get_by_role("button", name="继续上次草稿").click()
         assert page.locator("textarea.content-area").input_value() == "B03 服务端草稿自动保存测试"
-        page.get_by_role("button", name="🔒 保存私密日记").click()
+        page.get_by_role("button", name="🔒 保存到日记本").click()
         page.wait_for_url("**/diary", timeout=6000)
         page.wait_for_timeout(400)
         assert ctx.request.get(BASE + "/api/diary/drafts").json()["items"] == []

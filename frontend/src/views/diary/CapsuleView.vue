@@ -61,7 +61,7 @@ const playBuriedAnimation = () => new Promise((resolve) => {
 const fetchNotes = async (reset = true, targetPage = 1) => {
   if (reset) { loading.value = true; errorMsg.value = '' }
   try {
-    const res = await api.get('/diary/capsule', { params: { page: targetPage, per_page: PAGE_SIZE } })
+    const res = await api.get('/diary/capsule', { params: { page: targetPage, per_page: PAGE_SIZE, timed_only: true } })
     const items = res?.items || []
     notes.value = reset ? items : [...notes.value, ...items.filter(x => !notes.value.some(y => y.id === x.id))]
     total.value = res?.total ?? notes.value.length
@@ -114,14 +114,14 @@ const openLetter = async (note) => {
   try {
     const res = await api.post(`/diary/${note.id}/open`, { operation_id: `open-${note.id}-${note.revision}` })
     Object.assign(note, { content: res.content, status: 'opened', opened_at: res.opened_at, revision: res.revision })
-    showToast('未来信已开启')
+    showToast('时光胶囊已开启')
   } catch (e) {
     showToast(e.message || '还没到开启时间')
   }
 }
 
 const extractLetter = async (note) => {
-  if (!confirm('把这封已开启的未来信取出为普通私密日记吗？正文和日期会保留，不会重新公开或发奖。')) return
+  if (!confirm('把这封已开启的时光胶囊取出为普通私密日记吗？正文和日期会保留，不会重新公开或发奖。')) return
   try {
     const res = await api.post(`/diary/${note.id}/extract`, { revision: note.revision })
     Object.assign(note, { kind: 'note', status: 'note', unlock_at: null, opened_at: null, content: res.content ?? note.content, revision: res.revision })
@@ -143,7 +143,7 @@ onBeforeUnmount(() => {
     <header class="capsule-header">
       <button class="back-btn" @click="router.push('/diary')">← 回日记海岸</button>
       <h1 class="capsule-title">时光胶囊</h1>
-      <p class="capsule-verse">"不想漂走的日记，埋在树下，等时间替你保管。"</p>
+      <p class="capsule-verse">"设定开启日期，到期后在通知中提醒你回来查看。"</p>
       <button class="btn btn--primary" @click="goWrite">✍️ 写一颗胶囊</button>
       <button class="btn btn--ghost" @click="goTrash">🗑 回收站</button>
     </header>
@@ -193,12 +193,12 @@ onBeforeUnmount(() => {
             <button class="capsule-note__delete" @click="removeNote(note.id)">移入回收站</button>
           </div>
           <template v-if="note.kind === 'capsule'">
-            <h3 class="capsule-note__title">🕰 {{ note.title || '未命名未来信' }}</h3>
+            <h3 class="capsule-note__title">🕰 {{ note.title || '未命名时光胶囊' }}</h3>
             <p v-if="note.status === 'sealed'" class="capsule-note__locked">封存中 · 将在 {{ formatDateTime(note.unlock_at) }} 解封</p>
             <p v-else-if="note.status === 'ready'" class="capsule-note__locked">已到期，开启后即可阅读</p>
             <p v-if="note.content" class="capsule-note__content">{{ note.content }}</p>
             <div class="capsule-note__actions">
-              <button v-if="note.status !== 'opened'" class="btn btn--ghost" @click="openLetter(note)">开启未来信</button>
+              <button v-if="note.status !== 'opened'" class="btn btn--ghost" @click="openLetter(note)">开启时光胶囊</button>
               <button v-else class="btn btn--ghost" @click="extractLetter(note)">取出为仅自己可见</button>
             </div>
           </template>

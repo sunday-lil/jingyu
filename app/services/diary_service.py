@@ -75,7 +75,7 @@ def diary_status(diary: Diary, now: datetime) -> str:
 
 
 def diary_content_visible(diary: Diary, now: datetime) -> bool:
-    """未来信在真正开启前不通过任何列表/详情响应返回正文。"""
+    """时光胶囊在真正开启前不通过任何列表/详情响应返回正文。"""
     return not (diary_kind(diary) == "capsule" and diary.opened_at is None)
 
 
@@ -128,11 +128,14 @@ def list_my_diaries(
     page: int = 1,
     per_page: int = 20,
     is_public: Optional[bool] = None,
+    kind: Optional[str] = None,
 ) -> tuple[list[Diary], int]:
     """我的日记列表（时间倒序）。is_public=None 返回全部。"""
     q = db.query(Diary).filter(Diary.user_id == user_id, Diary.deleted_at.is_(None))
     if is_public is not None:
         q = q.filter(Diary.is_public == is_public)
+    if kind is not None:
+        q = q.filter(Diary.kind == kind)
     total = q.count()
     diaries = (
         q.order_by(Diary.created_at.desc(), Diary.id.desc())

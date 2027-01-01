@@ -3,7 +3,7 @@
 > 写给接手这个项目的下一个 AI（Cursor / Copilot / Devin / 任何 Agent）。
 > 本文 = 项目元信息 + 关键决策 + 踩坑清单；完整文档地图见 [README.md](README.md)。
 
-> **当前版本：v2.8.0（2026-12-30）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
+> **当前版本：v2.8.1（2027-01-01）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
 
 ---
 
@@ -13,7 +13,7 @@
 **类型**：治愈系身心疗愈 Web 应用
 **性质**：非商业 / 纯治愈 / 隐私边界清晰 / 轻运营
 **代码体量**：约 3 000 行 Python（FastAPI 纯 API 后端 + SPA fallback）+ Vue 3 SPA 工程化前端（`frontend/`，约 3 000 行 `.vue`/`.js`）
-**当前阶段**：v2.8.0（2026-12-31）——A 阶段已独立验收、推送；B01–B06 已落地；v2.7.2 修复首页/播放器回归；v2.7.3 完成「雾海编辑风」视觉刷新；v2.7.4 新增 Windows `deploy.ps1`；v2.7.5 修复 npm 12 锁文件官方 registry；v2.7.6 启用 Ubuntu 自动更新/每日备份 timer；v2.7.7 曾自定义独立后端服务，v2.7.8 按用户《服务器 AI 全权托管指南》纠正为 `start.py` 管理，自动更新按指南执行；v2.7.9 将自动更新轮询周期由 5 分钟改为 8 小时；v2.7.10 自动更新部署顺序改为「更新代码 → `start.py stop` → 重新编译（pip / npm ci 按需，`npm run build` 每次）→ `start.py start`」；v2.8.0 按 `UI_DESIGN_PLAN.md` 与 `UI_UPGRADE_PLAN.md` 实施「潮汐手账」UI 升级（T1–T9、U1–U14 可执行部分），逐项状态与待审批项见 `docs/UI_IMPLEMENTATION_STATUS.md`。业务功能/路由未改；实体设备未测矩阵仍见 B 阶段报告。
+**当前阶段**：v2.8.0（2026-12-31）——A 阶段已独立验收、推送；B01–B06 已落地；v2.7.2 修复首页/播放器回归；v2.7.3 完成「雾海编辑风」视觉刷新；v2.7.4 新增 Windows `deploy.ps1`；v2.7.5 修复 npm 12 锁文件官方 registry；v2.7.6 启用 Ubuntu 自动更新/每日备份 timer；v2.7.7 曾自定义独立后端服务，v2.7.8 按用户《服务器 AI 全权托管指南》纠正为 `start.py` 管理，自动更新按指南执行；v2.7.9 将自动更新轮询周期由 5 分钟改为 8 小时；v2.7.10 自动更新部署顺序改为「更新代码 → `start.py stop` → 重新编译（pip / npm ci 按需，`npm run build` 每次）→ `start.py start`」；v2.8.0 按 `UI_DESIGN_PLAN.md` 与 `UI_UPGRADE_PLAN.md` 实施「潮汐手账」UI 升级（T1–T9、U1–U14 可执行部分），逐项状态与待审批项见 `docs/UI_IMPLEMENTATION_STATUS.md`。业务功能/路由未改；实体设备未测矩阵仍见 B 阶段报告。v2.8.1 收尾首页信息架构：Hero 改为 `IslandFlipbook` 对开页（左介绍/右 3D 浮岛，互不遮挡）→ 登录/注册 → 岛上指南 → 七张功能板块卡（与导航/指南同序、JyIcon 图标）；个人页恢复使用指南并移除其下板块；日记本与时光胶囊分列表（`/diary/mine?kind=note`、`/diary/capsule?timed_only=true`）；花坊新增枫树/柳树/桂树（31 件）；昵称统一禁 emoji；琴音页标题改「琴音疗愈」。详见 CHANGELOG。
 
 ---
 
@@ -232,7 +232,7 @@ webwrold/
 
 ## 4. 实现阶段（摘要）
 
-> 逐版本细节（v2.2.2 → v2.8.0）
+> 逐版本细节（v2.2.2 → v2.8.1）
 
 | 阶段 | 主要内容 | 代码落点 |
 |---|---|---|
@@ -1402,5 +1402,5 @@ git commit -m "chore(deps): bump bcrypt to 4.2"
 
 ---
 
-> 最后更新：2026-12-30（v2.8.0：自动更新改为「更新完 → 停服务 → 重新编译 → 启服务」）。
-> 代码版本：v2.8.0（2026-12-30）。
+> 最后更新：2027-01-01（v2.8.1：首页信息架构收尾、日记本/时光胶囊分家、新增树种与昵称禁 emoji）。
+> 代码版本：v2.8.1（2027-01-01）。

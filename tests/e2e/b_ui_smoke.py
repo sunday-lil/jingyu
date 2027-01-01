@@ -42,6 +42,19 @@ try:
             assert page.locator("h1").count() == 1
             assert page.locator(".hero-title").inner_text().replace("\n", "") == "静屿"
             assert page.locator(".module-card").count() >= 7
+            # Feature order matches the guide: 身心调理 first, 琴音疗心 second; icons instead of single glyphs.
+            module_titles = page.locator(".module-card__title").all_inner_texts()
+            assert module_titles[:2] == ["身心调理", "琴音疗心"], module_titles
+            assert page.locator(".module-card__glyph svg").count() == page.locator(".module-card").count()
+            # Hero: title has no small text above it and no frame; intro and 3D scene do not overlap.
+            assert page.locator(".island-book__header > *").count() == 1
+            hero_box = page.locator(".island-book__page--text").bounding_box()
+            scene_box = page.locator(".island-book__page--scene").bounding_box()
+            assert hero_box and scene_box
+            if width > 768:
+                assert hero_box["x"] + hero_box["width"] <= scene_box["x"] + 1, (hero_box, scene_box)
+            else:
+                assert hero_box["y"] + hero_box["height"] <= scene_box["y"] + 1, (hero_box, scene_box)
             listen_style = page.locator(".module-card").first.evaluate(
                 "el => { const s = getComputedStyle(el); return { bg: s.backgroundImage, radius: parseFloat(s.borderRadius) }; }"
             )
@@ -78,12 +91,16 @@ try:
                 assert len(active_text) == 1 and "身心调理" in active_text[0]
             # Open the guide details, and verify next-step links remain directly reachable.
             page.goto(BASE + "/", wait_until="networkidle")
-            page.locator(".guide-card__head").nth(1).click()
-            expect(page.locator(".guide-card__head").nth(1)).to_have_attribute("aria-expanded", "true")
-            head_box = page.locator(".guide-card__head").nth(1).bounding_box()
-            card_box = page.locator(".guide-card").nth(1).bounding_box()
+            guide_titles = page.locator(".guide-card__title").all_inner_texts()
+            assert guide_titles[:2] == ["身心调理", "琴音疗心"], guide_titles
+            diary_card = page.locator(".guide-card").filter(has=page.locator(".guide-card__title", has_text="日记海岸"))
+            diary_head = diary_card.locator(".guide-card__head")
+            diary_head.click()
+            expect(diary_head).to_have_attribute("aria-expanded", "true")
+            head_box = diary_head.bounding_box()
+            card_box = diary_card.bounding_box()
             assert abs(head_box["width"] - card_box["width"]) <= 2, (head_box, card_box)
-            assert page.locator(".guide-card__actions .guide-card__action").count() == 4
+            assert diary_card.locator(".guide-card__actions .guide-card__action").count() == 4
             for target in ["/diary/write", "/diary/pick", "/diary/capsule", "/diary/trash"]:
                 assert page.locator(f'.guide-card__action[href="{target}"]').count() == 1
             for box in [page.locator(".guide-card__action").nth(i).bounding_box() for i in range(4)]:

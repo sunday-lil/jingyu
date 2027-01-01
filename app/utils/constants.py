@@ -148,6 +148,9 @@ DEFAULT_SHOP_ITEMS: Final[list[dict]] = [
     {"name": "青松",   "item_type": "flower", "cost": 18, "cost_currency": "leaves", "image": "🌲", "description": "坚定长寿，傲骨长青"},
     {"name": "小麦",   "item_type": "flower", "cost": 18, "cost_currency": "leaves", "image": "🌾", "description": "丰收富足，金色的希望"},
     {"name": "青叶",   "item_type": "flower", "cost": 20, "cost_currency": "leaves", "image": "🍃", "description": "生机新生，一叶知秋"},
+    {"name": "枫树",   "item_type": "flower", "cost": 14, "cost_currency": "leaves", "image": "🍁", "description": "枫红如火，思念与热情"},
+    {"name": "柳树",   "item_type": "flower", "cost": 16, "cost_currency": "leaves", "image": "🌳", "description": "柳枝依依，柔韧与新生"},
+    {"name": "桂树",   "item_type": "flower", "cost": 22, "cost_currency": "leaves", "image": "🍂", "description": "金桂飘香，收获与团圆"},
     # 装扮（露水兑换 —— 点缀小岛；含动物伙伴）
     {"name": "竹编帽", "item_type": "costume", "cost": 8,  "cost_currency": "dew", "image": "👒", "description": "种花人遮阳的草帽"},
     {"name": "茶具",   "item_type": "costume", "cost": 12, "cost_currency": "dew", "image": "🍵", "description": "一套素雅茶具"},

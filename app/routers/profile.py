@@ -28,6 +28,7 @@ from app.models.mood import MoodCheckin
 from app.models.energy import EnergyRecord
 from app.models.garden import GardenItem, UserFlower
 from app.models.encouragement import Encouragement
+from app.utils.nickname import NICKNAME_EMOJI_DETAIL, contains_emoji
 from app.schemas.profile import ProfileUpdateIn
 
 
@@ -125,8 +126,8 @@ def update_my_profile(
     """
     changed = False
     if body.nickname is not None and body.nickname != user.nickname:
-        if any((0x1F000 <= ord(ch) <= 0x1FAFF) or (0x2600 <= ord(ch) <= 0x27BF) or (0xFE00 <= ord(ch) <= 0xFE0F) for ch in body.nickname):
-            raise HTTPException(status_code=400, detail="昵称不能使用 emoji，请使用文字、数字或常规标点")
+        if contains_emoji(body.nickname):
+            raise HTTPException(status_code=400, detail=NICKNAME_EMOJI_DETAIL)
         existing = db.query(User).filter(User.nickname == body.nickname).first()
         if existing is not None:
             raise HTTPException(status_code=409, detail="这个名字已经有人用了，换一个吧")

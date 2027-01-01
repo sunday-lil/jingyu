@@ -1,12 +1,27 @@
 # 静屿 · 更新日志（CHANGELOG）
 
+## 2027-01-01 v2.8.1 首页信息架构收尾 · 日记本与时光胶囊分家 · 树种与昵称校验
+
+按甲方清单补齐首页改版剩余项，前端 + 后端同 commit，不改路由、不新增依赖：
+
+- **首页**（`frontend/src/views/HomeView.vue`、新增 `frontend/src/components/IslandFlipbook.vue`）：Hero 重做为品牌对开页——「静屿」唯一 `h1` 上方无小字、不加方框，标题下保留品牌诗；左页介绍文案、右页 `HeroScene` 3D 浮岛，桌面左右分栏、平板/手机上下堆叠，互不遮挡；删除「五音·手记·呼吸」「向下散步」、01/02/03 编号、旧 GSAP Hero 时间轴、首页快捷播放区与底部重复注册横幅。页面顺序固定为 品牌对开页 → 登录/注册（仅未登录）→ 岛上指南 → 功能板块；功能卡改用 `JyIcon` 线稿图标，不再用单字。
+- **顺序统一**：首页功能板块、`islandGuide.js`、`AppLayout.navItems` 三处一致——身心调理第一、琴音疗心第二（其余：日记海岸、情绪日历、落叶花坊、屿上花田、我的）。
+- **琴音页**：大标题「以音，安顿此刻。」→「琴音疗愈」，副标题改为专业精简的一句（放松与日常自我照料，不替代医疗建议）。
+- **日记本 / 时光胶囊分家**：写作页三选一「保存到日记本 / 放入漂流瓶 / 埋进时光胶囊」（内部值 `future`），去掉旧「埋进树下」重复分支；`GET /api/diary/mine` 新增 `kind`（`note` 强制普通私密），`GET /api/diary/capsule` 新增 `timed_only`（默认保持旧行为）；日记本列表带 `kind=note` 并加「日记本」标题与提示，胶囊页带 `timed_only=true`；旧草稿 `capsule` 模式按私密处理，历史数据不删不迁移。到期提醒、通知文案与类型标签统一为「时光胶囊」。
+- **落叶花坊**：新增枫树（14 叶）、柳树（16 叶）、桂树（22 叶），花种 11 → 14、商品 28 → 31；老库由 `seed_shop_items()` 幂等补种；规则位于商品列表之前。
+- **个人页**：恢复「静屿使用指南」（与首页共用 `islandGuide.js`），删除其下重复的花朵板块；岛上足迹 6 张统计卡换 `JyIcon`；资源卡图标换线稿图标。
+- **昵称校验统一**：新增 `app/utils/nickname.py`（`contains_emoji` / 统一提示语）与 `frontend/src/utils/nickname.js`（`validateNickname` / `NICKNAME_EMOJI_HINT`）；注册、个人资料改昵称、前端两个表单共用同一判定，注册页与个人页编辑框均显示「昵称不能使用 emoji」。
+- **测试**：新增 `tests/test_c_home_rework.py`（4 项：注册拒 emoji、改昵称拒 emoji 且接受纯文字、日记本/时光胶囊分列表、商店含三种新树种且规则置顶顺序正确）；更新 `tests/e2e/b_ui_smoke.py`（唯一 h1、标题区无额外元素、介绍与 3D 不重叠、功能卡顺序与 SVG 图标）、`a_ui_smoke.py`、`b_draft_smoke.py`、`b_future_smoke.py` 的旧文案/旧断言。
+- **验证**：`npm run build` 通过；`pytest -q` **42 passed**；`b_ui_smoke`、`a_ui_smoke`、`b_future_smoke`、`b_draft_smoke`、`b12_layout_smoke`、`ui_seal_headers`、`ui_upgrade_pages`、`ui_tide_transition`、`b_player_smoke`、`b_player_deep_smoke`、`ui_player_targets`（7 宽度，改从 `/music/gong` 起播）通过；`node tests/test_ui_foundations.mjs`、`node tests/test_player_intervals.mjs` 通过；桌面/手机截图人工核查。
+- **文档**：同步 README、DESIGN（§4.1/§4.2/§4.4/§8/§9）、HANDOFF、PROJECT_STATE、ARCHITECTURE（新增 §1.1.14）、DEPLOYMENT、DEVELOPMENT（新增 §2.10）、docs/README、UI_PLAN_MASTER、UI_IMPLEMENTATION_STATUS 与 `app/main.py` 版本号 `2.8.1`。
+
 ## 2026-12-31 v2.8.0「潮汐手账」整站 UI 升级
 
 - 负责人批准 P3 后追加：N1 按钮禁用/忙碌态；N2 `EmptyState.vue`（日记列表试点）；N3 字号令牌；N4 `PageHeader.vue` 接入四页替代 T8 手写样式；N5 `.ui-skeleton` 接入通知/日记加载态。N6 大文件拆分未执行、单独排期。
 - 昼夜氛围按负责人要求扩大：Hero 夜间点光手机端也启用 4 盏；`.app-shell[data-phase="night"]` 以 9% 夜雾底色覆盖全站内容页，卡片/文字仍保持纸面高对比。U2 图标稿与依赖删除继续暂缓（负责人再议）。
 - 性能优化：针对线上首页 1440px 约 26fps，HeroScene 增加自适应内部分辨率（0.55–1.0）与离屏暂停，AmbientBackground 两层粒子限 30fps 并按时间步长补偿；本机复测 1440px 约 79.6fps、390px 约 166.7fps，视觉构图/配色/光效不变，相关 smoke 通过。
 - 文档整理：新增 `docs/UI_PLAN_MASTER.md` 作为 T/U/P3 唯一执行入口，保留原两份方案作为兼容历史文件；README 文档地图已加入入口。
-- 首页 IA 改造主体：Hero 去除辅助杂讯与方框，首页改为身份入口 → 岛上指南 → 功能板块；功能板块使用完整名称，琴音页标题改为“琴音疗愈”；日记本/漂流瓶/时光胶囊文案区分；花坊规则前置；个人页移除重复使用指南；注册/资料修改拒绝 emoji 昵称。执行记录已合并到 `docs/UI_PLAN_MASTER.md` 与 `docs/UI_IMPLEMENTATION_STATUS.md`。
+- 首页 IA 改造立项（`46a8fee`）：Hero 去掉辅助文案与方框，首页改为指南优先；功能板块改用完整名称，琴音页标题改为「琴音疗愈」；花坊规则前置；注册接口增加 emoji 校验。其余项（对开页、顺序统一、日记本/时光胶囊分家、新增树种、个人页指南、昵称统一校验）在 v2.8.1 收尾。执行记录合并到 `docs/UI_PLAN_MASTER.md` 与 `docs/UI_IMPLEMENTATION_STATUS.md`。
 
 - 按 `docs/UI_DESIGN_PLAN.md` 与 `docs/UI_UPGRADE_PLAN.md` 实施 T1–T9（T1/T2 已先前提交）与 U1–U14 可执行部分：昼夜令牌服务、30 枚线稿图标与审批稿、印章反馈、潮汐过场、导航与播放器细节、Hero 昼夜与视差、首页拼贴与水印、琴音音染、日记专注与时间轴、心情色块与 SVG 折线、花田时段调光与商店标本卡、个人页岛主名片、认证分栏、其余页面页首/空态收口。
 - 保留审批关口：U2 图标未接入页面、未删除 EmojiIcon/twemoji/@vueuse/motion、P3 N1–N6 未开工。部分任务为最小实现，逐项状态与限制见 `docs/UI_IMPLEMENTATION_STATUS.md`。

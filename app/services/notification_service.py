@@ -1,4 +1,4 @@
-"""B06 通知去重与未来信到期补发。"""
+"""B06 通知去重与时光胶囊到期补发。"""
 from __future__ import annotations
 
 from datetime import datetime
@@ -16,7 +16,7 @@ FUTURE_DUE_EVENT = "future_due"
 
 
 def ensure_due_notifications(db: Session, user: User, now: datetime | None = None) -> int:
-    """Idempotently materialize due future-letter notifications.
+    """Idempotently materialize due time-capsule notifications.
 
     Called on notification list/unread and explicit open, so a restart/sleep
     across the due time still produces exactly one notification per letter round.
@@ -51,7 +51,7 @@ def ensure_due_notifications(db: Session, user: User, now: datetime | None = Non
         db.add(Notification(
             user_id=user.id,
             type="future_due",
-            content="你有一封未来信已到期，可以开启了",
+            content="你埋下的时光胶囊已到期，可以开启了",
             related_id=diary.id,
             event=FUTURE_DUE_EVENT,
             object_type="diary",

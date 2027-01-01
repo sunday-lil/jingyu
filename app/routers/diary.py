@@ -1,7 +1,7 @@
 """漂流瓶日记 / 时光胶囊 API。
 
 v2.3 调整：移除密码加密，日记改明文存储。
-v2.6.0 调整：移除 AI 树洞同步；is_public=False 的日记统一留在「时光胶囊」，入口在日记海岸内。
+v2.6.0 调整：移除 AI 树洞同步。v2.8.1 起：普通私密日记归「日记本」，定时封存日记归「时光胶囊」，入口均在日记海岸内。
 """
 
 from __future__ import annotations
@@ -114,13 +114,13 @@ def create_my_diary(
         is_public = True
     else:
         if body.is_public and body.kind is not None:
-            raise HTTPException(status_code=422, detail="未来信或普通私密日记不能同时设为公开")
+            raise HTTPException(status_code=422, detail="时光胶囊或普通私密日记不能同时设为公开")
         is_public = False
     now = timeutil.now_utc_naive()
     unlock_at = _normalize_dt(body.unlock_at)
     if kind == "capsule":
         if unlock_at is None:
-            raise HTTPException(status_code=422, detail="未来信需要指定解封时间")
+            raise HTTPException(status_code=422, detail="时光胶囊需要指定解封时间")
         if unlock_at <= now:
             raise HTTPException(status_code=422, detail="解封时间必须晚于当前时间")
     else:
@@ -287,11 +287,13 @@ def discard_draft(
 def list_mine(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),
+    kind: str | None = Query(None, pattern="^(note|capsule|bottle)$"),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """我的日记列表（明文）。"""
-    diaries, total = list_my_diaries(db, user.id, page=page, per_page=per_page)
+    diaries, total = list_my_diaries(db, user.id, page=page, per_page=per_page, kind=kind,
+                                   is_public=False if kind == 'note' else None)
     counts = encouragement_counts(db, [d.id for d in diaries])
     now = timeutil.now_utc_naive()
     return {
@@ -310,15 +312,17 @@ def list_mine(
 def list_capsule(
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=100),
+    timed_only: bool = Query(False),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """时光胶囊：所有不放入漂流瓶、埋在树下的私密日记。
+    """时光胶囊列表。默认保持旧行为（全部私密日记）；timed_only=true 只返回定时封存的时光胶囊。
 
     /corner 是 v2.6.4 前的旧路径，保留别名兼容旧书签。
     """
     diaries, total = list_my_diaries(
-        db, user.id, page=page, per_page=per_page, is_public=False
+        db, user.id, page=page, per_page=per_page, is_public=False,
+        kind='capsule' if timed_only else None
     )
     counts = encouragement_counts(db, [d.id for d in diaries])
     now = timeutil.now_utc_naive()
@@ -399,9 +403,9 @@ def update_diary(
     kind = diary_kind(diary)
     if kind == "capsule":
         if diary_sealed(diary, now) and body.content is not None:
-            raise HTTPException(status_code=409, detail="未来信封存中，到期前不能修改正文")
+            raise HTTPException(status_code=409, detail="时光胶囊封存中，到期前不能修改正文")
         if body.is_public is True:
-            raise HTTPException(status_code=409, detail="未来信不能直接转为公开，请先取出")
+            raise HTTPException(status_code=409, detail="时光胶囊不能直接转为公开，请先取出")
     if body.content is not None:
         diary.content = body.content
     if body.title is not None:
@@ -421,12 +425,12 @@ def open_future_letter(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """到期开启未来信；重复开启不重复通知，未到期返回 409 与解封时间。"""
+    """到期开启时光胶囊；重复开启不重复通知，未到期返回 409 与解封时间。"""
     diary = db.get(Diary, diary_id)
     if diary is None or diary.user_id != user.id or diary.deleted_at is not None:
-        raise HTTPException(status_code=404, detail="未来信不存在")
+        raise HTTPException(status_code=404, detail="时光胶囊不存在")
     if diary_kind(diary) != "capsule":
-        raise HTTPException(status_code=409, detail="这不是未来信")
+        raise HTTPException(status_code=409, detail="这不是时光胶囊")
     now = timeutil.now_utc_naive()
     if diary.unlock_at is not None and now < diary.unlock_at:
         raise HTTPException(
@@ -461,12 +465,12 @@ def extract_future_letter(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """已开启的未来信取出为普通私密，保留 id 与正文，不删除、不发奖。"""
+    """已开启的时光胶囊取出为普通私密，保留 id 与正文，不删除、不发奖。"""
     diary = db.get(Diary, diary_id)
     if diary is None or diary.user_id != user.id or diary.deleted_at is not None:
-        raise HTTPException(status_code=404, detail="未来信不存在")
+        raise HTTPException(status_code=404, detail="时光胶囊不存在")
     if diary_kind(diary) != "capsule" or diary.opened_at is None:
-        raise HTTPException(status_code=409, detail="未来信尚未开启，不能取出")
+        raise HTTPException(status_code=409, detail="时光胶囊尚未开启，不能取出")
     if int(diary.revision or 1) != body.revision:
         raise HTTPException(status_code=409, detail="日记已在另一处更新，请刷新后再取出")
     diary.kind = "note"
