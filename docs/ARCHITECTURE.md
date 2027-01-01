@@ -4,7 +4,7 @@
 
 > 🔒 **改了本文件涉及的代码，必须同步更新**：[HANDOFF §12](HANDOFF.md) / [AGENTS.md](../AGENTS.md) / [DEVELOPMENT §1.8](DEVELOPMENT.md) 列出的对应文档。改代码不改文档 = 改了一半。
 
-> **当前版本：v2.8.1（2027-01-01）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文件只解释当前架构与取舍。
+> **当前版本：v2.8.2（2027-01-01）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文件只解释当前架构与取舍。
 
 ---
 
@@ -211,7 +211,7 @@ const FlowerField = defineAsyncComponent(() =>
 >
 > **v2.2 PBR 升级**（2026-07-20）：4 个视觉组件全部升级到 PBR 渲染管线（`ACESFilmicToneMapping` + `SRGBColorSpace` + `PCFSoftShadowMap` + `RoomEnvironment` PMREM + `UnrealBloomPass`）；新增 [utils/three-helpers.js](../frontend/src/utils/three-helpers.js) 集中 9 个共享 PBR 工具函数；新增 [SceneHint.vue](../frontend/src/components/SceneHint.vue) 交互指引横幅 + [SceneControls.vue](../frontend/src/components/SceneControls.vue) 视图控制工具栏，解决「用户不知道如何与 3D 元素交互」问题；所有 3D 场景统一 `OrbitControls`（拖拽旋转 + 滚轮缩放）+ `raycaster` 点击拾取。决策理由详见 [HANDOFF §5.11](HANDOFF.md)。
 
-**v2.2 视觉文件群**（共 9 个，含 v2.3.3 加的 EmojiIcon.vue）：
+**v2.2 视觉文件群**（共 9 个；其中 EmojiIcon.vue 已于 v2.8.2 删除，现为 8 个视觉组件 + 线稿图标 `icons/JyIcon.vue`）：
 
 | 文件 | 角色 | 嵌入位置 | 降级路径 |
 |---|---|---|---|
@@ -223,7 +223,7 @@ const FlowerField = defineAsyncComponent(() =>
 | [frontend/src/components/AudioVisualizer.vue](../frontend/src/components/AudioVisualizer.vue) | 音波可视化 v2 | [MusicDetailView.vue](../frontend/src/views/music/MusicDetailView.vue) 详情头之后 | 无 Web Audio / reduced-motion → CSS 5 色横条静态动画 |
 | [frontend/src/components/SceneHint.vue](../frontend/src/components/SceneHint.vue) | **3D 场景交互指引（v2.2 加）** | 被 HeroScene / FlowerField 引用 | `pointer-events: none` 不阻挡 3D 交互；3 秒后自动淡出 |
 | [frontend/src/components/SceneControls.vue](../frontend/src/components/SceneControls.vue) | **3D 场景视图控制（v2.2 加）** | 被 HeroScene / FlowerField 引用 | emit 事件由父组件处理；玻璃拟态样式 + 8px 圆角 |
-| [frontend/src/components/EmojiIcon.vue](../frontend/src/components/EmojiIcon.vue) | **跨浏览器 emoji 组件（v2.3.3 加）** | 被 AppLayout.vue / ProfileView.vue 引用（品牌 / 导航 / 通知 / 资源 / 统计 / 快捷入口 / 花朵阶段） | **Iconify** + `@iconify-json/twemoji` 离线 **SVG emoji**，确保 **跨浏览器一致**（解决 Safari Apple Color Emoji vs 系统 emoji 字体差异）；无降级（SVG 本身就是跨浏览器方案） |
+| `EmojiIcon.vue`（v2.3.3 加，**v2.8.2 已删除**） | 原跨浏览器 emoji 组件 | 曾用于 AppLayout / ProfileView | 功能位已全部改用 [icons/JyIcon.vue](../frontend/src/components/icons/JyIcon.vue) 线稿图标（30 枚 24×24，stroke currentColor）；组件、twemoji 数据与 `@iconify` 依赖均已移除，内容语义 emoji 走系统字体 |
 
 > **首页 Hero（v2.6.3）**：HeroScene 作为整块 hero 的绝对定位背景（HomeView 用 `:deep(.hero-scene)` 覆盖组件自身的 `position:relative`）；文案层 `.hero__content` 设 `pointer-events:none`，仅品牌/理念卡接收指针，空白区可拖拽/点击 3D；移动端隐藏 SceneControls/SceneHint 与滚动提示，避免压住理念卡。详见 [HANDOFF §6.27](HANDOFF.md)。
 
@@ -247,7 +247,7 @@ const FlowerField = defineAsyncComponent(() =>
 | 配色一致性 | 4 个组件全部用治愈系 5 色（藕粉 `#E8B8C5` / 淡黄 `#E8D5A8` / 青绿 `#A8C5A0` / 雾蓝 `#A8B8C5` / 纯白 `#FAF6F2`）+ 米白 `#F9F6F0` 背景 | 与 [tailwind.config.js](../frontend/tailwind.config.js) token 一致；AudioVisualizer 4 模式频响颜色低频暖色 → 高频冷色 |
 | Web Audio 一次性约束 | `audioCtx.createMediaElementSource(audioEl)` 对同一 `<audio>` 元素只能调一次 | AudioVisualizer `if (!sourceNode)` 守卫 + MusicDetailView `visualizerConnected` ref 标记首次 `playIndex` 时连接（详见 [HANDOFF §6.23.1](HANDOFF.md)） |
 | **Safari 兼容（v2.3.3）** | ① **`hasWebGL` 重写**（区分 WebGL1/2 + 检测扩展 + max texture size）+ `getWebGLCaps()` / `isSafari()` / `isIOS()`；② `webglcontextlost` / `webglcontextrestored` 事件监听处理 **WebGL 上下文丢失**（iOS Safari 切后台→前台触发）；③ **iOS 降级**：**Bloom 降级**（iOS 关闭 UnrealBloomPass）+ **PMREM 降级**（PMREM 256→128、阴影 2048→1024、dpr 2→1.5；老 iOS 缺 `EXT_color_buffer_half_float` 扩展时关闭 PMREM + Bloom） | 解决 Safari / iOS 用户反馈的 3D 不渲染（hasWebGL 误判 + 上下文丢失无恢复 + Bloom/PMREM 内存超限）问题（详见 [HANDOFF §6.24](HANDOFF.md)） |
-| **跨浏览器 emoji 一致性（v2.3.3）** | [EmojiIcon.vue](../frontend/src/components/EmojiIcon.vue) 组件用 **Iconify** + `@iconify-json/twemoji` 离线 **SVG emoji** | 解决 Safari Apple Color Emoji vs 系统 emoji 字体风格差异，确保 **跨浏览器一致**；已替换 AppLayout.vue + ProfileView.vue 所有 emoji |
+| **跨浏览器 emoji 一致性（v2.3.3；v2.8.2 已删除）** | 原 `EmojiIcon.vue` 组件用 **Iconify** + `@iconify-json/twemoji` 离线 **SVG emoji** | 解决 Safari Apple Color Emoji vs 系统 emoji 字体风格差异，确保 **跨浏览器一致**；v2.8.2 起所有功能位改用线稿 `JyIcon`（单色、无字体差异），EmojiIcon 组件与 twemoji / `@iconify/vue` 依赖已删除，仅内容语义 emoji 保留系统字体 |
 
 **为什么 v2.2 引入 PBR + Bloom 后处理**（推翻 v2.1 决策）：
 - v2.1 决策「不用全屏 shader / 后处理」基于「治愈系要柔和不刺眼」，但实际效果过于平淡，被用户评价为「粗糙过时，类似 80/90 年代红白机」
@@ -266,7 +266,7 @@ const FlowerField = defineAsyncComponent(() =>
 | 旧浏览器（无 WebGL，v2.3.3 hasWebGL 重写后准确检测） | CSS + Canvas2D 光点 | SVG 静态插画 | CSS 渐变背景 + 提示文案 | CSS 5 色横条 |
 | `import('three')` 失败 | CSS + Canvas2D 光点 | SVG 静态插画 | CSS 渐变背景 + 提示文案 | 不受影响（不用 Three.js） |
 
-详见 [frontend/src/components/AmbientBackground.vue](../frontend/src/components/AmbientBackground.vue) + [HeroScene.vue](../frontend/src/components/HeroScene.vue) + [AudioVisualizer.vue](../frontend/src/components/AudioVisualizer.vue) + [FlowerField.vue](../frontend/src/components/FlowerField.vue) + [SceneHint.vue](../frontend/src/components/SceneHint.vue) + [SceneControls.vue](../frontend/src/components/SceneControls.vue) + [EmojiIcon.vue](../frontend/src/components/EmojiIcon.vue) + [utils/visual.js](../frontend/src/utils/visual.js) + [utils/three-helpers.js](../frontend/src/utils/three-helpers.js)，决策理由详见 [HANDOFF §5.10](HANDOFF.md) + [HANDOFF §5.11](HANDOFF.md)，4 大坑详见 [HANDOFF §6.23](HANDOFF.md)，Safari 兼容 3 大坑详见 [HANDOFF §6.24](HANDOFF.md)。
+详见 [frontend/src/components/AmbientBackground.vue](../frontend/src/components/AmbientBackground.vue) + [HeroScene.vue](../frontend/src/components/HeroScene.vue) + [AudioVisualizer.vue](../frontend/src/components/AudioVisualizer.vue) + [FlowerField.vue](../frontend/src/components/FlowerField.vue) + [SceneHint.vue](../frontend/src/components/SceneHint.vue) + [SceneControls.vue](../frontend/src/components/SceneControls.vue) + [icons/JyIcon.vue](../frontend/src/components/icons/JyIcon.vue) + [utils/visual.js](../frontend/src/utils/visual.js) + [utils/three-helpers.js](../frontend/src/utils/three-helpers.js)，决策理由详见 [HANDOFF §5.10](HANDOFF.md) + [HANDOFF §5.11](HANDOFF.md)，4 大坑详见 [HANDOFF §6.23](HANDOFF.md)，Safari 兼容 3 大坑详见 [HANDOFF §6.24](HANDOFF.md)。
 
 ---
 
@@ -690,7 +690,16 @@ moodCounts computed（从 checkins 统计本月各心情出现次数）
 - **数据来源**：指南文案与详情由 [frontend/src/data/islandGuide.js](../frontend/src/data/islandGuide.js) 单一来源提供，首页与个人页共用；首页快捷链接表 `guideShortcuts` 留在 HomeView。个人页恢复「静屿使用指南」，并移除其下的花朵/重复入口板块。
 - **日记分家**：`GET /api/diary/mine` 新增 `kind`（`note` 强制普通私密）；`GET /api/diary/capsule` 新增 `timed_only`（默认保持旧行为，`true` 只返回定时封存的时光胶囊）。前端日记本列表带 `kind=note`，胶囊页带 `timed_only=true`；写作页发布选项为「保存到日记本 / 放入漂流瓶 / 埋进时光胶囊（内部值 `future`）」，旧 `capsule` 模式草稿按私密处理，历史数据不迁移。`diaries.kind` 仍为 note/bottle/capsule 三值。
 - **昵称校验**：新增 [app/utils/nickname.py](../app/utils/nickname.py) 与 [frontend/src/utils/nickname.js](../frontend/src/utils/nickname.js)，注册与个人资料改昵称共用同一套 emoji 判定；注册页与个人页编辑框均有「昵称不能使用 emoji」提示。
-- **树种扩充**：`DEFAULT_SHOP_ITEMS` 花种由 11 增至 14（新增枫树 14 叶、柳树 16 叶、桂树 22 叶），商店共 31 件；`seed_shop_items()` 启动时按 name 幂等补种，老库自动出现新树种；花坊规则保留在页面上方。
+- **树种扩充**：`DEFAULT_SHOP_ITEMS` 花种由 11 增至 14（新增枫树 14 叶、柳树 16 叶、桂树 22 叶），商店共 31 件；`seed_shop_items()` 启动时按 name 幂等补种，老库自动出现新树种；花坊规则保留在页面上方（位于能量卡/资源条之后、商品列表之前）。
+
+### 1.1.15 UI 对齐设计契约与图标栈收口（v2.8.2）
+
+- **唯一播放器**：[MusicDetailView.vue](../frontend/src/views/music/MusicDetailView.vue) 与 [MusicWesternView.vue](../frontend/src/views/music/MusicWesternView.vue) 删除各自的内联 `<footer class="player">` 及配套状态/CSS（原第二套进度条、音量、上一首/下一首按钮），只保留 [GlobalPlayer.vue](../frontend/src/components/GlobalPlayer.vue)；曲目行改为 `role="button" tabindex="0"` + Enter/Space + `aria-label`，`playable === false` 占位曲目标 `aria-disabled="true"`（点击仍提示「音频准备中」）。
+- **首页/个人页/导航**：首页指南数据源改 `PROFILE_GUIDE_SECTIONS`（7 项含「我的」）；`.reveal-title` 不再设 `opacity:0`；个人页 6 张统计卡统一 `button.stat-card`、快捷入口按全站顺序、指南图标与首页一致；手机「更多」抽屉 `tabbarMore` 顺序 身心调理 → 落叶花坊 → 屿上花田 → 我的，手机顶栏紧凑播放按钮改 `JyIcon`。
+- **功能位图标**：通知类型、调理结果卡/播放按钮、胶囊页头按钮、花坊资源条/筛选/成本位全部改用 `icons/JyIcon.vue`（`flower/capsule/notification/listen/sun/shop/play/pause/write/trash/water/leaf`）。
+- **图标栈清理**：删除 `EmojiIcon.vue`、`assets/twemoji-icons.js`、`scripts/extract_twemoji.mjs` 与 `@iconify-json/twemoji`、`@iconify/vue` 依赖（锁文件 resolved 232 条全部 registry.npmjs.org）；`@vueuse/motion` 保留（`main.js` 仍 `app.use(MotionPlugin)`，模板未用 `v-motion`）。
+- **输入框统一**：删除 [ForgotPasswordView.vue](../frontend/src/views/auth/ForgotPasswordView.vue) 覆盖全局 `.form-input` 的 scoped 样式，全站仅 `main.css` 定义（8px 圆角、min-height 46px）。
+- **回归约束**：`b_ui_smoke.py` 断言 7 个功能板块/指南顺序与抽屉四项；`a_ui_smoke.py` 对 `aria-disabled` 行用 `force=True` 点击；`ui_upgrade_pages.py` 改为在浏览器上下文内注册账号（保证 `/diary` 等鉴权页处于登录态）。
 
 ---
 
@@ -1108,7 +1117,7 @@ FastAPI 用 `response_model=*Out` 序列化时，**只保留 schema 显式声明
 > 4 大集成铁律（缺任何一个都会在长时间使用或多视图切换后出问题）：① `createMediaElementSource` 一次性 — AudioVisualizer `if (!sourceNode)` 守卫；② Three.js 对象用 `shallowRef` 而非 `ref`；③ rAF 必须走 `smartRAF` 而非 `requestAnimationFrame`；④ `onBeforeUnmount` 必须完整释放 geometry / material / renderer / 监听 / ResizeObserver。详见 [HANDOFF §6.23](HANDOFF.md)。
 
 > 🔒 **2026-07-30 v2.3.3 Safari 兼容 Iron Rule 扩展**：
-> 改视觉组件的 **Safari 兼容**逻辑（[utils/visual.js](../frontend/src/utils/visual.js) `hasWebGL` 重写 / `getWebGLCaps` / `isSafari` / `isIOS` / [utils/three-helpers.js](../frontend/src/utils/three-helpers.js) `webglcontextlost` / `webglcontextrestored` / [HeroScene.vue](../frontend/src/components/HeroScene.vue) iOS 降级 Bloom 降级 + PMREM 降级 / [EmojiIcon.vue](../frontend/src/components/EmojiIcon.vue) Iconify + twemoji SVG emoji 跨浏览器一致）= **同一 commit 同步更新 6 份文档**，关键词 `Safari 兼容` / `WebGL 上下文丢失` / `webglcontextlost` / `iOS 降级` / `EmojiIcon` / `Iconify` / `twemoji` / `SVG emoji` / `跨浏览器一致` / `hasWebGL 重写` / `getWebGLCaps` / `isSafari` / `isIOS` / `Bloom 降级` / `PMREM 降级` / `v2.3.3` 在 6 份文档中都要出现。
+> 改视觉组件的 **Safari 兼容**逻辑（[utils/visual.js](../frontend/src/utils/visual.js) `hasWebGL` 重写 / `getWebGLCaps` / `isSafari` / `isIOS` / [utils/three-helpers.js](../frontend/src/utils/three-helpers.js) `webglcontextlost` / `webglcontextrestored` / [HeroScene.vue](../frontend/src/components/HeroScene.vue) iOS 降级 Bloom 降级 + PMREM 降级 / [icons/JyIcon.vue](../frontend/src/components/icons/JyIcon.vue) 线稿图标（v2.2 起视觉组件不再含 EmojiIcon，v2.8.2 删除）= **同一 commit 同步更新 6 份文档**，关键词 `Safari 兼容` / `WebGL 上下文丢失` / `webglcontextlost` / `iOS 降级` / `JyIcon` / `线稿图标` / `hasWebGL 重写` / `getWebGLCaps` / `isSafari` / `isIOS` / `Bloom 降级` / `PMREM 降级`（v2.3.3 历史关键词 `EmojiIcon` / `Iconify` / `twemoji` / `SVG emoji` / `跨浏览器一致` 已于 v2.8.2 随组件删除归档到 CHANGELOG）在 6 份文档中都要出现。
 > Safari 兼容 3 大坑（缺任何一个都会在 Safari / iOS 上出问题）：① `webglcontextlost` / `webglcontextrestored` 上下文恢复 — iOS Safari 切后台→前台触发；② `hasWebGL` 须区分 WebGL1+2 + 检测扩展 — 老 Safari 只有 WebGL1 不能误判；③ emoji 须用 SVG 统一而非系统字体 — Apple Color Emoji vs 系统 emoji 风格差异。详见 [HANDOFF §6.24](HANDOFF.md)。
 
 ### 7.8 AI 隐私边界

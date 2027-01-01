@@ -54,8 +54,12 @@ try:
         # M01 western placeholders disabled
         pg.goto(BASE+'/music/western',wait_until='networkidle'); pg.wait_for_timeout(500)
         assert pg.get_by_text('音频准备中').count() >= 6
+        first_track = pg.locator('.track-item').first
+        assert first_track.get_attribute('aria-disabled') == 'true'
+        assert first_track.get_attribute('role') == 'button' and first_track.get_attribute('tabindex') == '0'
         before=pg.locator('.track-item.is-active').count()
-        pg.locator('.track-item').first.click(); pg.wait_for_timeout(300)
+        # 占位曲目标了 aria-disabled，Playwright 的常规 click 会拒绝命中；用 force 绕过可操作性检查，只验证业务上不会激活。
+        first_track.click(force=True); pg.wait_for_timeout(300)
         assert pg.locator('.track-item.is-active').count()==before==0
         # J06 401 draft restore same account: input capsule then emit expired by clearing cookie and submit
         pg.goto(BASE+'/diary/write?mode=capsule',wait_until='networkidle')

@@ -3,7 +3,7 @@
 > 写给接手这个项目的下一个 AI（Cursor / Copilot / Devin / 任何 Agent）。
 > 本文 = 项目元信息 + 关键决策 + 踩坑清单；完整文档地图见 [README.md](README.md)。
 
-> **当前版本：v2.8.1（2027-01-01）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
+> **当前版本：v2.8.2（2027-01-01）**。全部版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留交接所需的当前信息。
 
 ---
 
@@ -13,7 +13,7 @@
 **类型**：治愈系身心疗愈 Web 应用
 **性质**：非商业 / 纯治愈 / 隐私边界清晰 / 轻运营
 **代码体量**：约 3 000 行 Python（FastAPI 纯 API 后端 + SPA fallback）+ Vue 3 SPA 工程化前端（`frontend/`，约 3 000 行 `.vue`/`.js`）
-**当前阶段**：v2.8.0（2026-12-31）——A 阶段已独立验收、推送；B01–B06 已落地；v2.7.2 修复首页/播放器回归；v2.7.3 完成「雾海编辑风」视觉刷新；v2.7.4 新增 Windows `deploy.ps1`；v2.7.5 修复 npm 12 锁文件官方 registry；v2.7.6 启用 Ubuntu 自动更新/每日备份 timer；v2.7.7 曾自定义独立后端服务，v2.7.8 按用户《服务器 AI 全权托管指南》纠正为 `start.py` 管理，自动更新按指南执行；v2.7.9 将自动更新轮询周期由 5 分钟改为 8 小时；v2.7.10 自动更新部署顺序改为「更新代码 → `start.py stop` → 重新编译（pip / npm ci 按需，`npm run build` 每次）→ `start.py start`」；v2.8.0 按 `UI_DESIGN_PLAN.md` 与 `UI_UPGRADE_PLAN.md` 实施「潮汐手账」UI 升级（T1–T9、U1–U14 可执行部分），逐项状态与待审批项见 `docs/UI_IMPLEMENTATION_STATUS.md`。业务功能/路由未改；实体设备未测矩阵仍见 B 阶段报告。v2.8.1 收尾首页信息架构：Hero 改为 `IslandFlipbook` 对开页（左介绍/右 3D 浮岛，互不遮挡）→ 登录/注册 → 岛上指南 → 七张功能板块卡（与导航/指南同序、JyIcon 图标）；个人页恢复使用指南并移除其下板块；日记本与时光胶囊分列表（`/diary/mine?kind=note`、`/diary/capsule?timed_only=true`）；花坊新增枫树/柳树/桂树（31 件）；昵称统一禁 emoji；琴音页标题改「琴音疗愈」。详见 CHANGELOG。
+**当前阶段**：v2.8.0（2026-12-31）——A 阶段已独立验收、推送；B01–B06 已落地；v2.7.2 修复首页/播放器回归；v2.7.3 完成「雾海编辑风」视觉刷新；v2.7.4 新增 Windows `deploy.ps1`；v2.7.5 修复 npm 12 锁文件官方 registry；v2.7.6 启用 Ubuntu 自动更新/每日备份 timer；v2.7.7 曾自定义独立后端服务，v2.7.8 按用户《服务器 AI 全权托管指南》纠正为 `start.py` 管理，自动更新按指南执行；v2.7.9 将自动更新轮询周期由 5 分钟改为 8 小时；v2.7.10 自动更新部署顺序改为「更新代码 → `start.py stop` → 重新编译（pip / npm ci 按需，`npm run build` 每次）→ `start.py start`」；v2.8.0 按 `UI_DESIGN_PLAN.md` 与 `UI_UPGRADE_PLAN.md` 实施「潮汐手账」UI 升级（T1–T9、U1–U14 可执行部分），逐项状态与待审批项见 `docs/UI_IMPLEMENTATION_STATUS.md`。业务功能/路由未改；实体设备未测矩阵仍见 B 阶段报告。v2.8.1 收尾首页信息架构：Hero 改为 `IslandFlipbook` 对开页（左介绍/右 3D 浮岛，互不遮挡）→ 登录/注册 → 岛上指南 → 七张功能板块卡（与导航/指南同序、JyIcon 图标）；个人页恢复使用指南并移除其下板块；日记本与时光胶囊分列表（`/diary/mine?kind=note`、`/diary/capsule?timed_only=true`）；花坊新增枫树/柳树/桂树（31 件）；昵称统一禁 emoji；琴音页标题改「琴音疗愈」。v2.8.2 按 DESIGN.md 对齐 UI 契约并清理无用文件：首页指南补回「我的」共 7 项且无重复快捷键、`.reveal-title` 去掉 `opacity:0`、个人页统计卡改 `button.stat-card`/快捷入口同序/指南图标 `养→sun`、手机抽屉顺序与全站一致、曲目详情与西洋页删除重复内联播放器统一 `GlobalPlayer`、通知/调理/胶囊/花坊功能位改 `JyIcon`、找回密码统一 `.form-input`；删除 EmojiIcon/twemoji/@iconify 依赖（`@vueuse/motion` 保留），清理 `artifacts/` 旧产物。详见 CHANGELOG。
 
 ---
 
@@ -95,7 +95,7 @@ npm run dev         # Vite dev server :5000
 | 前端样式 | **Tailwind CSS 3.4** | 治愈系色彩 token + 动画（breathe/float/fade-up） |
 | 前端动效 | **GSAP 3.12 + @vueuse/motion 2.2** | 入场 stagger + 呼吸动效，`prefers-reduced-motion` 降级 |
 | 前端 3D | **Three.js 0.168** | 4 个治愈系 3D / Canvas 组件群（v2.2 PBR 升级版，v2.3.3 Safari 兼容增强）：① [FlowerField.vue](../frontend/src/components/FlowerField.vue) 3D 花田 v2（自定义 `BufferGeometry` 立体花瓣 + `MeshPhysicalMaterial` + `UnrealBloomPass` + `OrbitControls` + `raycaster` 点击花语）；② [AmbientBackground.vue](../frontend/src/components/AmbientBackground.vue) 全局氛围背景 v2（Canvas2D 柔光 sprite + 鼠标排斥 + Three.js 双层粒子 + 滚动视差 + 轻量 Bloom）；③ [HeroScene.vue](../frontend/src/components/HeroScene.vue) 首页浮岛雾海 v2（`LatheGeometry` 浮岛 + 递归樱花树 + PBR 水面 shader + `UnrealBloomPass` + `OrbitControls` + `raycaster` 飞入；v2.3.3 **iOS 降级**：**Bloom 降级** + **PMREM 降级** + `webglcontextlost` 上下文恢复）；④ [AudioVisualizer.vue](../frontend/src/components/AudioVisualizer.vue) 音波可视化 v2（4 模式 wave/mirror/radial/particles + 节拍检测 + 频响颜色 + 点击切换）。配套 [utils/visual.js](../frontend/src/utils/visual.js) 能力检测（v2.3.3 **hasWebGL 重写** + `getWebGLCaps` / `isSafari` / `isIOS`）+ [utils/three-helpers.js](../frontend/src/utils/three-helpers.js) PBR 工具集（v2.2 加，9 个共享函数；v2.3.3 加 `webglcontextlost` / `webglcontextrestored` 事件监听处理 **WebGL 上下文丢失**）+ [SceneHint.vue](../frontend/src/components/SceneHint.vue) 交互指引横幅 + [SceneControls.vue](../frontend/src/components/SceneControls.vue) 视图控制工具栏。全部支持 SVG / CSS 静态降级 + `prefers-reduced-motion` + `OrbitControls` 拖拽旋转 / 滚轮缩放 + `raycaster` 点击拾取 |
-| 前端 emoji | **Iconify + @iconify-json/twemoji**（v2.3.3 加） | [EmojiIcon.vue](../frontend/src/components/EmojiIcon.vue) 离线 **SVG emoji** 组件，解决 Safari Apple Color Emoji 与系统 emoji 字体风格差异，确保 **跨浏览器一致**；已替换 AppLayout.vue + ProfileView.vue 所有 emoji |
+| 前端图标 | **JyIcon 线稿图标（内置 `paths.js`）** | v2.8.2 起全站功能位统一用 [JyIcon.vue](../frontend/src/components/icons/JyIcon.vue)（30 枚 24×24、stroke currentColor、1.5px）；原 EmojiIcon + Iconify + twemoji 组件与依赖已于 v2.8.2 删除；内容语义 emoji（心情/头像/花朵阶段/写作页发布选项标签）保留 |
 | 前端 HTTP | **axios 1.7** | `baseURL=/api`，`withCredentials=true`，401 自动跳登录 |
 | 密码哈希 | **bcrypt 4.x**（直接用，不用 passlib） | passlib 与 4.x 不兼容 |
 | 日记存储 | **明文 `diaries.content`**（v2.3 起） | **不是**端到端加密；`content_encrypted` 仅为老库兼容字段，新数据不再写入。后台 API 只返回统计、不返回正文，但数据库层面无加密保护 |
@@ -207,7 +207,8 @@ webwrold/
 │       │   ├── AudioVisualizer.vue  ← 4 模式音波可视化 + 节拍检测（挂在 MusicDetailView）
 │       │   ├── SceneHint.vue        ← 3D 交互指引横幅
 │       │   ├── SceneControls.vue    ← 3D 视图控制工具栏
-│       │   ├── EmojiIcon.vue        ← 离线 twemoji SVG emoji（跨浏览器一致）
+│       │   ├── JyIcon.vue / paths.js ← 线稿图标组件 + 30 枚图标路径（v2.8.2 起唯一图标入口）
+│       │   ├── GlobalPlayer.vue / SealStamp.vue / EmptyState.vue / PageHeader.vue / IslandFlipbook.vue
 │       │   └── RecoveryCodeModal.vue ← 注册/首次登录时一次性显示恢复码
 │       ├── utils/
 │       │   ├── visual.js      ← 视觉能力检测 + smartRAF
@@ -232,7 +233,7 @@ webwrold/
 
 ## 4. 实现阶段（摘要）
 
-> 逐版本细节（v2.2.2 → v2.8.1）
+> 逐版本细节（v2.2.2 → v2.8.2）
 
 | 阶段 | 主要内容 | 代码落点 |
 |---|---|---|
@@ -920,7 +921,7 @@ onBeforeUnmount(() => {
 
 **根因**：跨平台 emoji 字体差异——浏览器各自调用系统 emoji 字体渲染，不同平台风格差异大（Apple Color Emoji vs Noto Color Emoji vs Segoe UI Emoji），无法通过 CSS 统一。
 
-**修复**（v2.3.3）：新建 [EmojiIcon.vue](../frontend/src/components/EmojiIcon.vue) 组件，使用 **Iconify** + `@iconify-json/twemoji` 离线 **SVG emoji**（twemoji 风格统一扁平彩色），确保 **跨浏览器一致**。已替换 [AppLayout.vue](../frontend/src/components/AppLayout.vue)（品牌 / 导航 / 通知 / 资源）+ [ProfileView.vue](../frontend/src/views/profile/ProfileView.vue)（头像 / 通知 / 资源 / 统计 / 快捷入口 / 花朵阶段）所有 emoji。
+**修复**（v2.3.3）：新建 `frontend/src/components/EmojiIcon.vue（v2.8.2 已删除）` 组件，使用 **Iconify** + `@iconify-json/twemoji` 离线 **SVG emoji**（twemoji 风格统一扁平彩色），确保 **跨浏览器一致**。已替换 [AppLayout.vue](../frontend/src/components/AppLayout.vue)（品牌 / 导航 / 通知 / 资源）+ [ProfileView.vue](../frontend/src/views/profile/ProfileView.vue)（头像 / 通知 / 资源 / 统计 / 快捷入口 / 花朵阶段）所有 emoji。
 
 **铁律**：Safari / iOS 兼容 3 大坑（`webglcontextlost` 上下文恢复 / `hasWebGL` 须区分 WebGL1+2 + 检测扩展 / emoji 须用 SVG 统一而非系统字体）**必须同时满足**。新建 3D 组件时直接复制 [HeroScene.vue](../frontend/src/components/HeroScene.vue) 的 `webglcontextlost` / `webglcontextrestored` 监听 + iOS 降级逻辑作为模板。
 
@@ -1402,5 +1403,5 @@ git commit -m "chore(deps): bump bcrypt to 4.2"
 
 ---
 
-> 最后更新：2027-01-01（v2.8.1：首页信息架构收尾、日记本/时光胶囊分家、新增树种与昵称禁 emoji）。
-> 代码版本：v2.8.1（2027-01-01）。
+> 最后更新：2027-01-01（v2.8.2：UI 对齐 DESIGN.md 契约、删除 EmojiIcon/twemoji/@iconify 依赖与旧产物、文档纠偏、跟进生产服务器）。
+> 代码版本：v2.8.2（2027-01-01）。

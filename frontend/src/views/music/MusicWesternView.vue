@@ -24,9 +24,7 @@ const visualizerRef = ref(null)
 const currentMusic = computed(() => player.current)
 const isPlaying = computed(() => player.playing)
 const progress = computed(() => player.progress)
-const currentTime = computed(() => player.currentTime)
 const duration = computed(() => player.duration)
-const volume = computed(() => player.volume)
 const currentIndex = computed(() => player.current ? musics.value.findIndex(m => m.id === player.current.id) : -1)
 const toastVisible = ref(false)
 const toastText = ref('')
@@ -60,11 +58,6 @@ const playIndex = (idx) => {
   ensureVisualizer()
   player.playQueue(musics.value, idx).then((ok) => { if (!ok && player.errorMessage) showToast(player.errorMessage) })
 }
-const togglePlay = () => { const p = player.toggle(); if (p?.then) p.then((ok) => { if (ok === false && player.errorMessage) showToast(player.errorMessage) }) }
-const playPrev = () => { if (!player.prev()) showToast('目前没有可播放的曲目') }
-const playNext = () => { if (!player.next()) showToast('目前没有可播放的曲目') }
-const seek = (e) => { const rect = e.currentTarget.getBoundingClientRect(); player.seekRatio((e.clientX - rect.left) / rect.width) }
-const onVolumeChange = (e) => player.setVolume(parseFloat(e.target.value))
 const getGlobalIndex = (groupIdx, itemIdx) => { let count = 0; const groups = groupedMusics.value; for (let i = 0; i < groupIdx; i++) count += groups[i].items.length; return count + itemIdx }
 const goBack = () => { if (window.history.length > 1) router.back(); else router.push('/music') }
 onMounted(() => {
@@ -128,7 +121,13 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
             :key="m.id"
             class="track-item"
             :class="{ 'is-active': getGlobalIndex(gi, ii) === currentIndex, 'is-disabled': m.playable === false }"
+            role="button"
+            tabindex="0"
+            :aria-label="`播放 ${m.title}`"
+            :aria-disabled="m.playable === false ? 'true' : undefined"
             @click="playIndex(getGlobalIndex(gi, ii))"
+            @keydown.enter.prevent="playIndex(getGlobalIndex(gi, ii))"
+            @keydown.space.prevent="playIndex(getGlobalIndex(gi, ii))"
           >
             <div class="track-item__index">
               <span v-if="getGlobalIndex(gi, ii) === currentIndex && isPlaying">♪</span>
@@ -146,39 +145,6 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
       </div>
     </section>
 
-    <!-- 底部播放器 -->
-    <footer v-if="currentMusic" class="player">
-      <div class="player__inner">
-        <div class="player__info">
-          <div class="player__title">{{ currentMusic.title }}</div>
-          <div class="player__sub">
-            {{ YIN_INFO[currentMusic.yin_type]?.name || '' }}音 · {{ formatTime(currentTime) }} / {{ formatTime(duration) }}
-          </div>
-        </div>
-        <div class="player__controls">
-          <button class="ctrl-btn" @click="playPrev" aria-label="上一首">⏮</button>
-          <button class="ctrl-btn ctrl-btn--play" @click="togglePlay" aria-label="播放/暂停">
-            {{ isPlaying ? '⏸' : '▶' }}
-          </button>
-          <button class="ctrl-btn" @click="playNext" aria-label="下一首">⏭</button>
-        </div>
-        <div class="player__progress" @click="seek">
-          <div class="player__progress-bar" :style="{ width: (progress * 100) + '%' }"></div>
-        </div>
-        <div class="player__volume">
-          <span class="player__volume-icon">🔈</span>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
-            :value="volume"
-            @input="onVolumeChange"
-            class="player__volume-slider"
-          />
-        </div>
-      </div>
-    </footer>
 <!-- toast -->
     <transition name="toast">
       <div v-if="toastVisible" class="toast">{{ toastText }}</div>
@@ -190,7 +156,7 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
 .western-view {
   min-height: 100vh;
   min-height: 100dvh;
-  padding-bottom: 140px;
+  padding-bottom: 56px;
 }
 
 /* 顶部 */
@@ -326,6 +292,7 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
   transition: background 0.2s, transform 0.2s;
   backdrop-filter: blur(6px);
 }
+.track-item:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .track-item:hover {
   background: rgba(255, 255, 255, 0.85);
   transform: translateX(2px);
@@ -375,110 +342,6 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
   color: rgba(90, 70, 50, 0.6);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
-}
-
-/* 底部播放器 */
-.player {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(16px);
-  border-top: 1px solid rgba(200, 180, 160, 0.2);
-  z-index: 50;
-  box-shadow: 0 -6px 24px rgba(150, 130, 110, 0.1);
-}
-.player__inner {
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 14px 24px;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-.player__info {
-  flex: 0 0 auto;
-  min-width: 160px;
-  max-width: 240px;
-}
-.player__title {
-  font-size: 14px;
-  color: var(--color-text-primary, #5a4a3a);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.player__sub {
-  font-size: 11px;
-  color: var(--color-text-secondary, #8a7a6a);
-  margin-top: 2px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.player__controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ctrl-btn {
-  background: rgba(255, 255, 255, 0.7);
-  border: 1px solid rgba(200, 180, 160, 0.3);
-  color: var(--color-text-primary, #5a4a3a);
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s, transform 0.2s;
-  font-family: inherit;
-}
-.ctrl-btn:hover {
-  background: rgba(255, 255, 255, 1);
-  transform: scale(1.05);
-}
-.ctrl-btn--play {
-  background: linear-gradient(135deg, rgba(168, 197, 232, 0.7), rgba(255, 255, 255, 0.6));
-  color: rgba(90, 70, 50, 0.9);
-  width: 42px;
-  height: 42px;
-  border: none;
-  font-size: 16px;
-}
-.player__progress {
-  flex: 1;
-  height: 6px;
-  background: rgba(200, 180, 160, 0.2);
-  border-radius: 3px;
-  cursor: pointer;
-  position: relative;
-  min-width: 80px;
-}
-.player__progress-bar {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  background: linear-gradient(90deg, rgba(168, 197, 232, 0.8), rgba(232, 184, 168, 0.6));
-  border-radius: 3px;
-  transition: width 0.15s linear;
-}
-.player__volume {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.player__volume-icon {
-  font-size: 14px;
-}
-.player__volume-slider {
-  width: 70px;
-  accent-color: rgba(168, 197, 232, 0.9);
 }
 
 /* toast */
@@ -533,43 +396,9 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
     padding: 12px 14px;
     gap: 12px;
   }
-  /* 播放器上移避开 tabbar */
-  .player {
-    bottom: calc(72px + env(safe-area-inset-bottom));
-  }
-  .player__inner {
-    flex-wrap: wrap;
-    padding: 10px 14px;
-    gap: 10px;
-  }
-  .player__info {
-    flex: 1 1 100%;
-    max-width: none;
-    min-width: 0;
-  }
-  .player__controls {
-    order: 2;
-    margin: 0 auto;
-  }
-  .player__progress {
-    flex: 1 1 100%;
-    order: 3;
-  }
-  .player__volume {
-    display: none;
-  }
-  .western-view {
-    padding-bottom: calc(220px + env(safe-area-inset-bottom));
-  }
   .toast {
     bottom: calc(190px + env(safe-area-inset-bottom));
   }
 }
 
-/* 平板：播放器正常贴底 */
-@media (min-width: 769px) and (max-width: 1024px) {
-  .player {
-    bottom: 0;
-  }
-}
 </style>

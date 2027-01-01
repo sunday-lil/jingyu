@@ -9,8 +9,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@iconify-json/twemoji": "^1.2.5",
-    "@iconify/vue": "^5.0.1",
     "@vueuse/motion": "^2.2.6",
     "axios": "^1.7.7",
     "gsap": "^3.12.5",

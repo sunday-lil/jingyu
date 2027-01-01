@@ -12,6 +12,9 @@ import { NICKNAME_EMOJI_HINT, validateNickname } from '@/utils/nickname'
 const router = useRouter()
 const userStore = useUserStore()
 
+// 指南条目图标与首页功能板块保持同一套 JyIcon 映射（养=身心调理，田=屿上花田）
+const GUIDE_ICONS = { 养: 'sun', 琴: 'listen', 记: 'write', 心: 'mood', 坊: 'shop', 田: 'flower', 我: 'badge' }
+
 // 数据
 const profile = ref(null)
 const myItems = ref([])
@@ -254,7 +257,7 @@ onBeforeUnmount(() => {
       <button type="button" class="profile-hero__avatar" @click="openEditModal" title="点击修改头像和昵称" aria-label="修改头像和昵称">
         <img v-if="isAvatarImage" :src="currentAvatar" class="avatar-img" alt="头像" />
         <span v-else class="avatar-glyph">{{ currentAvatar }}</span>
-        <span class="profile-hero__avatar-edit">✎</span>
+        <span class="profile-hero__avatar-edit" aria-hidden="true"><JyIcon name="edit" :size="11" /></span>
       </button>
       <div class="profile-hero__body">
         <h1 class="profile-hero__name">{{ profile?.nickname || userStore.nickname || '岛主' }}</h1>
@@ -267,8 +270,8 @@ onBeforeUnmount(() => {
         </p>
       </div>
       <div class="profile-hero__actions">
-        <button class="btn btn--ghost profile-hero__btn" @click="openEditModal"><span aria-hidden="true">✎</span> 编辑</button>
-        <button class="btn btn--ghost profile-hero__btn" @click="goNotifications"><span class="function-glyph" aria-hidden="true">信</span> 通知</button>
+        <button class="btn btn--ghost profile-hero__btn" @click="openEditModal"><JyIcon name="edit" :size="15" /> 编辑</button>
+        <button class="btn btn--ghost profile-hero__btn" @click="goNotifications"><JyIcon name="notification" :size="15" /> 通知</button>
         <button class="btn btn--ghost profile-hero__btn profile-hero__btn--logout" @click="handleLogout">离开</button>
       </div>
       <div class="profile-card-stats" aria-label="岛主资源">
@@ -333,18 +336,18 @@ onBeforeUnmount(() => {
                   <div class="stat-card__label">花朵</div>
                   <div class="stat-card__sub">盛开 {{ flowerStats.bloom }}</div>
                 </button>
-                <div class="stat-card card" @click="goNotifications">
+                <button type="button" class="stat-card card" @click="goNotifications">
                   <div class="stat-card__emoji"><JyIcon name="notification" :size="28" /></div>
                   <div class="stat-card__num">{{ profile.stats.received_encouragement_count }}</div>
                   <div class="stat-card__label">收到鼓励</div>
                   <div class="stat-card__sub">来自漂流瓶</div>
-                </div>
-                <div class="stat-card card" @click="goGarden">
+                </button>
+                <button type="button" class="stat-card card" @click="goGarden">
                   <div class="stat-card__emoji"><JyIcon name="badge" :size="28" /></div>
                   <div class="stat-card__num">{{ profile.stats.garden_item_count }}</div>
                   <div class="stat-card__label">岛上物件</div>
                   <div class="stat-card__sub">装扮/徽章</div>
-                </div>
+                </button>
         </div>
       </section>
 
@@ -352,13 +355,13 @@ onBeforeUnmount(() => {
       <section class="quick-section">
         <h2 class="section-title">前往各处</h2>
         <div class="quick-grid">
-          <button class="quick-card card" @click="goGarden">
-            <span class="quick-card__emoji"><JyIcon name="flower" :size="26" /></span>
-            <span class="quick-card__label">屿上花田</span>
+          <button class="quick-card card" @click="goTherapy">
+            <span class="quick-card__emoji"><JyIcon name="sun" :size="26" /></span>
+            <span class="quick-card__label">身心调理</span>
           </button>
-          <button class="quick-card card" @click="goShop">
-            <span class="quick-card__emoji"><JyIcon name="shop" :size="26" /></span>
-            <span class="quick-card__label">落叶花坊</span>
+          <button class="quick-card card" @click="goMusic">
+            <span class="quick-card__emoji"><JyIcon name="listen" :size="26" /></span>
+            <span class="quick-card__label">琴音疗心</span>
           </button>
           <button class="quick-card card" @click="goDiary">
             <span class="quick-card__emoji"><JyIcon name="write" :size="26" /></span>
@@ -368,13 +371,13 @@ onBeforeUnmount(() => {
             <span class="quick-card__emoji"><JyIcon name="mood" :size="26" /></span>
             <span class="quick-card__label">情绪日历</span>
           </button>
-          <button class="quick-card card" @click="goMusic">
-            <span class="quick-card__emoji"><JyIcon name="listen" :size="26" /></span>
-            <span class="quick-card__label">琴音疗心</span>
+          <button class="quick-card card" @click="goShop">
+            <span class="quick-card__emoji"><JyIcon name="shop" :size="26" /></span>
+            <span class="quick-card__label">落叶花坊</span>
           </button>
-          <button class="quick-card card" @click="goTherapy">
-            <span class="quick-card__emoji"><JyIcon name="sun" :size="26" /></span>
-            <span class="quick-card__label">身心调理</span>
+          <button class="quick-card card" @click="goGarden">
+            <span class="quick-card__emoji"><JyIcon name="flower" :size="26" /></span>
+            <span class="quick-card__label">屿上花田</span>
           </button>
         </div>
       </section>
@@ -384,7 +387,7 @@ onBeforeUnmount(() => {
         <div class="guide-list">
           <div v-for="(s, i) in PROFILE_GUIDE_SECTIONS" :key="s.title" class="guide-card card">
             <button type="button" class="guide-card__head" :aria-expanded="guideOpen === i" @click="guideOpen = guideOpen === i ? null : i">
-              <span class="guide-card__icon"><JyIcon :name="({琴:'listen',记:'write',心:'mood',养:'flower',坊:'shop',田:'flower',我:'badge'}[s.icon] || 'more')" :size="22" /></span>
+              <span class="guide-card__icon"><JyIcon :name="GUIDE_ICONS[s.icon] || 'more'" :size="22" /></span>
               <span class="guide-card__body"><span class="guide-card__title">{{ s.title }}</span><span class="guide-card__desc">{{ s.desc }}</span></span>
               <span class="guide-card__arrow" :class="{ 'guide-card__arrow--open': guideOpen === i }" aria-hidden="true">›</span>
             </button>

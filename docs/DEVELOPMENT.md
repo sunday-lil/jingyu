@@ -2,7 +2,7 @@
 
 > 改代码前**必读**。这里汇总了当前仍然有效的开发铁律 + 踩坑复现与修法；逐版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
-> **当前版本：v2.8.1（2027-01-01）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
+> **当前版本：v2.8.2（2027-01-01）**。逐版本变更见 [CHANGELOG.md](CHANGELOG.md)；本文只保留仍然有效的开发约定与踩坑。
 
 ---
 
@@ -220,7 +220,8 @@ frontend/
     ├── api/index.js          ← axios 实例（baseURL=/api，withCredentials，401 拦截，已解包 response.data）
     ├── data/islandGuide.js   ← 首页指南 / 模块奖励 / 个人主页指南共享文案
     ├── components/           ← AppLayout / FlowerField / AmbientBackground / HeroScene /
-    │                            AudioVisualizer / SceneHint / SceneControls / EmojiIcon
+    │                            AudioVisualizer / SceneHint / SceneControls
+    │                            icons/JyIcon + icons/paths（v2.8.2 起功能位图标统一入口；EmojiIcon 已删除）
     ├── utils/                ← visual.js（能力检测 + smartRAF）/ three-helpers.js（PBR 工具集）
     ├── assets/styles/main.css
     └── views/
@@ -343,7 +344,7 @@ build: {
 - **端口 5000 被占用**：`python start.py stop` 停掉旧进程；或检查是否同时跑了 Vite 和 FastAPI（应用模式 Vite 占 :5000，如果 FastAPI 没改成 :5001 就会撞）。Vite `strictPort: true` 会直接报错不自动跳端口。
 - **3D 花田不显示**：访问 `/garden` 看到「🌿 花田正在生长…」一直转 → 打开 DevTools Console 看是不是 `Failed to fetch dynamically imported module`（three-vendor chunk 没加载到，检查 `static/dist/assets/three-vendor-*.js` 是否存在 → 不存在重新 `npm run build`）
 - **Safari 主页 3D 不渲染**（v2.3.3 加）：iOS Safari 切后台→前台后 3D 黑屏 → 检查 `webglcontextlost` / `webglcontextrestored` 监听是否挂载（详见 [§1.9.8 Safari / iOS 兼容](#safari--ios-兼容v233-加) / [HANDOFF §6.24](HANDOFF.md)）；Safari 直接降级 SVG → 检查 `hasWebGL()` 是否误判（v2.3.3 **hasWebGL 重写** 已修复，区分 WebGL1/2）
-- **Safari emoji 与 Chrome 不一致**（v2.3.3 加）：检查是否用了裸 emoji 字符 → 改用 `<EmojiIcon name="..." />`（详见 [§1.9.9](#19-emoji-组件用法emojiiconvuev233-加2026-07-30)）
+- **功能位图标**（v2.8.2 起）：前台功能位一律 `<JyIcon name="..." />`（线稿图标，`components/icons/JyIcon.vue` + `paths.js`）；旧的 EmojiIcon / twemoji 组件与 `@iconify` 依赖已删除。裸 emoji 只允许出现在内容语义位置（心情表情、头像预设、花朵阶段、写作页发布选项文案）。详见 [§1.9.9](#19-emoji-组件用法emojiiconvuev233-加2026-07-30)
 - **proxy 没生效**：检查 [vite.config.js](../frontend/vite.config.js) 的 `server.proxy` 是否包含 `/api`、`/static`、`/admin`、`/docs`、`/openapi.json`（v2.0.1 起多了 `/docs` 和 `/openapi.json`，方便开发时直接在 :5000 访问 Swagger）
 
 ### 1.9.8 视觉组件开发指南（v2.1 加，2026-07-20；v2.2 PBR 升级，2026-07-20）
@@ -561,47 +562,32 @@ onBeforeUnmount(() => { /* 见铁律 ④ */ })
 
 详见 [ARCHITECTURE §1.1.6](ARCHITECTURE.md) Safari 兼容决策 + 降级验证矩阵 + [HANDOFF §6.24](HANDOFF.md) 3 大坑。
 
-### 1.9.9 emoji 组件用法（EmojiIcon.vue，v2.3.3 加，2026-07-30）
+### 1.9.9 图标与 emoji 用法（v2.8.2 起改用 JyIcon）
 
-> 🔒 **铁律**：**新增 emoji 必须用 `<EmojiIcon name="..." />` 而非裸 emoji 字符**。裸 emoji 在 Safari（Apple Color Emoji 彩色写实）与 Chrome（系统 emoji 扁平）风格不一致，破坏 **跨浏览器一致** 的视觉调性。
+> ⚠️ **v2.8.2 变更**：`EmojiIcon.vue`、`assets/twemoji-icons.js`、`scripts/extract_twemoji.mjs` 已删除，`@iconify-json/twemoji` 与 `@iconify/vue` 依赖已从 [frontend/package.json](../frontend/package.json) 移除（`@vueuse/motion` 保留，`main.js` 仍注册 `MotionPlugin`）。本节以下 v2.3.3 的 EmojiIcon 用法为历史记录；**新代码不要再 import EmojiIcon**。
 
-**是什么**：[EmojiIcon.vue](../frontend/src/components/EmojiIcon.vue) 是基于 **Iconify** + `@iconify-json/twemoji` 的离线 **SVG emoji** 组件。twemoji 风格统一扁平彩色，不依赖系统 emoji 字体，确保 Safari / Chrome / Firefox / Edge 渲染完全一致。
+**现行规则（v2.8.2）**：
 
-**为什么用 SVG emoji 而非系统 emoji**：Safari 用 Apple Color Emoji（彩色写实风格），Chrome 用系统 emoji（扁平风格），同一 emoji 在不同浏览器视觉差异明显（如 🌳 树 / 🏝️ 岛屿 / 🔔 铃铛）。**跨浏览器一致** 是治愈系视觉调性的硬要求，故用 Iconify 离线 SVG 统一。
+- **功能位图标**（导航、底栏、抽屉、播放器、首页功能卡/指南、个人页统计/资源/头部按钮、通知类型、调理结果卡与播放按钮、胶囊页头按钮、花坊资源条/筛选/成本位）统一用 `<JyIcon name="..." :size="..." />`：
+  ```vue
+  <script setup>
+  import JyIcon from '@/components/icons/JyIcon.vue'
+  </script>
+  <template>
+    <JyIcon name="sun" :size="22" />      <!-- 身心调理 -->
+    <JyIcon name="listen" :size="22" />   <!-- 琴音疗心 -->
+    <JyIcon name="write" :size="22" />    <!-- 日记海岸 -->
+    <JyIcon name="mood" :size="22" />     <!-- 情绪日历 -->
+    <JyIcon name="shop" :size="22" />     <!-- 落叶花坊 -->
+    <JyIcon name="flower" :size="22" />   <!-- 屿上花田 -->
+    <JyIcon name="badge" :size="22" />    <!-- 我的 -->
+  </template>
+  ```
+  图标清单位于 [frontend/src/components/icons/paths.js](../frontend/src/components/icons/paths.js)（30 枚，24×24 viewBox、`stroke="currentColor"`、1.5px、圆角端点）；颜色跟随文字色（`currentColor`），默认 `aria-hidden="true"`，仅图标控件需外层 `aria-label`。新增图标：往 `paths.js` 加路径并同步 DESIGN.md §9。
+- **内容语义 emoji**（心情表情、头像预设、花朵阶段、写作页发布选项文案如「🔒 保存到日记本」「🕰 埋进时光胶囊」、装饰插画）允许保留裸 emoji，不再追求跨浏览器像素一致；但不要用 emoji 代替功能位图标或按钮文案。
+- **可点击元素**：优先 `router-link` / `button`；若必须用 `li` / `div` 承载点击（如曲目行、通知项），需 `role="button" tabindex="0"` + Enter/Space，并补 `:focus-visible`；不可用项标 `aria-disabled="true"`（注意 Playwright 的 `.click()` 会因此拒绝点击，测试里用 `force=True` 或 `dispatch_event`）。
 
-**用法**：
-
-```vue
-<script setup>
-import EmojiIcon from '@/components/EmojiIcon.vue'
-</script>
-
-<template>
-  <!-- name = twemoji 图标名（kebab-case），见 @iconify-json/twemoji -->
-  <EmojiIcon name="desert-island" />        <!-- 🏝️ 岛屿 -->
-  <EmojiIcon name="bell" />                 <!-- 🔔 铃铛 -->
-  <EmojiIcon name="deciduous-tree" />       <!-- 🌳 树 -->
-  <EmojiIcon name="herb" />                 <!-- 🌿 草本 -->
-  <EmojiIcon name="champagne-bottle" />     <!-- 🍶 拾瓶 -->
-  <EmojiIcon name="sparkles" />             <!-- ✨ -->
-</template>
-```
-
-**支持的 props**：
-
-| prop | 类型 | 默认 | 说明 |
-|---|---|---|---|
-| `name` | string | **必填** | twemoji 图标名（kebab-case），查 [Iconify twemoji](https://icon-sets.iconify.design/twemoji/) |
-| `size` | string \| number | `'1em'` | SVG 尺寸，默认跟随父元素 `font-size`（`1em`） |
-| `class` | string | — | 透传给 SVG 的 CSS class（Tailwind class 也可） |
-
-**已替换的位置**（v2.3.3）：
-- [AppLayout.vue](../frontend/src/components/AppLayout.vue)：品牌图标 / 导航项 / 通知铃铛 / 资源条
-- [ProfileView.vue](../frontend/src/views/profile/ProfileView.vue)：头像 / 通知 / 资源 / 统计卡 / 快捷入口 / 花朵阶段
-
-**查 twemoji 图标名**：访问 https://icon-sets.iconify.design/twemoji/ 搜索 emoji，复制 `name`（如 🏝️ → `desert-island`）。`@iconify-json/twemoji` 已在 [frontend/package.json](../frontend/package.json) 依赖中，构建时打包进 bundle（离线，不联网）。
-
-> ⚠️ **不要**用裸 emoji 字符（如 `🏝️`）写进 `.vue` 模板——Safari 与 Chrome 渲染不一致。**所有前台 emoji 必须走 `<EmojiIcon>`**。后台 `/admin/*` SSR 模板不受此约束（独立隔离，不强求跨浏览器一致）。
+**历史（v2.3.3–v2.8.1）**：曾用 [EmojiIcon.vue] 基于 **Iconify** + `@iconify-json/twemoji` 的离线 **SVG emoji** 解决 Safari Apple Color Emoji 与系统 emoji 字体风格差异；v2.8.0 起线稿 `JyIcon` 逐步取代功能位 emoji，v2.8.2 完成清理并删除依赖。
 
 ---
 

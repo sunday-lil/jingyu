@@ -6,6 +6,7 @@ import api from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useSeal } from '@/composables/useSeal'
 import PageHeader from '@/components/PageHeader.vue'
+import JyIcon from '@/components/icons/JyIcon.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -16,9 +17,10 @@ const myEnergy = computed(() => userStore.energy)
 const myLeaves = computed(() => userStore.leaves)
 
 // 货币展示信息
+// 资源图标用 JyIcon 线稿名称，与个人页资源卡一致
 const CURRENCY_INFO = {
-  dew:    { label: '露水', icon: '💧', accent: '#A8C5E8' },
-  leaves: { label: '落叶', icon: '🍂', accent: '#D5A875' },
+  dew:    { label: '露水', icon: 'water', accent: '#A8C5E8' },
+  leaves: { label: '落叶', icon: 'leaf', accent: '#D5A875' },
 }
 
 // 物品类型映射
@@ -114,7 +116,7 @@ const exchange = async (item) => {
     const currency = item.cost_currency || 'dew'
     const balance = currency === 'leaves' ? myLeaves.value : myEnergy.value
     const curInfo = CURRENCY_INFO[currency]
-    showToast(`还差 ${item.cost - balance} ${curInfo.label} ${curInfo.icon}`, 2400)
+    showToast(`还差 ${item.cost - balance} ${curInfo.label}`, 2400)
     return
   }
   exchangingId.value = item.id
@@ -191,7 +193,7 @@ onBeforeUnmount(() => {
     <section class="shop-energy card">
       <div class="shop-energy__left">
         <div class="shop-energy__item">
-          <span class="shop-energy__icon">💧</span>
+          <span class="shop-energy__icon"><JyIcon name="water" :size="24" /></span>
           <div>
             <div class="shop-energy__label">露水</div>
             <div class="shop-energy__num">{{ myEnergy }}</div>
@@ -199,7 +201,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="shop-energy__divider"></div>
         <div class="shop-energy__item">
-          <span class="shop-energy__icon">🍂</span>
+          <span class="shop-energy__icon"><JyIcon name="leaf" :size="24" /></span>
           <div>
             <div class="shop-energy__label">落叶</div>
             <div class="shop-energy__num">{{ myLeaves }}</div>
@@ -229,14 +231,14 @@ onBeforeUnmount(() => {
         :class="{ 'is-active': activeCurrency === 'leaves' }"
         @click="setCurrency('leaves')"
       >
-        🍂 落叶花种
+        <JyIcon name="leaf" :size="15" /> 落叶花种
       </button>
       <button
         class="currency-tab"
         :class="{ 'is-active': activeCurrency === 'dew' }"
         @click="setCurrency('dew')"
       >
-        💧 露水装扮
+        <JyIcon name="water" :size="15" /> 露水装扮
       </button>
     </section>
 
@@ -273,7 +275,7 @@ onBeforeUnmount(() => {
           <div class="shop-card__desc" v-if="item.description">{{ item.description }}</div>
           <div class="shop-card__foot">
             <div class="shop-card__cost">
-              <span class="shop-card__cost-icon">{{ CURRENCY_INFO[item.cost_currency || 'dew'].icon }}</span>
+              <span class="shop-card__cost-icon"><JyIcon :name="CURRENCY_INFO[item.cost_currency || 'dew'].icon" :size="14" /></span>
               <span class="shop-card__cost-num">{{ item.cost }}</span>
             </div>
             <button
@@ -373,8 +375,9 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 .shop-energy__icon {
-  font-size: 28px;
-}
+  display: grid;
+  place-items: center;
+  color: var(--color-accent-dark);}
 .shop-energy__label {
   font-family: var(--font-serif, serif);
   font-size: 12px;

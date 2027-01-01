@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
+import JyIcon from '@/components/icons/JyIcon.vue'
 import api from '@/api'
 import { useUserStore } from '@/stores/user'
 import { usePlayerStore } from '@/stores/player'
@@ -175,7 +176,7 @@ onBeforeUnmount(() => {
         <!-- 1. 古琴曲 -->
         <div class="result-card card music-card">
           <div class="result-card__head">
-            <span class="result-card__icon">🎵</span>
+            <span class="result-card__icon"><JyIcon name="listen" :size="24" /></span>
             <div>
               <h2 class="result-card__title">先听一曲</h2>
               <p class="result-card__sub">{{ result.music.reason }}</p>
@@ -186,8 +187,9 @@ onBeforeUnmount(() => {
               <div class="track__title">{{ result.music.track.title }}</div>
               <div class="track__sub">{{ result.music.yin_type }} 音 · {{ Math.round(result.music.track.duration || 0) }} 秒</div>
             </div>
-            <button class="btn btn--ghost track__play" :disabled="result.music.track.playable === false" @click="playMusic">
-              {{ player.current?.id === result.music.track.id && player.playing ? '⏸ 正在播放' : (result.music.track.playable === false ? '音频准备中' : '▶ 播放') }}
+            <button class="btn btn--ghost track__play" :disabled="result.music.track.playable === false" :aria-busy="player.current?.id === result.music.track.id && player.playing ? 'true' : undefined" @click="playMusic">
+              <JyIcon :name="player.current?.id === result.music.track.id && player.playing ? 'pause' : 'play'" :size="14" />
+              {{ player.current?.id === result.music.track.id && player.playing ? '正在播放' : (result.music.track.playable === false ? '音频准备中' : '播放') }}
             </button>
           </div>
           <p class="result-card__hint">听完 90% 可获 1 露水（同曲 24 小时内不重复，每日上限 20）。</p>
@@ -196,7 +198,7 @@ onBeforeUnmount(() => {
         <!-- 2. 八段锦 -->
         <div class="result-card card">
           <div class="result-card__head">
-            <span class="result-card__icon">🧘</span>
+            <span class="result-card__icon"><JyIcon name="sun" :size="24" /></span>
             <div>
               <h2 class="result-card__title">配一式八段锦</h2>
               <p class="result-card__sub">动作缓慢、配合呼吸，不舒服就停。</p>
@@ -232,7 +234,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="checkin-row">
             <button class="btn btn--primary" :disabled="baduanjinDone || checking" @click="checkinBaduanjin">
-              {{ baduanjinDone ? '今日已跟练 ✅' : (checking ? '打卡中…' : '今日跟练打卡 +1 露水') }}
+              {{ baduanjinDone ? '今日已跟练' : (checking ? '打卡中…' : '今日跟练打卡 +1 露水') }}
             </button>
             <span class="checkin-hint">每天一次；登录后计入露水。</span>
           </div>
@@ -241,7 +243,7 @@ onBeforeUnmount(() => {
         <!-- 3. 香囊 / 手串 / 食疗 -->
         <div class="result-card card">
           <div class="result-card__head">
-            <span class="result-card__icon">🎁</span>
+            <span class="result-card__icon"><JyIcon name="shop" :size="24" /></span>
             <div>
               <h2 class="result-card__title">岛上好物</h2>
               <p class="result-card__sub">可选，不买也完全不影响调理；当前为橱窗展示与预约，暂未开通支付。</p>
@@ -257,7 +259,7 @@ onBeforeUnmount(() => {
               <p v-else-if="product.material" class="product__allergen">材质：{{ product.material }}</p>
               <p v-else-if="product.ingredients" class="product__allergen">成分：{{ product.ingredients }}</p>
               <button class="btn btn--ghost product__btn" @click="reserve(product)">
-                {{ product.purchase_url ? '去购买' : (interests[product.key] ? '已预约 ✅' : '预约 / 了解') }}
+                {{ product.purchase_url ? '去购买' : (interests[product.key] ? '已预约' : '预约 / 了解') }}
               </button>
             </div>
           </div>
@@ -388,8 +390,11 @@ onBeforeUnmount(() => {
   margin-bottom: 14px;
 }
 .result-card__icon {
-  font-size: 1.4rem;
-}
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-accent-dark);}
 .result-card__title {
   font-size: 1.05rem;
   color: #5C5348;

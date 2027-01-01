@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import gsap from 'gsap'
 import api from '@/api'
+import JyIcon from '@/components/icons/JyIcon.vue'
 
 const router = useRouter()
 
@@ -25,13 +26,14 @@ const showToast = (text) => {
 }
 
 // 通知类型映射
+// 功能位统一用 JyIcon 线稿（与全局导航/播放器一致），不再使用 emoji
 const TYPE_INFO = {
-  encouragement: { icon: '💛', label: '鼓励', color: '#F5C875' },
-  future_due:    { icon: '🕰', label: '时光胶囊', color: '#A8C5A0' },
-  system:        { icon: '🔔', label: '系统', color: '#A8C5E8' },
+  encouragement: { icon: 'flower', label: '鼓励', color: '#F5C875' },
+  future_due:    { icon: 'capsule', label: '时光胶囊', color: '#A8C5A0' },
+  system:        { icon: 'notification', label: '系统', color: '#A8C5E8' },
 }
 
-const typeInfo = (t) => TYPE_INFO[t] || { icon: '🔔', label: '通知', color: '#B8A590' }
+const typeInfo = (t) => TYPE_INFO[t] || { icon: 'notification', label: '通知', color: '#B8A590' }
 
 // 时间格式化（相对时间 + 绝对时间）
 const formatTime = (iso) => {
@@ -182,10 +184,14 @@ onBeforeUnmount(() => {
         :key="n.id"
         class="notif-item"
         :class="{ 'is-unread': !n.is_read }"
+        role="button"
+        tabindex="0"
         @click="handleNotifClick(n)"
+        @keydown.enter.prevent="handleNotifClick(n)"
+        @keydown.space.prevent="handleNotifClick(n)"
       >
         <div class="notif-item__icon" :style="{ background: typeInfo(n.type).color + '33' }">
-          {{ typeInfo(n.type).icon }}
+          <JyIcon :name="typeInfo(n.type).icon" :size="20" />
         </div>
         <div class="notif-item__body">
           <div class="notif-item__content">{{ n.available === false ? '内容已不可用' : n.content }}</div>
@@ -325,6 +331,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   transition: transform 0.25s var(--ease-soft, ease), background 0.25s, box-shadow 0.25s;
 }
+.notif-item:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .notif-item:hover {
   transform: translateX(2px);
   background: rgba(255, 255, 255, 0.85);
@@ -335,6 +342,10 @@ onBeforeUnmount(() => {
   border-color: rgba(245, 200, 117, 0.3);
 }
 .notif-item__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: var(--color-text-secondary);
   width: 40px;
   height: 40px;
   border-radius: 50%;

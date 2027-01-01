@@ -4,7 +4,7 @@
 
 > 🔒 **改了本文件涉及的部署配置（端口 / Nginx / systemd / HTTPS / 反代 / 前端构建），必须同步更新**：[README §1](../README.md) / [HANDOFF §1](HANDOFF.md) / [AGENTS.md](../AGENTS.md)。详见 [HANDOFF §12](HANDOFF.md) 文档自动同步铁律。
 
-> **当前版本：v2.8.1（2027-01-01）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留当前部署步骤。
+> **当前版本：v2.8.2（2027-01-01）**。版本变更历史见 [CHANGELOG.md](CHANGELOG.md)；本文只保留当前部署步骤。
 >
 > **部署三件事**：① 拉代码 ② 配置 `.env` ③ `python start.py`（默认生产模式；`static/dist/index.html` 不存在会自动 `npm install + npm run build`）。
 >
@@ -60,6 +60,7 @@ sudo ls -lh /var/backups/jingyu/daily/
 - **按指南回归 `start.py`（v2.7.8）**：此前曾自定义 `jingyu.service`，后按用户要求停用移除，后端统一由 `python start.py restart` 管理。自动更新 service 保留 `KillMode=process`，停止/清理 updater 时不会连带杀掉 start.py 启动的 uvicorn；不要再恢复独立后端 systemd 服务。
 - 手动应急更新/回滚仍可按上方“方式”或 `git reset --hard <commit>` + 重新 build；自动更新不替代备份与人工确认。
 - 服务器 `.env` 建议 `chmod 600`、`QI_DEBUG=false`；脚本本身不修改用户库。
+- **2027-01-01 跟进（v2.8.2 发布）**：只读核查线上 `ubuntu@49.232.244.155`（`/www/wwwroot`）——仓库 HEAD 为 `25b4e38`（早于 v2.8.1 首页收尾的 4 个提交），`jingyu-auto-update.timer` 与 `jingyu-backup.timer` 均 active，更新日志显示上次运行在 v2.8.1 推送之前（`up-to-date at 1746700`），备份最新为 `20270101-033029.tar.gz (24K) retained=6`，`127.0.0.1:5000/api/music` 返回 200；即线上落后属于 8 小时轮询窗口，并非故障。v2.8.2 推送且 CI 通过后手动触发一次 `sudo systemctl start jingyu-auto-update.service`（等价于等下一次 timer），以 `SUCCESS: deployed <sha>` 与 `git rev-parse HEAD == origin/main` 作为跟进完成的核验标准。
 
 ---
 
@@ -205,7 +206,7 @@ dist/assets/index-xxxxxx.css     ← Tailwind CSS
 | 改 [`templates/admin/`](../templates/admin/) 后台 SSR 模板 | ❌ 不需要（Jinja2 模板运行时渲染） |
 | 改 [`.env`](../.env.example) | ❌ 不需要（重启即可） |
 
-> 💡 **v2.3.3 Safari 兼容修复示例**：本次改了 [utils/visual.js](../frontend/src/utils/visual.js)（**`hasWebGL` 重写** + `getWebGLCaps` / `isSafari` / `isIOS`）+ [utils/three-helpers.js](../frontend/src/utils/three-helpers.js)（`webglcontextlost` / `webglcontextrestored` 监听）+ [HeroScene.vue](../frontend/src/components/HeroScene.vue)（**iOS 降级**：**Bloom 降级** + **PMREM 降级**）+ 新建 [EmojiIcon.vue](../frontend/src/components/EmojiIcon.vue)（**Iconify** + `twemoji` **SVG emoji**）+ 改 [AppLayout.vue](../frontend/src/components/AppLayout.vue) / [ProfileView.vue](../frontend/src/views/profile/ProfileView.vue)（替换 emoji）——全部命中表格首行（`.vue` / `.js`），**必须重新 `npm run build`** 才能让 Safari / iOS 用户拿到 **Safari 兼容**修复 + **跨浏览器一致** emoji。
+> 💡 **v2.3.3 Safari 兼容修复示例**：本次改了 [utils/visual.js](../frontend/src/utils/visual.js)（**`hasWebGL` 重写** + `getWebGLCaps` / `isSafari` / `isIOS`）+ [utils/three-helpers.js](../frontend/src/utils/three-helpers.js)（`webglcontextlost` / `webglcontextrestored` 监听）+ [HeroScene.vue](../frontend/src/components/HeroScene.vue)（**iOS 降级**：**Bloom 降级** + **PMREM 降级**）+ 新建 `frontend/src/components/EmojiIcon.vue（v2.8.2 已删除）`（**Iconify** + `twemoji` **SVG emoji**）+ 改 [AppLayout.vue](../frontend/src/components/AppLayout.vue) / [ProfileView.vue](../frontend/src/views/profile/ProfileView.vue)（替换 emoji）——全部命中表格首行（`.vue` / `.js`），**必须重新 `npm run build`** 才能让 Safari / iOS 用户拿到 **Safari 兼容**修复 + **跨浏览器一致** emoji。
 
 ### 部署流程（生产，v2.3.2 起默认生产模式 + 自动构建）
 

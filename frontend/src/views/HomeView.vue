@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { prefersReducedMotion } from '@/utils/visual'
-import { GUIDE_SECTIONS } from '@/data/islandGuide'
+import { PROFILE_GUIDE_SECTIONS } from '@/data/islandGuide'
 import { useIslandTime } from '@/composables/useIslandTime'
 import { useUserStore } from '@/stores/user'
 import IslandFlipbook from '@/components/IslandFlipbook.vue'
@@ -10,7 +10,7 @@ import JyIcon from '@/components/icons/JyIcon.vue'
 const userStore = useUserStore()
 const { phase } = useIslandTime()
 
-// 岛上指南手风琴展开状态（复用共享指南数据，与个人主页一致）
+// 岛上指南手风琴展开状态（7 项：六模块 + 我的，与功能板块、全局导航同序）
 const guideOpen = ref(null)
 
 // 功能板块：顺序与岛上指南、全局导航保持一致（身心调理第一、琴音疗心第二）。
@@ -79,7 +79,6 @@ const guideShortcuts = {
   '琴音疗心': [
     { label: '先听一首', to: '/music/gong' },
     { label: '西洋曲谱', to: '/music/western' },
-    { label: '身心调理', to: '/music/therapy' },
   ],
   '日记海岸': [
     { label: '写日记', to: '/diary/write' },
@@ -139,7 +138,7 @@ onBeforeUnmount(() => { titleObserver?.disconnect() })
         </div>
       </header>
       <div class="guide-list">
-        <div v-for="(s, i) in GUIDE_SECTIONS" :key="s.title" class="guide-card">
+        <div v-for="(s, i) in PROFILE_GUIDE_SECTIONS" :key="s.title" class="guide-card">
           <button
             class="guide-card__head"
             type="button"
@@ -252,15 +251,14 @@ onBeforeUnmount(() => { titleObserver?.disconnect() })
   line-height: 1.7;
 }
 .reveal-title {
+  /* 入场只做字距与位移，不设 opacity:0：脚本/观察器异常时标题仍然可读 */
   letter-spacing: 0.3em;
   transform: translateY(24px);
-  opacity: 0;
-  transition: letter-spacing 0.9s var(--ease-apple), transform 0.9s var(--ease-apple), opacity 0.9s var(--ease-apple);
+  transition: letter-spacing 0.9s var(--ease-apple), transform 0.9s var(--ease-apple);
 }
 .reveal-title.is-revealed {
   letter-spacing: 0.08em;
   transform: translateY(0);
-  opacity: 1;
 }
 .guide-section, .module-section { position: relative; }
 

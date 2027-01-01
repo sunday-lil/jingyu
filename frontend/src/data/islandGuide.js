@@ -2,7 +2,7 @@
  * 岛上指南共享数据（v2.5.0 自 ProfileView.vue 提取）
  *
  * 两处消费：
- * - 首页「岛上指南」手风琴：GUIDE_SECTIONS（六个模块）
+ * - 首页「岛上指南」手风琴：PROFILE_GUIDE_SECTIONS（六模块 + 「我的」，与功能板块/导航同序）
  * - 个人主页「静屿使用指南」：PROFILE_GUIDE_SECTIONS（六模块 + 「我的」）
  * - 首页模块卡片的「怎么玩」一行提示：reward 字段
  *

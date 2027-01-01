@@ -44,7 +44,7 @@ try:
             assert page.locator(".module-card").count() >= 7
             # Feature order matches the guide: 身心调理 first, 琴音疗心 second; icons instead of single glyphs.
             module_titles = page.locator(".module-card__title").all_inner_texts()
-            assert module_titles[:2] == ["身心调理", "琴音疗心"], module_titles
+            assert module_titles == ["身心调理", "琴音疗心", "日记海岸", "情绪日历", "落叶花坊", "屿上花田", "我的"], module_titles
             assert page.locator(".module-card__glyph svg").count() == page.locator(".module-card").count()
             # Hero: title has no small text above it and no frame; intro and 3D scene do not overlap.
             assert page.locator(".island-book__header > *").count() == 1
@@ -75,6 +75,8 @@ try:
                 more.click()
                 assert more.get_attribute("aria-expanded") == "true"
                 assert page.locator(".mobile-drawer").get_attribute("role") == "dialog"
+                # 抽屉两列四项与全站功能顺序一致（身心调理 → 落叶花坊 → 屿上花田 → 我的）。
+                assert page.locator(".mobile-drawer__label").all_inner_texts() == ["身心调理", "落叶花坊", "屿上花田", "我的"]
                 # 抽屉打开后焦点在下一帧/80ms 定时器内落到关闭按钮；CI 机器较慢时用条件等待而不是固定 100ms。
                 page.wait_for_function(
                     "document.activeElement && document.activeElement.classList.contains('mobile-drawer__close')",
@@ -101,7 +103,7 @@ try:
             # Open the guide details, and verify next-step links remain directly reachable.
             page.goto(BASE + "/", wait_until="networkidle")
             guide_titles = page.locator(".guide-card__title").all_inner_texts()
-            assert guide_titles[:2] == ["身心调理", "琴音疗心"], guide_titles
+            assert guide_titles == ["身心调理", "琴音疗心", "日记海岸", "情绪日历", "落叶花坊", "屿上花田", "我的"], guide_titles
             diary_card = page.locator(".guide-card").filter(has=page.locator(".guide-card__title", has_text="日记海岸"))
             diary_head = diary_card.locator(".guide-card__head")
             diary_head.click()

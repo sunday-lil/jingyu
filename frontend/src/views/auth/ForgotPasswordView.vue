@@ -150,13 +150,6 @@ async function handleSubmit() {
 .auth-form { text-align: left; }
 .form-group { margin-bottom: 15px; }
 .form-label { display: block; font-size: 13px; color: var(--color-text-secondary); margin-bottom: 6px; }
-.form-input {
-  width: 100%; box-sizing: border-box; padding: 11px 13px;
-  border: 1px solid var(--color-border); border-radius: 12px;
-  background: rgba(255,255,255,.7); font-family: inherit; font-size: 14px;
-  color: var(--color-text-primary); outline: none;
-}
-.form-input:focus { border-color: var(--color-accent); }
 .recovery-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .12em; text-transform: uppercase; }
 .password-wrap { position: relative; }
 .password-toggle { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 17px; opacity: .6; background: none; border: none; cursor: pointer; }

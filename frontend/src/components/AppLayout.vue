@@ -124,7 +124,7 @@ const isFullscreen = computed(() => !!route.meta?.fullscreen)
 // 移动底栏顺序固定：首页｜听曲｜日记｜心情｜更多。
 // 「更多」不是假路由；低频目的地放进抽屉，个人与通知仍可直接到达。
 const tabbarFixed = computed(() => navByNames(['home', 'music-list', 'diary-list', 'calendar']))
-const tabbarMore = computed(() => navByNames(['profile', 'garden', 'shop', 'music-therapy']))
+const tabbarMore = computed(() => navByNames(['music-therapy', 'shop', 'garden', 'profile']))
 const isMoreActive = computed(() => tabbarMore.value.some((item) => item.name === activeNav.value))
 
 // 路由变化时关闭抽屉
@@ -341,7 +341,7 @@ onBeforeUnmount(() => {
           class="mobile-topbar__sound"
           :aria-label="player.playing ? '暂停音乐' : '继续音乐'"
           @click="player.toggle()"
-        >{{ player.playing ? '⏸' : '▶' }} {{ player.current.title }}</button>
+        ><JyIcon :name="player.playing ? 'pause' : 'play'" :size="14" /> <span class="mobile-topbar__sound-title">{{ player.current.title }}</span></button>
       </div>
     </header>
 
@@ -727,6 +727,7 @@ onBeforeUnmount(() => {
     min-height: 36px; padding: 0 8px; background: rgba(255,255,255,.7);
     color: var(--color-text-primary); font-size: 11px;
   }
+  .mobile-topbar__sound-title { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 @media (min-width: 769px) {

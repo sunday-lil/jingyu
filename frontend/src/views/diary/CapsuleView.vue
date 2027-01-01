@@ -3,6 +3,7 @@ import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import gsap from 'gsap'
 import api from '@/api'
+import JyIcon from '@/components/icons/JyIcon.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -46,7 +47,7 @@ const orbStyle = (i) => ({
 
 const playBuriedAnimation = () => new Promise((resolve) => {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    showToast('胶囊已埋进树下 🌳')
+    showToast('时光胶囊已封存，到期后会提醒你开启')
     resolve()
     return
   }
@@ -55,7 +56,7 @@ const playBuriedAnimation = () => new Promise((resolve) => {
     .to('.capsule-falling', { y: 0, rotate: 0, duration: 1.25, ease: 'bounce.out' })
     .to('.tree__canopy', { scale: 1.06, duration: 0.35, yoyo: true, repeat: 1, ease: 'sine.inOut' }, '-=0.35')
     .to('.capsule-falling', { opacity: 0, scale: 0.5, y: 18, duration: 0.45 }, '+=0.15')
-    .call(() => showToast('胶囊已埋进树下 🌳'))
+    .call(() => showToast('时光胶囊已封存，到期后会提醒你开启'))
 })
 
 const fetchNotes = async (reset = true, targetPage = 1) => {
@@ -144,8 +145,8 @@ onBeforeUnmount(() => {
       <button class="back-btn" @click="router.push('/diary')">← 回日记海岸</button>
       <h1 class="capsule-title">时光胶囊</h1>
       <p class="capsule-verse">"设定开启日期，到期后在通知中提醒你回来查看。"</p>
-      <button class="btn btn--primary" @click="goWrite">✍️ 写一颗胶囊</button>
-      <button class="btn btn--ghost" @click="goTrash">🗑 回收站</button>
+      <button class="btn btn--primary" @click="goWrite"><JyIcon name="write" :size="15" /> 写一颗胶囊</button>
+      <button class="btn btn--ghost" @click="goTrash"><JyIcon name="trash" :size="15" /> 回收站</button>
     </header>
 
     <!-- 树下埋胶囊的插画场景 -->

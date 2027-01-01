@@ -6,7 +6,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-sunday--lil%2Fjingyu-181717?logo=github)](https://github.com/sunday-lil/jingyu)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Status](https://img.shields.io/badge/status-v2.8.1-success)]()
+[![Status](https://img.shields.io/badge/status-v2.8.2-success)]()
 
 **English** — Jingyu (静屿, "Quiet Isle") is a non-commercial healing web app: guqin five-tone music, a body-mind therapy guide, private diaries, public diary bottles, scheduled future letters, mood calendar, and a garden that grows with check-ins. Built with FastAPI + Vue 3 + Three.js. Self-host in two commands.
 
@@ -62,8 +62,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\deploy.ps1
 # 以下为开发者参考，普通用户可跳过
 
 > 🤖 **接手项目先读**：[AGENTS.md](AGENTS.md)（工作规则）→ [docs/HANDOFF.md](docs/HANDOFF.md)（交接）→ [docs/README.md](docs/README.md)（文档地图）。
-> 📜 **版本更新历史**：[docs/CHANGELOG.md](docs/CHANGELOG.md)（v2.2.2 → v2.8.1）。
-> 🎨 **视觉契约（v2.8.0 起，v2.8.1 收尾首页）**：[DESIGN.md](DESIGN.md) 定义「雾海编辑风」与「潮汐手账」升级条款：暖白纸面、墨绿主行动、旧金编号、宋体大字、昼夜时段、潮汐过场与印章反馈。执行状态见 [docs/UI_IMPLEMENTATION_STATUS.md](docs/UI_IMPLEMENTATION_STATUS.md)。
+> 📜 **版本更新历史**：[docs/CHANGELOG.md](docs/CHANGELOG.md)（v2.2.2 → v2.8.2）。
+> 🎨 **视觉契约（v2.8.0 起，v2.8.1 收尾首页，v2.8.2 对齐清理）**：[DESIGN.md](DESIGN.md) 定义「雾海编辑风」与「潮汐手账」升级条款：暖白纸面、墨绿主行动、旧金编号、宋体大字、昼夜时段、潮汐过场与印章反馈。执行状态见 [docs/UI_IMPLEMENTATION_STATUS.md](docs/UI_IMPLEMENTATION_STATUS.md)。
 
 ## 0. 一句话速览
 
@@ -158,7 +158,7 @@ webwrold/
 │   └── src/
 │       ├── main.js / App.vue / router/ / stores/ / api/
 │       ├── data/islandGuide.js
-│       ├── components/           # AppLayout + 4 个视觉组件 + SceneHint/SceneControls/EmojiIcon
+│       ├── components/           # AppLayout + 4 个视觉组件 + SceneHint/SceneControls + JyIcon/EmptyState/PageHeader/SealStamp/IslandFlipbook/GlobalPlayer
 │       ├── utils/                # visual.js / three-helpers.js
 │       └── views/                # 19 个视图（含 TrashView 回收站）
 ├── templates/admin/              # 后台 Jinja2 SSR（仅 /admin/*）
@@ -244,9 +244,10 @@ webwrold/
 - **布局**：[AppLayout.vue](frontend/src/components/AppLayout.vue) 桌面纸面顶栏（墨绿方印 + 七个文字链接）/ 平板紧凑 / 移动端固定顶栏 + 浮起纸面胶囊 tabbar + 手账式「更多」抽屉。导航交互图形用单色字标/SVG，不用彩色 emoji。
 - **入口层级（v2.8.1）**：首页 = 品牌对开页（`IslandFlipbook`：标题「静屿」上方无小字、不加方框，下方保留品牌诗；左页介绍文案、右页 3D 浮岛，桌面左右分栏、手机上下堆叠，互不遮挡）→ 未登录时的登录/注册板块 → 岛上指南（一册可展开的纸面手账，展开后带直达链接）→ 七张功能板块卡（与指南、全局导航同序，图标用 JyIcon）。已移除旧 Hero 的「现在想做什么 / 继续探索 / 01·02·03 编号」以及「五音·手记·呼吸」「向下散步」文案与底部重复注册横幅。
 - **昵称规则**：注册、个人资料改昵称与后端 [app/utils/nickname.py](app/utils/nickname.py) 共用同一套 emoji 判定，昵称不允许 emoji；注册页与个人页编辑框均有文字提示。
+- **UI 对齐（v2.8.2）**：首页岛上方指南含「我的」共 7 项，与功能板块、全局导航同序；章节标题 `.reveal-title` 不再设 `opacity:0` 初始态；个人页统计卡改 `button.stat-card`、快捷入口与全站同序、指南图标与首页一致；手机「更多」抽屉顺序为 身心调理 → 落叶花坊 → 屿上花田 → 我的；曲目详情与西洋曲谱页移除重复的内联底部播放器，统一由 `GlobalPlayer` 承担；通知、调理结果卡、胶囊页头与花坊资源条功能位改用 `JyIcon`；找回密码输入框统一走全局 `.form-input`（8px 圆角、min-height 46px）。
 - **3D / 视觉**：4 个组件（FlowerField / AmbientBackground / HeroScene / AudioVisualizer）+ 共享 [three-helpers.js](frontend/src/utils/three-helpers.js) PBR 工具集 + [SceneHint](frontend/src/components/SceneHint.vue) / [SceneControls](frontend/src/components/SceneControls.vue)；能力检测与 `smartRAF` 在 [visual.js](frontend/src/utils/visual.js)。
-- **跨浏览器 emoji**：[EmojiIcon.vue](frontend/src/components/EmojiIcon.vue) 使用 Iconify + twemoji 离线 SVG；前台新增 emoji 优先用它。
-- **样式**：Tailwind + [main.css](frontend/src/assets/styles/main.css) 系统字体栈（零网络请求）；v2.7.3 视觉契约见 [DESIGN.md](DESIGN.md)，「雾海编辑风」颜色/字体/间距 token 在 `main.css` 与 [tailwind.config.js](frontend/tailwind.config.js) 同步。
+- **图标**：前台功能位统一用线稿 [JyIcon.vue](frontend/src/components/icons/JyIcon.vue)（`paths.js` 30 枚 24×24，stroke currentColor；v2.8.2 起）。原 EmojiIcon / twemoji / @iconify 依赖已删除（v2.8.2）；内容文案里的语义 emoji（心情、头像、花朵阶段等）仍按原样保留。
+- **样式**：Tailwind + [main.css](frontend/src/assets/styles/main.css) 系统字体栈（零网络请求）；视觉契约见 [DESIGN.md](DESIGN.md)，「雾海编辑风」颜色/字体/间距 token 在 `main.css` 与 [tailwind.config.js](frontend/tailwind.config.js) 同步。
 
 **后台 = Jinja2 SSR**：`/admin/*` 用 [templates/admin/](templates/admin/) + [static/css/07-admin.css](static/css/07-admin.css) + `static/js/pages/admin_*.js`，与前台 SPA 完全隔离。
 

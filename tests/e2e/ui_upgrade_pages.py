@@ -38,8 +38,10 @@ with (tmp / 'server.log').open('wb') as log:
                     errors = []
                     page.on('pageerror', lambda e: errors.append(str(e)))
                     nick = 'pages_' + uuid.uuid4().hex[:8]
-                    reg = httpx.post(base + '/api/auth/register', json={'nickname': nick, 'password': 'test-pass-123456'})
-                    assert reg.status_code in (200, 201), reg.text
+                    # 通过浏览器上下文的 request 注册，让 session cookie 与 localStorage 同时落到该上下文，
+                    # 否则 userStore 校验会话时会把游客态重定向到 /login（旧写法用 httpx 单独注册，cookie 不在浏览器里）。
+                    reg = ctx.request.post(base + '/api/auth/register', data={'nickname': nick, 'password': 'test-pass-123456'})
+                    assert reg.status in (200, 201), reg.text()
                     page.goto(base, wait_until='networkidle')
                     page.evaluate("u => localStorage.setItem('qi_user', JSON.stringify(u))", reg.json())
                     page.reload(wait_until='networkidle')
@@ -48,7 +50,8 @@ with (tmp / 'server.log').open('wb') as log:
                                   '/diary/capsule', '/diary/trash', '/diary/pick', '/login', '/register',
                                   '/forgot-password', '/missing-u15'):
                         page.goto(base + route, wait_until='networkidle')
-                        page.wait_for_timeout(250)
+                        page.wait_for_selector('h1', timeout=8000)
+                        page.wait_for_timeout(150)
                         data = page.evaluate('({w:innerWidth,sw:document.documentElement.scrollWidth,h1:document.querySelectorAll("h1").length})')
                         assert data['sw'] <= data['w'], (width, route, data)
                         assert data['h1'] == 1, (width, route, data)
