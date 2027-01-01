@@ -161,7 +161,9 @@ async function toggleMoreMenu() {
   mobileMenuOpen.value = true
   toggleBodyScroll(true)
   await nextTick()
-  drawerCloseEl.value?.focus()
+  await nextTick()
+  requestAnimationFrame(() => drawerCloseEl.value?.focus())
+  setTimeout(() => drawerCloseEl.value?.focus(), 80)
 }
 
 function closeMoreMenu(restoreFocus = true) {
