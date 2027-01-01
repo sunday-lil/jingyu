@@ -60,7 +60,12 @@ function focusNewHeading(el) {
   if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
   heading.classList.add('tide-focus-heading')
   // preventScroll 保留路由自己的滚动恢复，避免焦点把页面拉回顶部。
-  requestAnimationFrame(() => heading.focus({ preventScroll: true }))
+  requestAnimationFrame(() => {
+    // v2.8.1：若手机抽屉等 aria-modal 对话框已打开，不要把焦点抢回新页标题，
+    // 否则会破坏模态焦点约束（潮汐过场期间点开「更多」时复现）。
+    if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+    heading.focus({ preventScroll: true })
+  })
 }
 
 function clearPendingTransition() {

@@ -66,6 +66,8 @@ try:
                 page.get_by_role("link", name="琴音疗心").first.wait_for()
                 page.get_by_role("link", name="琴音疗心").first.click()
                 page.wait_for_url("**/music", timeout=5000)
+                # 等潮汐过场收尾（中点换页后会聚焦新页 h1），避免与随后打开的抽屉抢焦点。
+                page.wait_for_function("!document.querySelector('.tide-overlay')", timeout=5000)
             if width <= 768:
                 assert page.locator(".mobile-tabbar .tabbar-item__label").all_inner_texts() == ["首页", "听曲", "日记", "心情", "更多"]
                 more = page.locator(".tabbar-more")
