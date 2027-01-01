@@ -54,3 +54,6 @@ frontend/node_modules/
 
 # 后台运行时 PID
 run/
+
+# 本地助手工作区缓存
+.workbuddy/
