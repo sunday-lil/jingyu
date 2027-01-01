@@ -22,6 +22,7 @@
 | [README.md](../README.md) | 产品介绍、快速启动、模块一览、开发者速查、关键文件表 | 版本历史、详细踩坑、完整部署步骤 |
 | [DESIGN.md](../DESIGN.md) | v2.8.0「雾海编辑风 / 潮汐手账」设计令牌、字体、导航/首页/音律/播放器/时段/过场/印章契约、AI 改 UI 流程 | 版本流水账、部署步骤、后端 API |
 | [UI_IMPLEMENTATION_STATUS.md](UI_IMPLEMENTATION_STATUS.md) | v2.8.0 UI 改造逐项状态、验收证据、已知偏差与待审批项 | 设计原则（→ DESIGN.md）、版本流水账 |
+| [UI_PLAN_MASTER.md](UI_PLAN_MASTER.md) | 合并后的唯一 UI 执行入口：T1–T9、U1–U15、P3、验收命令与文档职责 | 详细历史提案（→ UI_DESIGN_PLAN / UI_UPGRADE_PLAN） |
 | [deploy.ps1](../deploy.ps1) | Windows Server 一键部署/更新脚本：检查安装 Git/Python/Node、克隆仓库、建 venv、生成 `.env`、构建、启动与 HTTP 验证 | Linux/systemd、HTTPS 反代配置、业务代码 |
 | [HANDOFF.md](HANDOFF.md) | 接手上下文、技术栈、项目结构、关键决策、已知坑、改动指南 | 逐版本流水账（→ CHANGELOG） |
 | [PROJECT_STATE.md](PROJECT_STATE.md) | 当前状态快照、模块矩阵、数据快照、已知问题、TODO | 历史变更详情（→ CHANGELOG） |

@@ -5,6 +5,7 @@
 - 负责人批准 P3 后追加：N1 按钮禁用/忙碌态；N2 `EmptyState.vue`（日记列表试点）；N3 字号令牌；N4 `PageHeader.vue` 接入四页替代 T8 手写样式；N5 `.ui-skeleton` 接入通知/日记加载态。N6 大文件拆分未执行、单独排期。
 - 昼夜氛围按负责人要求扩大：Hero 夜间点光手机端也启用 4 盏；`.app-shell[data-phase="night"]` 以 9% 夜雾底色覆盖全站内容页，卡片/文字仍保持纸面高对比。U2 图标稿与依赖删除继续暂缓（负责人再议）。
 - 性能优化：针对线上首页 1440px 约 26fps，HeroScene 增加自适应内部分辨率（0.55–1.0）与离屏暂停，AmbientBackground 两层粒子限 30fps 并按时间步长补偿；本机复测 1440px 约 79.6fps、390px 约 166.7fps，视觉构图/配色/光效不变，相关 smoke 通过。
+- 文档整理：新增 `docs/UI_PLAN_MASTER.md` 作为 T/U/P3 唯一执行入口，保留原两份方案作为兼容历史文件；README 文档地图已加入入口。
 
 - 按 `docs/UI_DESIGN_PLAN.md` 与 `docs/UI_UPGRADE_PLAN.md` 实施 T1–T9（T1/T2 已先前提交）与 U1–U14 可执行部分：昼夜令牌服务、30 枚线稿图标与审批稿、印章反馈、潮汐过场、导航与播放器细节、Hero 昼夜与视差、首页拼贴与水印、琴音音染、日记专注与时间轴、心情色块与 SVG 折线、花田时段调光与商店标本卡、个人页岛主名片、认证分栏、其余页面页首/空态收口。
 - 保留审批关口：U2 图标未接入页面、未删除 EmojiIcon/twemoji/@vueuse/motion、P3 N1–N6 未开工。部分任务为最小实现，逐项状态与限制见 `docs/UI_IMPLEMENTATION_STATUS.md`。

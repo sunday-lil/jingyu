@@ -2,6 +2,7 @@
 
 ## 依据
 - 执行依据：[UI_DESIGN_PLAN.md](UI_DESIGN_PLAN.md)（T1–T9）与 [UI_UPGRADE_PLAN.md](UI_UPGRADE_PLAN.md)（U1–U15）。
+- 合并入口：[UI_PLAN_MASTER.md](UI_PLAN_MASTER.md)。原两份文件保留兼容，不再分别维护。
 - T1（72e0d77）、T2（c343594）已单独提交；T3 起按用户要求统一在一个 commit 收尾。
 - 图像/图标稿审批、依赖移除与 P3 建议保留审批关口，执行中未擅自删除依赖。
 
