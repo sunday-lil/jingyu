@@ -12,7 +12,7 @@
 - **个人页**：恢复「静屿使用指南」（与首页共用 `islandGuide.js`），删除其下重复的花朵板块；岛上足迹 6 张统计卡换 `JyIcon`；资源卡图标换线稿图标。
 - **昵称校验统一**：新增 `app/utils/nickname.py`（`contains_emoji` / 统一提示语）与 `frontend/src/utils/nickname.js`（`validateNickname` / `NICKNAME_EMOJI_HINT`）；注册、个人资料改昵称、前端两个表单共用同一判定，注册页与个人页编辑框均显示「昵称不能使用 emoji」。
 - **测试**：新增 `tests/test_c_home_rework.py`（4 项：注册拒 emoji、改昵称拒 emoji 且接受纯文字、日记本/时光胶囊分列表、商店含三种新树种且规则置顶顺序正确）；更新 `tests/e2e/b_ui_smoke.py`（唯一 h1、标题区无额外元素、介绍与 3D 不重叠、功能卡顺序与 SVG 图标）、`a_ui_smoke.py`、`b_draft_smoke.py`、`b_future_smoke.py` 的旧文案/旧断言。
-- **验证**：`npm run build` 通过；`pytest -q` **42 passed**；`b_ui_smoke`、`a_ui_smoke`、`b_future_smoke`、`b_draft_smoke`、`b12_layout_smoke`、`ui_seal_headers`、`ui_upgrade_pages`、`ui_tide_transition`、`b_player_smoke`、`b_player_deep_smoke`、`ui_player_targets`（7 宽度，改从 `/music/gong` 起播）通过；`node tests/test_ui_foundations.mjs`、`node tests/test_player_intervals.mjs` 通过；桌面/手机截图人工核查。
+- **验证**：`npm run build` 通过；`pytest -q` **42 passed**；`b_ui_smoke` 抽屉焦点断言改为条件等待（原固定 100ms 在 Linux CI 偶发失败）；`b_ui_smoke`、`a_ui_smoke`、`b_future_smoke`、`b_draft_smoke`、`b12_layout_smoke`、`ui_seal_headers`、`ui_upgrade_pages`、`ui_tide_transition`、`b_player_smoke`、`b_player_deep_smoke`、`ui_player_targets`（7 宽度，改从 `/music/gong` 起播）通过；`node tests/test_ui_foundations.mjs`、`node tests/test_player_intervals.mjs` 通过；桌面/手机截图人工核查。
 - **文档**：同步 README、DESIGN（§4.1/§4.2/§4.4/§8/§9）、HANDOFF、PROJECT_STATE、ARCHITECTURE（新增 §1.1.14）、DEPLOYMENT、DEVELOPMENT（新增 §2.10）、docs/README、UI_PLAN_MASTER、UI_IMPLEMENTATION_STATUS 与 `app/main.py` 版本号 `2.8.1`。
 
 ## 2026-12-31 v2.8.0「潮汐手账」整站 UI 升级

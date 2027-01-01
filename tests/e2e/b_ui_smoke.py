@@ -70,13 +70,20 @@ try:
                 assert page.locator(".mobile-tabbar .tabbar-item__label").all_inner_texts() == ["首页", "听曲", "日记", "心情", "更多"]
                 more = page.locator(".tabbar-more")
                 assert more.get_attribute("aria-expanded") == "false"
-                more.click(); page.wait_for_timeout(100)
+                more.click()
                 assert more.get_attribute("aria-expanded") == "true"
                 assert page.locator(".mobile-drawer").get_attribute("role") == "dialog"
-                assert page.evaluate("document.activeElement.classList.contains('mobile-drawer__close')")
-                page.keyboard.press("Escape"); page.wait_for_timeout(500)
+                # 抽屉打开后焦点在下一帧/80ms 定时器内落到关闭按钮；CI 机器较慢时用条件等待而不是固定 100ms。
+                page.wait_for_function(
+                    "document.activeElement && document.activeElement.classList.contains('mobile-drawer__close')",
+                    timeout=3000,
+                )
+                page.keyboard.press("Escape")
                 expect(page.locator(".mobile-drawer")).to_have_count(0, timeout=3000)
-                assert page.evaluate("document.activeElement.classList.contains('tabbar-more')")
+                page.wait_for_function(
+                    "document.activeElement && document.activeElement.classList.contains('tabbar-more')",
+                    timeout=3000,
+                )
                 page.goto(BASE + "/music/therapy", wait_until="networkidle")
                 assert "is-active" in more.get_attribute("class")
                 active = page.locator(".mobile-tabbar .is-active").count()
