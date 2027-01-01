@@ -39,7 +39,7 @@ def wait_server():
     raise RuntimeError('server not ready')
 
 def nav_ready(page):
-    page.get_by_role('heading', name='现在想做什么？').wait_for(timeout=12000)
+    page.get_by_role('heading', name='岛上指南').wait_for(timeout=12000)
 
 with (tmp / 'server.log').open('wb') as log:
     proc = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', str(port)],

@@ -27,6 +27,10 @@ async function handleSubmit() {
     errorMsg.value = '请输入昵称'
     return
   }
+  if (/\p{Extended_Pictographic}/u.test(nickname.value.trim())) {
+    errorMsg.value = '昵称不能使用 emoji，请使用文字、数字或常规标点'
+    return
+  }
   if (password.value.length < 6) {
     errorMsg.value = '密码至少 6 位'
     return
@@ -66,7 +70,8 @@ function finishRegister() {
       <form @submit.prevent="handleSubmit" class="auth-form">
         <div class="form-group">
           <label class="form-label">昵称</label>
-          <input v-model="nickname" type="text" class="form-input" placeholder="给自己起一个温柔的名字" autocomplete="username">
+            <input v-model="nickname" type="text" class="form-input" placeholder="给自己起一个温柔的名字" autocomplete="username">
+            <p class="form-hint">昵称不能使用 emoji，请使用文字、数字或常规标点</p>
         </div>
 
         <div class="form-group">

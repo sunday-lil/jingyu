@@ -167,13 +167,15 @@ onBeforeUnmount(() => {
           <p class="diary-header__verse">"每一篇日记，都是被海风温柔保存的回声"</p>
         </div>
         <div class="diary-header__actions">
-          <button class="btn btn--primary" @click="goWrite">✍️ 写日记</button>
-          <button class="btn btn--ghost" @click="goPick">🍾 拾瓶</button>
-          <button class="btn btn--ghost" @click="goCapsule">🌳 时光胶囊</button>
-          <button class="btn btn--ghost" @click="goTrash">🗑 回收站</button>
+          <button class="btn btn--primary" @click="goWrite">写日记本</button>
+          <button class="btn btn--ghost" @click="goPick">拾漂流瓶</button>
+          <button class="btn btn--ghost" @click="goCapsule">埋进时光胶囊</button>
+          <button class="btn btn--ghost" @click="goTrash">回收站</button>
         </div>
       </div>
     </header>
+
+    <div class="diary-mode-note">日记本只对自己可见；写完后可以随时回来查看。</div>
 
     <!-- 日记时间线（明文） -->
     <section class="timeline">

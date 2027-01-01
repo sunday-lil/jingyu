@@ -211,6 +211,12 @@ onBeforeUnmount(() => {
       </button>
     </section>
 
+    <section class="shop-rules card" aria-labelledby="shop-rules-title">
+      <h2 id="shop-rules-title">花坊规则</h2>
+      <p>落叶兑换花种，兑换后自动种入花田；露水用于浇花和兑换装扮。</p>
+      <p>花朵会经历种子、发芽、花苞、盛开、枯萎；枯花可拾取为落叶，继续兑换新的花种。</p>
+    </section>
+
     <!-- 货币筛选 Tab -->
     <section class="currency-tabs">
       <button
@@ -293,15 +299,6 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <!-- 说明区 -->
-    <section class="shop-hint card">
-      <div class="shop-hint__emoji">🌿</div>
-      <p class="shop-hint__text">
-        <strong>花种</strong>用落叶兑换，兑换后直接种到屿上花田（种子阶段）；<br>
-        <strong>装扮</strong>用露水兑换，会出现在你的岛上物件里；<br>
-        <strong>徽章</strong>由静屿在你达成条件时自动授予，无需兑换。
-      </p>
-    </section>
 
     <!-- toast -->
     <transition name="toast">

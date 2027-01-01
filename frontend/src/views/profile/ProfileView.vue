@@ -377,33 +377,6 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- 静屿使用指南 -->
-      <section class="guide-section">
-        <h2 class="section-title">静屿使用指南</h2>
-        <p class="guide-section__subtitle">七个去处 · 每一处都有它的用意</p>
-        <div class="guide-list">
-          <div
-            v-for="(s, i) in PROFILE_GUIDE_SECTIONS"
-            :key="i"
-            class="guide-card card"
-          >
-            <button type="button" class="guide-card__head" :aria-expanded="guideOpen === i" @click="guideOpen = guideOpen === i ? null : i">
-              <span class="guide-card__icon"><JyIcon :name="({琴:'listen',记:'write',心:'mood',养:'flower',坊:'shop',田:'flower',我:'badge'}[s.icon] || 'more')" :size="22" /></span>
-              <div class="guide-card__body">
-                <div class="guide-card__title">{{ s.title }}</div>
-                <div class="guide-card__desc">{{ s.desc }}</div>
-              </div>
-              <span class="guide-card__arrow" :class="{ 'guide-card__arrow--open': guideOpen === i }">›</span>
-            </button>
-            <transition name="guide-expand">
-              <div v-if="guideOpen === i" class="guide-card__details">
-                <p v-for="(d, j) in s.details" :key="j" class="guide-card__detail">{{ d }}</p>
-              </div>
-            </transition>
-          </div>
-        </div>
-      </section>
-
       <!-- 我的花朵（精简展示） -->
       <section class="flowers-section" v-if="flowers.length">
         <h2 class="section-title">我的花朵 · {{ flowers.length }}</h2>

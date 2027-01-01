@@ -22,6 +22,15 @@ from app.utils.crypto import hash_password, verify_password, generate_salt
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
+def _contains_emoji(value: str) -> bool:
+    return any(
+        (0x1F000 <= ord(ch) <= 0x1FAFF)
+        or (0x2600 <= ord(ch) <= 0x27BF)
+        or (0xFE00 <= ord(ch) <= 0xFE0F)
+        for ch in value
+    )
+
+
 def _new_recovery_code() -> str:
     """生成 8 位大写恢复码（去掉易混字符）。"""
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -43,6 +52,8 @@ def register(body: RegisterIn, response: Response, db: Session = Depends(get_db)
     - 生成 encryption_salt（用于日记加密），存入数据库
     - 写 session cookie
     """
+    if _contains_emoji(body.nickname):
+        raise HTTPException(status_code=400, detail="昵称不能使用 emoji，请使用文字、数字或常规标点")
     if db.query(User).filter(User.nickname == body.nickname).first():
         raise HTTPException(status_code=400, detail="这个昵称已经有人用了")
 

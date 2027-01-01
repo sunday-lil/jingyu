@@ -96,6 +96,20 @@ const listenDisabled = computed(() => player.loading || (!player.current && quic
 // 次级探索入口按目的分组；“我的 / 通知”继续留在全局导航，不重复做大卡片。
 const modules = [
   {
+    label: '身心调理',
+    desc: '从身体与情绪状态出发，获得一套日常照料建议',
+    reward: '古琴 + 八段锦 + 温和好物',
+    icon: '养', to: '/music/therapy',
+    color: '#E1EADF',
+  },
+  {
+    label: '琴音疗心',
+    desc: '按五音分类选择适合当下的古琴声音',
+    reward: '宫商角徵羽 · 西洋曲谱',
+    icon: '琴', to: '/music',
+    color: '#E0E9E6',
+  },
+  {
     label: '日记海岸',
     desc: '写下心事，也可以拾瓶或回看私密内容',
     reward: '普通私密、公开漂流瓶与未来信各有清晰去向',
@@ -108,14 +122,6 @@ const modules = [
     reward: '按日回看，不把缺失的日子当成低落',
     icon: '心', to: '/calendar',
     color: '#EAE3D8',
-  },
-  {
-    label: '身心调理',
-    desc: '说说不舒服的地方 · 配一曲、一式与温和好物',
-    reward: '古琴 + 八段锦 + 香囊/手串/食疗 · 跟练打卡 +1 露水',
-    icon: '养',
-    to: '/music/therapy',
-    color: '#E1EADF',
   },
   {
     label: '落叶花坊',
@@ -133,10 +139,13 @@ const modules = [
     to: '/garden',
     color: '#EFE1DE',
   },
-]
-const groupedModules = [
-  { title: '记录与舒缓', hint: '日记、心情与身心调理', items: modules.slice(0, 3) },
-  { title: '照料这座岛', hint: '花田与种植物件', items: modules.slice(3) },
+  {
+    label: '我的',
+    desc: '查看岛上足迹、资源和个人设置',
+    reward: '日记、心情、听曲、花田统计',
+    icon: '我', to: '/profile',
+    color: '#E5E1D8',
+  },
 ]
 const guideShortcuts = {
   '琴音疗心': [
@@ -254,20 +263,8 @@ onBeforeUnmount(() => {
       <div class="hero__veil" aria-hidden="true"></div>
       <div class="hero__content">
         <div class="hero__brand" ref="heroBrandEl">
-          <div class="hero__eyebrow">
-            <span class="hero-icon" aria-hidden="true">
-              <svg viewBox="0 0 48 48" fill="none">
-                <circle cx="24" cy="24" r="21" stroke="currentColor" stroke-width="1" opacity=".35" />
-                <path d="M7 25c5.2-4.6 10.2-4.6 15.4 0s10.2 4.6 18.6 0M7 32c5.2-4.6 10.2-4.6 15.4 0s10.2 4.6 18.6 0" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
-                <circle cx="18" cy="18" r="2" fill="currentColor" opacity=".75" />
-              </svg>
-            </span>
-            <span class="hero__eyebrow-text">JINGYU <i aria-hidden="true"></i> 心灵港湾</span>
-            <span class="hero__daypart">此刻 · {{ dayPart }}</span>
-          </div>
           <h1 id="hero-title" class="hero-title"><span>静</span><span>屿</span></h1>
           <p class="hero-verse">潮声不止，心安自屿。</p>
-          <div class="hero__rule" aria-hidden="true"><i></i><span>EST. 2026 · A QUIET ISLAND</span></div>
         </div>
         <div class="hero__intro">
           <span class="hero__intro-kicker">为心，留一处留白</span>
@@ -276,100 +273,13 @@ onBeforeUnmount(() => {
             用古琴五音与中医养生，<br>
             把身体和情绪，慢慢安放。
           </p>
-          <div class="hero__intro-meta" aria-hidden="true"><span>五音</span><span>手记</span><span>呼吸</span></div>
         </div>
-      </div>
-      <div class="hero__side-note" aria-hidden="true">听风 · 观海 · 见自己</div>
-      <button
-        type="button"
-        class="hero__scroll-hint"
-        aria-label="查看常用入口"
-        @click="scrollToModules"
-      >
-        <span>向下散步</span>
-        <span class="hero__scroll-arrow" aria-hidden="true">↓</span>
-      </button>
-    </section>
-
-    <!-- 高频入口：首屏后紧接三个主任务 -->
-    <section class="quick-section" aria-labelledby="quick-title">
-      <span class="section-index" aria-hidden="true">01</span>
-      <header class="section-heading">
-        <div class="section-heading__copy">
-          <span class="kicker">01 / Begin</span>
-          <h2 id="quick-title" class="section-title reveal-title">现在想做什么？</h2>
-          <p class="section-subtitle">常用的三件事，直接开始；不必先想清楚该去哪里。</p>
-        </div>
-        <router-link to="/profile" class="quiet-link">我的岛屿 <span aria-hidden="true">↗</span></router-link>
-      </header>
-      <div class="quick-grid">
-        <component
-          v-for="action in quickActions"
-          :key="action.label"
-          :is="action.to ? 'router-link' : 'button'"
-          :to="action.to"
-          :type="action.to ? undefined : 'button'"
-          class="quick-action"
-          :class="action.tone"
-          :disabled="action.command === 'play' && listenDisabled"
-          @click="action.command === 'play' ? playQuickTrack() : undefined"
-        >
-          <span class="quick-action__index" aria-hidden="true">{{ action.index }}</span>
-          <span class="quick-action__glyph" aria-hidden="true">{{ action.glyph }}</span>
-          <span class="quick-action__copy">
-            <span class="quick-action__label">{{ action.command === 'play' ? listenActionLabel : action.label }}</span>
-            <span class="quick-action__desc">{{ action.command === 'play' ? listenActionDesc : action.desc }}</span>
-          </span>
-          <span class="quick-action__arrow" aria-hidden="true">↗</span>
-        </component>
       </div>
     </section>
 
-    <!-- 探索入口：按目的分组的编辑目录，不再是等权大卡 -->
-    <section class="module-section" aria-labelledby="explore-title">
-      <span class="section-index" aria-hidden="true">02</span>
-      <header class="section-heading">
-        <div class="section-heading__copy">
-          <span class="kicker">02 / Explore</span>
-          <h2 id="explore-title" class="section-title reveal-title">继续探索</h2>
-          <p class="section-subtitle">按此刻需要选择，不急着一次走完。</p>
-        </div>
-        <span class="module-section__aside">日记海岸内可进入拾瓶、未来信和回收站</span>
-      </header>
-      <div class="module-groups">
-        <section
-          v-for="(group, gi) in groupedModules"
-          :key="group.title"
-          class="module-group"
-          :class="`module-group--${gi + 1}`"
-          :aria-label="group.title"
-        >
-          <div class="module-group__heading">
-            <span class="module-group__roman" aria-hidden="true">{{ gi === 0 ? 'I' : 'II' }}</span>
-            <h3>{{ group.title }}</h3>
-            <span>{{ group.hint }}</span>
-          </div>
-          <div class="module-grid">
-            <router-link
-              v-for="(m, idx) in group.items"
-              :key="m.label"
-              :to="m.to"
-              class="module-card"
-              @mousemove="onModuleCardMove"
-              @mouseleave="onModuleCardLeave"
-            >
-              <span class="module-card__glyph" :style="{ background: m.color }" aria-hidden="true">{{ m.icon }}</span>
-              <span class="module-card__body">
-                <span class="module-card__title">{{ m.label }}</span>
-                <span class="module-card__desc">{{ m.desc }}</span>
-                <span class="module-card__reward"><i aria-hidden="true"></i>{{ m.reward }}</span>
-              </span>
-              <span class="module-card__num" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
-              <span class="module-card__arrow" aria-hidden="true">↗</span>
-            </router-link>
-          </div>
-        </section>
-      </div>
+    <section class="home-auth-entry" v-if="!userStore.isLoggedIn">
+      <div><span class="kicker">WELCOME TO JINGYU</span><p>先进入小岛，再开始记录、聆听和照料。</p></div>
+      <div class="home-auth-entry__actions"><router-link to="/login" class="btn btn--ghost">登录静屿</router-link><router-link to="/register" class="btn btn--primary">注册 / 开启小岛</router-link></div>
     </section>
 
     <!-- 岛上指南：一册纸面手账，展开后给具体去向 -->
@@ -377,9 +287,9 @@ onBeforeUnmount(() => {
       <span class="section-index" aria-hidden="true">03</span>
       <header class="section-heading">
         <div class="section-heading__copy">
-          <span class="kicker">03 / Field Notes</span>
+          <span class="kicker">01 / GUIDE</span>
           <h2 id="guide-title" class="section-title reveal-title">岛上指南</h2>
-          <p class="section-subtitle">每个去处怎么玩，展开就是一页手账。</p>
+          <p class="section-subtitle">先看懂每个功能，再决定从哪里开始。</p>
         </div>
       </header>
       <div class="guide-list">
@@ -410,6 +320,13 @@ onBeforeUnmount(() => {
             </div>
           </transition>
         </div>
+      </div>
+    </section>
+
+    <section class="module-section" aria-labelledby="features-title">
+      <header class="section-heading"><div class="section-heading__copy"><span class="kicker">02 / FEATURES</span><h2 id="features-title" class="section-title reveal-title">岛上各处</h2><p class="section-subtitle">按完整名称进入每个功能。</p></div></header>
+      <div class="module-grid module-grid--all">
+        <router-link v-for="m in modules" :key="m.label" :to="m.to" class="module-card"><span class="module-card__glyph" :style="{ background: m.color }" aria-hidden="true">{{ m.icon }}</span><span class="module-card__body"><span class="module-card__title">{{ m.label }}</span><span class="module-card__desc">{{ m.desc }}</span><span class="module-card__reward"><i aria-hidden="true"></i>{{ m.reward }}</span></span><span class="module-card__arrow" aria-hidden="true">↗</span></router-link>
       </div>
     </section>
 

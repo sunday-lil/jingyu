@@ -80,8 +80,8 @@ onMounted(() => {
     <header class="music-header">
       <div class="music-header__copy">
         <span class="kicker">JINGYU · SOUND ATLAS</span>
-        <h1 class="music-header__title">以音，安顿此刻。</h1>
-        <p class="music-header__sub">五音对应五脏五志，不是处方，只是古人留下的身体地图。<br class="music-header__br">选一个此刻想靠近的声音，听一会儿。</p>
+      <h1 class="music-header__title">琴音疗愈</h1>
+      <p class="music-header__sub">以古琴五音为线索，选择适合当下状态的声音；用于放松与日常自我照料，不替代医疗建议。</p>
       </div>
       <div class="music-header__aside" aria-hidden="true">
         <span class="music-header__num">六</span>

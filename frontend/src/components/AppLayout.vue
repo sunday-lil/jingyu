@@ -168,7 +168,13 @@ function closeMoreMenu(restoreFocus = true) {
   if (!mobileMenuOpen.value) return
   mobileMenuOpen.value = false
   toggleBodyScroll(false)
-  if (restoreFocus) nextTick(() => moreButtonEl.value?.focus())
+  if (restoreFocus) {
+    nextTick(() => {
+      requestAnimationFrame(() => moreButtonEl.value?.focus())
+      setTimeout(() => moreButtonEl.value?.focus(), 60)
+      setTimeout(() => moreButtonEl.value?.focus(), 360)
+    })
+  }
 }
 
 function onGlobalKeydown(event) {

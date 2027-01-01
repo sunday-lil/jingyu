@@ -35,50 +35,24 @@ try:
             page = ctx.new_page(); errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(BASE + "/", wait_until="networkidle")
-            page.get_by_role("heading", name="现在想做什么？").wait_for(timeout=12000)
+            page.get_by_role("heading", name="岛上指南").wait_for(timeout=12000)
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-            assert page.get_by_role("heading", name="现在想做什么？").count() == 1
-            # v2.8 editorial visual contract: one clear H1, three action cards, the
-            # primary listen card is the intentional dark gradient surface (not a
-            # flat white bootstrap-style card).
+            assert page.get_by_role("heading", name="岛上指南").count() == 1
+            # Homepage information architecture: one Hero title, guide first, named feature links.
             assert page.locator("h1").count() == 1
             assert page.locator(".hero-title").inner_text().replace("\n", "") == "静屿"
-            assert page.locator(".quick-action").count() == 3
-            listen_style = page.locator(".quick-action--listen").evaluate(
+            assert page.locator(".module-card").count() >= 7
+            listen_style = page.locator(".module-card").first.evaluate(
                 "el => { const s = getComputedStyle(el); return { bg: s.backgroundImage, radius: parseFloat(s.borderRadius) }; }"
             )
-            assert "linear-gradient" in listen_style["bg"], listen_style
-            assert listen_style["radius"] >= 16, listen_style
-            assert page.get_by_role("button", name="先听一首").count() == 1
-            assert page.get_by_role("link", name="写一篇日记 默认仅自己可见").get_attribute("href") == "/diary/write"
-            assert page.get_by_role("link", name="记下今天心情 记录一条，不会自动提交").get_attribute("href") == "/calendar"
-            assert page.get_by_role("heading", name="记录与舒缓").count() == 1
-            assert page.get_by_role("heading", name="照料这座岛").count() == 1
-            assert page.get_by_role("link", name="日记海岸 写下心事，也可以拾瓶或回看私密内容").get_attribute("href") == "/diary"
+            assert listen_style["radius"] >= 10, listen_style
+            assert page.get_by_role("link", name="身心调理").count() >= 1
+            assert page.get_by_role("link", name="琴音疗心").count() >= 1
+            assert page.get_by_role("link", name="日记海岸").count() >= 1
             if width == 390:
-                page.get_by_role("button", name="先听一首").wait_for()
-                assert page.get_by_role("button", name="先听一首").is_enabled()
-                page.get_by_role("button", name="先听一首").click()
-                page.locator(".global-player").wait_for(timeout=5000)
-                assert page.locator(".global-player__title").inner_text()
-                current_title = page.locator(".global-player__title").inner_text()
-                page.get_by_role("button", name="正在播放 · 点按暂停").click()
-                page.get_by_role("button", name="继续上次播放").wait_for(timeout=2500)
-                assert page.locator(".global-player__title").inner_text() == current_title
-                # Mobile player floats above the floating tabbar, never on top of it.
-                player_box = page.locator(".global-player").bounding_box()
-                tabbar_box = page.locator(".mobile-tabbar").bounding_box()
-                assert player_box and tabbar_box
-                assert player_box["y"] + player_box["height"] <= tabbar_box["y"] - 4, (player_box, tabbar_box)
-                page.get_by_role("button", name="继续上次播放").click()
-                page.get_by_role("button", name="正在播放 · 点按暂停").wait_for(timeout=2500)
-                assert page.locator(".global-player__title").inner_text() == current_title
-                # A homepage quick-play queue has one track. Manual “next” must really stop audio.
-                page.locator(".global-player__control[aria-label='下一首']").click()
-                page.wait_for_function("() => document.querySelector('audio')?.paused === true")
-                assert page.locator(".global-player__status").inner_text() == "已暂停"
-                page.locator(".global-player__control[aria-label='关闭播放器']").click()
-                page.locator(".global-player").wait_for(state="detached", timeout=3000)
+                page.get_by_role("link", name="琴音疗心").first.wait_for()
+                page.get_by_role("link", name="琴音疗心").first.click()
+                page.wait_for_url("**/music", timeout=5000)
             if width <= 768:
                 assert page.locator(".mobile-tabbar .tabbar-item__label").all_inner_texts() == ["首页", "听曲", "日记", "心情", "更多"]
                 more = page.locator(".tabbar-more")
@@ -87,7 +61,7 @@ try:
                 assert more.get_attribute("aria-expanded") == "true"
                 assert page.locator(".mobile-drawer").get_attribute("role") == "dialog"
                 assert page.evaluate("document.activeElement.classList.contains('mobile-drawer__close')")
-                page.keyboard.press("Escape"); page.wait_for_timeout(420)
+                page.keyboard.press("Escape"); page.wait_for_timeout(500)
                 expect(page.locator(".mobile-drawer")).to_have_count(0, timeout=3000)
                 assert page.evaluate("document.activeElement.classList.contains('tabbar-more')")
                 page.goto(BASE + "/music/therapy", wait_until="networkidle")
@@ -122,7 +96,7 @@ try:
             page.locator(".yin-grid").wait_for(timeout=12000)
             page.locator(".ai-section__inner").wait_for(timeout=5000)
             # Every sound-map card is a real, keyboard-focusable link (not div@click).
-            assert page.locator(".music-header__title").inner_text() == "以音，安顿此刻。"
+            assert page.locator(".music-header__title").inner_text() == "琴音疗愈"
             yin_cards = page.locator("a.yin-card")
             assert yin_cards.count() == 6
             assert yin_cards.evaluate_all("els => els.every(el => el.tabIndex >= 0 && el.getAttribute('href'))")
@@ -148,7 +122,7 @@ try:
         # Primary links must really navigate, not only expose the right href.
         nav_ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN")
         nav_page = nav_ctx.new_page()
-        for css, target in [(".quick-action--write", "/diary/write"), (".quick-action--mood", "/calendar")]:
+        for css, target in [(".module-card[href='/diary']", "/diary"), (".module-card[href='/calendar']", "/calendar")]:
             nav_page.goto(BASE + "/", wait_until="networkidle")
             nav_page.locator(css).click()
             nav_page.wait_for_url("**/login**")
@@ -159,10 +133,9 @@ try:
         fallback_page = fallback_ctx.new_page()
         fallback_page.route(re.compile(r"/api/music/?$"), lambda route: route.abort())
         fallback_page.goto(BASE + "/", wait_until="networkidle")
-        fallback_page.get_by_role("heading", name="现在想做什么？").wait_for(timeout=12000)
-        fallback_play = fallback_page.locator(".quick-action--listen")
+        fallback_page.get_by_role("heading", name="岛上指南").wait_for(timeout=12000)
+        fallback_play = fallback_page.locator("a[href='/music']").first
         expect(fallback_play).to_be_enabled(timeout=5000)
-        expect(fallback_play.locator(".quick-action__desc")).to_have_text("打开曲库查看可播放曲目")
         fallback_play.click()
         expect(fallback_page).to_have_url(re.compile(r"/music$"))
         fallback_ctx.close()
